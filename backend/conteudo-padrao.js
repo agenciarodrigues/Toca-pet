@@ -1,0 +1,103 @@
+// Textos e opções que vêm prontos no site. TUDO aqui pode ser trocado pelo painel (aba Editar o site).
+'use strict';
+const SITE = {
+  letreiro: { ativo: true, itens: ['🐾 Cashback em patinhas em todo cuidado e compra', '🛍️ Lojinha nova: mimos escolhidos a dedo', '🎁 Indique um amigo e ganhe R$ 10 em patinhas', '📸 Relatório com foto em toda visita'] },
+  marca: {
+    nome: 'Toca', slogan: 'Pet sitting de alto padrão · São Paulo', logo_animada: true, estilo_logo: 'dupla',
+    cor_principal: '#FF8A3D', cor_escura: '#2B1B12', cor_fundo: '#FFF7EC', cor_destaque: '#FFD45C', logo: null
+  },
+  inicio: {
+    selo: 'Pet sitting de alto padrão · São Paulo',
+    titulo: 'Eles ficam em casa.', titulo2: 'A gente cuida de tudo.',
+    texto: 'Cuidadores fixos, visitas com hora marcada e relatório com foto. Seu cão ou gato na rotina dele, com padrão de hotel cinco estrelas.',
+    botao: 'Criar minha conta', botao2: 'Como funciona', foto: null
+  },
+  faixa: ['Passeio no horário', 'Ração na medida', 'Caixinha limpa', 'Água fresca', 'Carinho sem pressa', 'Relatório com foto', 'Remédio na hora certa'],
+  casal: { titulo: 'Um casal, dois especialistas.', texto: 'Ele cuida de cães e gatos; ela é especialista em gatos. O seu pet sempre conhece quem chega.', foto: null },
+  quem_somos: {
+    titulo: 'Quem somos', subtitulo: 'Um casal apaixonado por bichos, cuidando do seu como se fosse nosso.',
+    historia: 'A gente começou cuidando dos pets da família e dos amigos. Virou missão: deixar o seu cão ou gato feliz na própria casa, na rotina dele, enquanto você viaja ou trabalha tranquilo.\n\nCada visita tem hora marcada, carinho sem pressa e um relatório com fotos para você acompanhar de onde estiver.',
+    foto: null, frase_destaque: 'Seu pet em casa, no colo de quem ama bicho.',
+    valores: [
+      { icone: '💛', titulo: 'Carinho sem pressa', texto: 'O tempo da visita é do seu pet.' },
+      { icone: '🔑', titulo: 'Confiança', texto: 'Chave, casa e rotina tratadas com todo o cuidado.' },
+      { icone: '📸', titulo: 'Transparência', texto: 'Fotos e relatório em todas as visitas.' }
+    ]
+  },
+  frases: ['Quem ama cuida — e quem cuida manda foto.', 'Casa é onde o rabo abana.', 'Gato feliz é gato na rotina dele.', 'Você viaja tranquilo. Ele fica em casa, feliz.'],
+  animacoes: { nivel: 'completa', mascotes: true, trilha: true, faixa: true, confete: true, cartoes: true },
+  passos: {
+    titulo: 'Simples como deve ser.', subtitulo: 'Três passos.',
+    itens: [
+      { titulo: 'Crie sua conta', texto: 'Em um minuto. Depois, o perfil completo do seu pet.' },
+      { titulo: 'A gente se conhece', texto: 'Uma visita de apresentação pra conhecer o pet, a casa e combinar a chave.' },
+      { titulo: 'Escolha os dias', texto: 'Monte o cuidado do seu jeito e acompanhe cada visita pelo celular.' }
+    ]
+  },
+  gatos: { selo: 'Gatos', titulo: 'No tempo dele, do jeito dele.', texto: 'Caixinha limpa, água fresca e carinho sem forçar. Com quem entende de gato.', foto: null },
+  caes: { selo: 'Cães', titulo: 'Passeio, brincadeira e rotina.', texto: 'Energia gasta, ração no horário e a casa em ordem quando você voltar.', foto: null },
+  acompanhe: {
+    selo: 'No seu celular', titulo: 'Você acompanha tudo.', subtitulo: 'De qualquer lugar.',
+    itens: [
+      { titulo: 'Chegada e saída com hora certa', texto: 'Você sabe a hora exata de cada visita.' },
+      { titulo: 'Relatório de cada visita', texto: 'Fotos, o que comeu, o passeio e recados.' },
+      { titulo: 'Lista de presença do pet', texto: 'Cada visita marcada no calendário dele.' }
+    ]
+  },
+  planos_chamada: { titulo: 'Do Básico ao Elite.', texto: 'Contrate só desta vez, todo mês ou por 6 meses com desconto. O valor aparece na hora, quando você monta o cuidado.' },
+  depoimentos_titulo: 'Quem já deixou o pet com a gente',
+  faq: [
+    { pergunta: 'Como funciona a chave da casa?', resposta: 'Combinamos tudo na visita de apresentação: chave entregue em mãos, portaria ou fechadura com senha. Você escolhe.' },
+    { pergunta: 'O que acontece em cada visita?', resposta: 'Comida e água frescas, limpeza (caixinha ou xixi), passeio ou brincadeira, carinho e um relatório com foto no seu celular.' },
+    { pergunta: 'E se o meu pet precisar de veterinário?', resposta: 'A gente avisa você na hora e segue o que estiver no perfil do pet: veterinário de confiança e o limite de gasto que você deixou.' },
+    { pergunta: 'Vocês fazem só passeio?', resposta: 'Fazemos! Para cães, tem o Só passeio de 30 ou 60 minutos, avulso ou em pacote. É um valor à parte das visitas.' },
+    { pergunta: 'Vocês dão banho?', resposta: 'Não. O nosso trabalho é o cuidado em casa: comida, água, limpeza, passeio, brincadeira, remédio e companhia.' },
+    { pergunta: 'Posso cancelar?', resposta: 'Pode. O cancelamento é grátis até 48 horas antes da primeira visita.' }
+  ],
+  contato: { whatsapp: '', instagram: '', email: '', cidade: 'São Paulo · SP', rodape: 'Cuidado com cães e gatos na casa deles.' },
+  numeros: { titulo: 'Cuidado que dá para medir.' },
+  dia: {
+    titulo: 'Como é uma visita.', subtitulo: 'Do portão ao relatório.',
+    itens: [
+      { hora: 'Chegada', titulo: 'Check-in com hora certa', texto: 'Você recebe o aviso de que chegamos.' },
+      { hora: '5 min', titulo: 'Água e comida', texto: 'Tudo fresco e na medida que você deixou no perfil.' },
+      { hora: '15 min', titulo: 'Limpeza', texto: 'Caixinha, xixi e cocô: a casa em ordem.' },
+      { hora: '30 min', titulo: 'Passeio e brincadeira', texto: 'Energia gasta no ritmo de cada pet.' },
+      { hora: 'Saída', titulo: 'Relatório com fotos', texto: 'O que comeu, como estava e um recado para você.' }
+    ]
+  },
+  loja_chamada: { titulo: 'Mimos da lojinha.', texto: 'Petiscos, brinquedos e acessórios escolhidos por quem cuida. Entregamos na próxima visita.' },
+  secoes: { casal: true, quem_somos: true, frases: true, numeros: true, passos: true, dia: true, especies: true, acompanhe: true, planos: true, loja: true, depoimentos: true, faq: true },
+  termos: 'Ao criar a conta você concorda com o atendimento na sua casa nos dias e horários contratados, com o envio de fotos do seu pet para você mesmo e com o uso dos seus dados só para prestar o serviço. Seus documentos ficam guardados com segurança e não são compartilhados.'
+};
+const GERAL = { manutencao: false, mensagem_manutencao: 'Estamos ajustando o site. Volte em alguns minutos.', aceitando_clientes: true,
+  tema_padrao: 'classico', temas_liberados: ['classico', 'noite', 'menta', 'lavanda', 'oceano'], layout_padrao: 'topo', cliente_escolhe_aparencia: true,
+  site_url: 'https://toca-pet.pages.dev' };  // endereço que vai no QR code (troque se tiver domínio próprio)
+const LOJA = {
+  visivel: false, vendas_abertas: true, titulo: 'Lojinha', subtitulo: 'Mimos escolhidos a dedo para o seu pet',
+  aviso_fechada: 'A lojinha abre em breve. Você já pode olhar os produtos.', banner: null,
+  categorias: ['Petiscos', 'Brinquedos', 'Acessórios', 'Higiene', 'Camas e mantas'],
+  entrega_na_visita: true, retirar: false, entrega_endereco: false, taxa_entrega: 0, pedido_minimo: 0, max_itens: 20
+};
+// Cashback em patinhas. Referência de mercado: lojas pet devolvem de 2% a 5% (ex.: nível Ouro da Petz com 5%) e programas de milhas dão
+// bônus de 25% / 50% / 100% por categoria (Prata / Ouro / Diamante). Aqui: % por plano + bônus por nível, e o cashback só ajuda a pagar
+// (teto por pedido), nunca paga o produto inteiro.
+const FIDELIDADE = {
+  ativa: true, nome: 'Patinhas', valor_patinha: 0.1,
+  cashback_planos: { basico: 1, conforto: 2, premium: 3, elite: 5, passeio: 1 },
+  cashback_loja: 2, uso_max_pct: 30, uso_minimo_reais: 5,
+  niveis: [
+    { id: 'bronze', nome: 'Bronze', pedidos: 0, bonus: 0, cor: '#C98B5B', beneficio: 'Cashback em todo pedido' },
+    { id: 'prata', nome: 'Prata', pedidos: 3, bonus: 25, cor: '#9AA7B4', beneficio: 'Atendimento prioritário na conversa' },
+    { id: 'ouro', nome: 'Ouro', pedidos: 8, bonus: 50, cor: '#E3B23C', beneficio: 'Prioridade na agenda de feriados' },
+    { id: 'diamante', nome: 'Diamante', pedidos: 15, bonus: 100, cor: '#6FC3DF', beneficio: 'Mimo surpresa no aniversário do pet' }
+  ],
+  por_visita: 0, bonus_indicacao: 100, bonus_aniversario: 50,
+  por_real_loja: 0, resgate_pontos: 300, resgate_valor: 30, validade_cupom_dias: 60
+};
+const TAREFAS = {
+  cao: ['Água fresca', 'Comida na medida', 'Passeio', 'Recolher cocô e xixi', 'Brincadeira', 'Carinho'],
+  gato: ['Água fresca', 'Comida na medida', 'Caixinha limpa', 'Brincadeira', 'Escovar', 'Carinho']
+};
+const PIX = { chave: '', tipo: '', nome: '', cidade: 'Sao Paulo', banco: '', instrucoes: 'Pague pelo app do seu banco com o Pix copia e cola ou o QR Code. Depois envie o comprovante aqui.' };
+module.exports = { SITE, GERAL, PIX, LOJA, FIDELIDADE, TAREFAS };

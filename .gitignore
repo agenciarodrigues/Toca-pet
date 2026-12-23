@@ -1,0 +1,11 @@
+node_modules/
+.env
+*.p12
+*.jks
+*.keystore
+google-services.json
+capacitor-admin/android/app/build/
+capacitor-admin/android/build/
+capacitor-admin/android/.gradle/
+capacitor-admin/android/app/src/main/assets/public/
+capacitor-admin/www/

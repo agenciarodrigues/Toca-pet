@@ -1,0 +1,8 @@
+{
+  "appId": "com.rodriguespet.admin",
+  "appName": "Pet Admin",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": { "allowMixedContent": false },
+  "plugins": { "SplashScreen": { "launchShowDuration": 700, "backgroundColor": "#24160E" } }
+}

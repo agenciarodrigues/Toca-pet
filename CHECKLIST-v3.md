@@ -1,0 +1,43 @@
+# Checklist pet sitter v3 (site + painel APK 3.0)
+
+- [x] API v1: 51/51 · API v2: 35/35 · passeio e bios: 14/14
+- [x] **Cashback (API): 23/23**, cobrindo:
+  - % por plano (Elite 5%, Básico 1%);
+  - crédito só com o Pix confirmado e uma vez só;
+  - nível Prata com +25%;
+  - teto de 30% só nos produtos que aceitam cashback;
+  - o Pix cobra o resto;
+  - cancelamento devolve o cashback;
+  - teto acima de 50% é recusado;
+  - regra recusada não é salva.
+- [x] Site v1: 13/13 · Site v2: 29/29
+- [x] **Site v3 no computador e no celular: 45/45**, cobrindo:
+  - letreiro, logo animada e Lojinha no topo para quem não tem conta;
+  - busca, ordem por preço, filtro gato e favoritos;
+  - adicionar ao carrinho mostra o número no botão;
+  - carrinho lateral;
+  - sem conta pede para entrar e depois volta ao carrinho;
+  - cashback no carrinho igual ao do servidor;
+  - cartão de cashback;
+  - abas sem repetição;
+  - cashback do Contratar igual ao do servidor;
+  - resumo fixo do lado (computador) e barra embaixo (celular).
+- [x] Painel v1: 31/31 · **Painel v2/v3: 31/31**: editor de cashback (planos, teto, níveis) e teto acima de 50% recusado
+- [x] Preços novos: só trocam o que ainda está no preço antigo de fábrica (testado: o preço que você mudou fica)
+- [x] Banco vazio sobe direto na v3; um banco da v1 ou v2 ganha as colunas novas sem perder nada
+- [x] Aparelhos: iPhone SE, iPhone 14, iPhone Pro Max, iPad, notebook e computador: 27/27 (17 telas cada, sem erro e sem nada saindo para o lado)
+- [x] **v3.2: 18/18**, cobrindo:
+  - o QR code muda junto com o endereço; endereço inválido é recusado;
+  - retirada nunca liga;
+  - os 3 desenhos e as 4 animações de logo;
+  - nome novo aparece no site;
+  - abertura do app: aparece, some sozinha, não repete, o toque pula, liga/desliga e dá para rever;
+  - tela do QR no painel.
+- [x] **v3.3: 27/27**, cobrindo:
+  - logo nova no topo (celular e computador), cabecinhas e coração animados;
+  - botão claro/escuro: aparece sem login, vira, lembra depois de recarregar, volta;
+  - o botão some se você travar a aparência;
+  - prévia da logo no painel;
+  - QR do panfleto com a logo nova.
+- [x] Contraste conferido por robô em 5 temas, no celular e no computador, em 17 telas: nenhum texto apagado.
+- [x] Sem chaves/senhas no zip

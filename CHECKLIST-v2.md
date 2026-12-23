@@ -1,0 +1,39 @@
+# Checklist pet sitter v2 (site + painel APK 2.0)
+
+- [x] Teste da API v1: 51/51 (sem quebrar nada do que já existia)
+- [x] Teste da API v2: 35/35, cobrindo:
+  - lojinha liga/desliga;
+  - produtos e estoque;
+  - carrinho, cupom e pedido com Pix;
+  - pago → separar → entregue;
+  - patinhas: compra, indicação, resgate, visita;
+  - vacinas, aniversários e checklist.
+- [x] Teste da API do passeio e das bios: 14/14, cobrindo:
+  - só passeio: recusa gato, valor e agenda;
+  - duração obrigatória;
+  - bios por espécie e frase;
+  - e-mail da equipe nunca aparece no site;
+  - FAQ sobre banho e passeio.
+- [x] Teste do site v1 no celular: 13/13 (valor do site = valor do servidor)
+- [x] Teste do site v2, no computador e no celular: 29/29, cobrindo:
+  - Quem somos e frases;
+  - só passeio e quem vai cuidar;
+  - valor do passeio = servidor;
+  - lojinha e patinhas;
+  - tema Noite e menu lateral;
+  - animações desligadas pelo painel.
+- [x] Teste do painel v1: 31/31
+- [x] Teste do painel v2, no celular e no computador: 30/30, cobrindo:
+  - lembretes no início;
+  - ajuda e guia;
+  - lojinha: produto com foto, pedido, separar/entregar, cupom, ajustes;
+  - patinhas: regras, ficha e dar patinhas;
+  - vacinas na ficha;
+  - passeio e checklist em Planos;
+  - Editar o site: Quem somos, frases, animações, aparência;
+  - bios da equipe;
+  - montar passeio pelo painel;
+  - checklist no relatório;
+  - tema escuro.
+- [x] Banco vazio (instalação nova) sobe a v2 direto; um banco da v1 ganha as tabelas e as perguntas novas sem perder nada do que você editou
+- [x] Sem chaves/senhas no zip

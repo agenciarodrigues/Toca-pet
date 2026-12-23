@@ -1,0 +1,186 @@
+# Pet sitter — site dos clientes + painel administrador (APK)
+
+> **Versão 3.3**:
+> - logo nova no topo do site: cão e gata lado a lado, mexendo a cabeça e piscando, com um coraçãozinho vermelho batendo entre eles. Ela entra sozinha; no painel dá para trocar e tem prévia.
+> - botão ☀️/🌙 no topo para qualquer visitante trocar entre claro e escuro, e o site lembra a escolha;
+> - tema escuro revisado em todas as telas, sem texto apagado;
+> - QR code do panfleto com a logo nova no meio.
+
+> **Versão 3.2**:
+> - abertura animada no aplicativo (o sol nasce, o cão late, a gata mia e nasce um coração);
+> - desenhos do cão e da gata refeitos, mais bonitos e realistas;
+> - nome, desenho e animação da logo livres no painel;
+> - tela **QR code do site** no painel;
+> - sem retirada (vocês não têm endereço de loja nem de casa no site);
+> - Pix mostra o recebedor e o banco;
+> - revisão de todas as telas.
+
+> **Versão 3.0**: topo novo (letreiro, logo animada e botão **Lojinha** brilhante para todos), cashback em patinhas por plano e por nível, lojinha nova (busca, filtros, favoritos, carrinho lateral, pagar parte com cashback) e preços um pouco mais altos. Detalhes em **Novidades da v3**.
+
+## Novidades da v3
+
+### Site
+- **Topo novo**:
+  - letreiro que corre no alto (mensagens editáveis);
+  - logo no canto com animação (orelha de cão e de gato, piscadinha) ou a sua logo;
+  - botão **Lojinha** dourado e brilhante, que aparece para quem tem conta e para quem não tem;
+  - menu da conta (avatar) com Minha área, Meu cashback, Meus pedidos, Meus dados, Cores e Sair.
+- **Sem menus repetidos**: o topo tem só o geral; a área do cliente tem um menu só (sem Lojinha e Conversa duplicadas). No menu lateral os itens ficam em grupos: Cuidado, Pets, Benefícios e Conta.
+- **Simulação do Contratar**: o resumo fica fixo do lado enquanto a pessoa escolhe. No celular aparece uma barra embaixo com o total e o cashback.
+- **Cashback** (patinhas):
+  - **% por plano**: Básico 1%, Conforto 2%, Premium 3%, Elite 5%, Só passeio 1% e Lojinha 2%;
+  - **níveis** como os de milhas: Bronze, Prata (+25%), Ouro (+50%), Diamante (cashback em dobro), contando os pedidos pagos nos últimos 12 meses;
+  - aparece em cada plano, no resumo ("Você ganha X patinhas"), em cada cuidado contratado e no cartão de cashback do início;
+  - é usado **só na lojinha** e paga **no máximo 30% do pedido** (o painel deixa mudar, até 50%). O resto vai sempre no Pix, então vocês sempre ganham;
+  - cada produto pode **não aceitar cashback** (bom para produto de margem baixa);
+  - pedido cancelado devolve o cashback usado e tira o que foi ganho.
+- **Lojinha nova**:
+  - abertura com os destaques flutuando;
+  - busca, ordenar (destaques, mais vendidos, menor/maior preço, novidades), filtro cão/gato, categorias e **favoritos ♥**;
+  - cartões com 2ª foto ao passar o mouse e "% OFF";
+  - visualização rápida, carrinho lateral e patinha voando até o botão Lojinha;
+  - quem não tem conta monta o carrinho e, ao entrar, volta direto para finalizar;
+  - linha do pedido (Pagamento → Pago → Separando → Entregue).
+- **Preços** um pouco mais altos (cerca de R$ 40 a R$ 90 a mais por plano):
+  - visita de cão R$ 96, de gato R$ 80, 2ª visita R$ 65;
+  - Conforto com 6% de desconto e Elite com 19%;
+  - passeio de 30 min a R$ 50 e de 60 min a R$ 80.
+  
+  Se você já tinha mudado algum preço no painel, o seu preço fica como está.
+
+### Painel (APK 3.0)
+- **Cashback** (no lugar de Patinhas):
+  - quanto vale 1 patinha e o % de cada plano e da lojinha;
+  - teto de uso e saldo mínimo;
+  - níveis (nome, cor, pedidos, bônus e benefício);
+  - presentes;
+  - exemplo calculado na hora;
+  - lista de clientes com o nível de cada um.
+- **Editar o site**: letreiro do topo (liga/desliga e mensagens) e logo animada (liga/desliga).
+- **Lojinha**: "Aceita cashback" em cada produto; o pedido mostra o cashback usado.
+
+
+## Novidades da v2
+
+### Site dos clientes
+- **Quem somos**: página própria com a foto de vocês dois, a história, uma frase em destaque, 3 valores e quem cuida de cada bicho (foto, frase e bio).
+  - Quem pede só cão vê a bio de cães; quem tem gato vê a bio de gatos.
+  - A Karina aparece só para gatos; o TuTu para cães e gatos.
+- **Quem vai cuidar** aparece também na hora de contratar, conforme os pets escolhidos.
+- **Só passeio (cães)**: serviço à parte, com preço por duração (30 ou 60 min, editável) e pacotes com desconto (1, 4, 8 e 12 passeios). Para gatos o site não deixa escolher.
+- **Não damos banho**: está nas perguntas frequentes.
+- **Frases bonitas** que vão trocando sozinhas, todas editáveis.
+- **Lojinha** (liga e desliga pelo painel):
+  - vitrine com filtros, foto em galeria, preço "de/por" e selos;
+  - carrinho com cupom e entrega na próxima visita, retirada ou no endereço;
+  - pagamento por Pix e "Meus pedidos".
+- **Patinhas**: pontos por visita feita, por compra na lojinha, por indicar amigos (link e WhatsApp) e no aniversário do pet. As patinhas viram cupom.
+- **Temas**: Clássico, Noite, Menta, Lavanda e Oceano. A área do cliente pode ter as **abas em cima** ou o **menu na lateral**; o cliente escolhe no botão 🎨, se você deixar.
+- **Animações** escolhidas no painel: completa, suave ou nenhuma. Também dá para ligar e desligar mascotes, trilha de patinhas, faixa, confete e cartões.
+- **Área do cliente**:
+  - início com a próxima visita em contagem regressiva e o aviso "ao vivo" durante a visita;
+  - atalhos e a barra de patinhas;
+  - carteira de **vacinas** e **aniversário** do pet;
+  - **checklist** em cada relatório;
+  - contato de **emergência**.
+- Números (visitas feitas, fotos enviadas, avaliações) e a linha do tempo "Como é uma visita".
+
+### Painel (APK 2.0)
+- **Lojinha**:
+  - pedidos (Separar, depois Entregue, com aviso ao cliente);
+  - produtos com até 6 fotos, estoque, destaque e selo;
+  - cupons;
+  - ajustes: no ar/fora do ar, aceitar pedidos, entrega, taxa, mínimo, categorias e banner.
+- **Patinhas**: regras do programa, ranking e dar ou tirar patinhas. Na ficha do cliente tem a aba 🐾 com o extrato e um botão para dar cupom.
+- **Início**: lembretes de vacinas e aniversários, pedidos para separar e números que contam até o valor.
+- **Relatório da visita** com **checklist** (água, comida, caixinha…). O passeio tem o checklist próprio.
+- **Planos e preços**: o Só passeio (durações, preços, pacotes) e o editor do checklist de cães e de gatos.
+- **Editar o site**:
+  - Aparência: tema, temas liberados, menu em cima ou na lateral;
+  - Animações;
+  - Quem somos (foto do casal, história, valores);
+  - Frases;
+  - Linha do tempo;
+  - Seções novas.
+- **Equipe**: frase, bio geral, bio de cães e bio de gatos.
+- **Montar cuidado** pelo painel também com o Só passeio.
+- **Ajuda "?"** no alto de cada tela e **Guia rápido**.
+- **Tema escuro** e liga/desliga das animações (Configurações › Aparência do painel).
+
+### Depois de atualizar (uma vez)
+1. Painel › **Equipe**:
+   - você em "Cães e gatos";
+   - Karina em "Gatos" (cadastre se ainda não tem).
+   - Escreva a frase e as bios de cada um.
+2. Painel › **Editar o site** › **Quem somos**: a foto de vocês dois e a história.
+3. Painel › **Planos e preços**: confira os preços do Só passeio.
+4. Painel › **Lojinha**: cadastre os produtos e ligue quando quiser.
+
+Sistema **próprio e separado**: banco, servidor, site e app só da pet sitter.
+Não tem nenhuma ligação com a Agência Rodrigues (freelancers, contratantes ou painel Rodrigues).
+O nome **Toca** é provisório: você troca no painel em **Editar o site › Marca**.
+
+## O que tem aqui
+
+| Pasta | O que é | Onde fica no ar |
+|---|---|---|
+| `backend/` | Servidor (API) + banco de dados | Render (serviço novo `toca-pet-api`) + Neon (banco novo) |
+| `site/` | Site dos clientes | Cloudflare Pages (projeto novo `toca-pet`) — o próprio servidor também mostra o site |
+| `painel/` | Painel administrador | Só dentro do APK (não tem site do painel) |
+| `capacitor-admin/` | Projeto Android do APK `Pet Admin` (com.rodriguespet.admin) | GitHub Actions gera o APK em Releases |
+| `ferramentas/chave-apk.py` | Cria a chave de assinatura do APK, sempre a mesma | Usado pelo GitHub Actions |
+
+## Site dos clientes
+- **Apresentação** toda editável: abertura, faixa, quem cuida, como funciona, gatos e cães, acompanhe pelo celular, planos, avaliações, bairros atendidos (com teste de CEP e lista de espera), perguntas, contato, termos, cores e logo.
+- **Criar conta** com WhatsApp ou e-mail + senha. RG e CPF são opcionais (CPF conferido).
+- **Meus dados** com CEP automático e aviso se o bairro é atendido.
+- **Meus pets**: perfil completo (foto, raça, idade, peso, porte, castrado, personalidade, já mordeu, ração, refeições, vacinas, remédios, alergias, veterinário, limite de emergência, RG animal, microchip, documentos em foto ou PDF).
+- **Passaporte do pet** com **lista de presença**: dias com visita feita e marcada. Fica dourado no Elite.
+- **Contratar**: Básico → Elite. Dá para contratar só desta vez, todo mês ou por 6 meses (com desconto). Escolhe começo, dias da semana, horário, 2ª visita e mais de um pet. O valor aparece na hora, mas quem calcula é o servidor.
+- **Pagar com Pix** (QR + copia e cola) e **enviar o comprovante**.
+- **Visitas** (próximas e cancelamento até 48h antes) e **Relatórios** com fotos, o que comeu, passeio, humor e recado. Cada visita pode ser avaliada com estrelas.
+- **Conversa** com a equipe (texto e foto) e **Avisos**.
+- Mensal e semestral: o servidor gera **sozinho** as visitas e a cobrança do próximo mês, 4 dias antes de acabar.
+
+## Painel (APK)
+- **Início**: lembretes do que falta configurar, "Em serviço" (aparecer no mapa ao vivo), números do dia e do mês, visitas de hoje, gráfico do recebido em 6 meses, visitas no site em 14 dias e clientes novos.
+- **Agenda**: semana com contagem por dia e filtro por cuidador. Toque na visita para ver:
+  - endereço, "Ir até lá", WhatsApp, ligar, como entrar;
+  - os pets com alertas (já mordeu, remédio, alergia);
+  - **Cheguei** (avisa o cliente, com GPS);
+  - **Relatório com fotos** (o cliente vê no site);
+  - remarcar, trocar cuidador, cancelar.
+- **Clientes em bolhas com foto**: anel verde é cuidado ativo; a bolinha laranja é mensagem nova. Também tem a lista. A ficha completa tem as abas:
+  - Pets (perfil completo e documentos)
+  - Dados (CPF, RG, endereço, como entrar, nota interna, bloquear)
+  - Cuidados (montar cuidado pelo painel)
+  - Visitas
+  - Pagamentos
+  - Acesso e senha
+- **Mapa ao vivo**: pino de cada cliente com foto (verde = ativo, laranja = visita hoje) e a equipe em serviço pulsando. Atualiza a cada 20 s.
+- **Financeiro**: comprovantes para conferir (confirmar ou recusar), pendentes e pagos, nova cobrança, recebido mês a mês e por plano.
+- **Contratos**, **Conversas** e **Avisos** (para todos, para quem tem cuidado ativo ou para um cliente).
+- **Planos e preços**: preço da visita de cão e de gato, 2ª visita, pet a mais, descontos, horários, os 4 planos (nome, chamada, visitas, desconto, cor, selo, itens, ligado/desligado), cancelamento e antecedência.
+- **Bairros**: os 96 distritos de São Paulo, liga e desliga um por um ou a zona inteira, com o número de clientes e de gente na espera.
+- **Editar o site**: todos os textos, fotos, cores, logo, perguntas, seções liga/desliga e termos.
+- **Equipe**: você e sua esposa (e quem mais quiser), com cor, foto, cães/gatos e acesso.
+- **Senhas**: gerar, escolher e ver as senhas provisórias, com envio pelo WhatsApp. A senha que a própria pessoa escolhe fica protegida e ninguém lê, nem o sistema.
+- **Avaliações** (publicar no site), **Lista de espera** (avisar por WhatsApp), **Auditoria** (tudo registrado, sem apagar) e **Configurações** (Pix de qualquer banco, manutenção do site, aceitar clientes novos, meu perfil, trocar senha, endereço do servidor).
+- **Animações próprias**:
+  - Cão e gato que espiam no login.
+  - Trilha de patinhas ao entrar.
+  - Carimbo de patinha no menu.
+  - Bolhas que surgem.
+  - A equipe pulsando no mapa.
+
+## Variáveis no Render (só no Render; nunca mande para ninguém)
+- `DATABASE_URL`: endereço do banco **novo** no Neon.
+- `JWT_SECRET`: um texto longo inventado por você.
+- `CRIPTO_CHAVE`: outro texto longo inventado por você.
+- `ADMIN_EMAIL`: o seu e-mail (login do painel).
+- `ADMIN_SENHA`: a senha do primeiro acesso, que você troca depois no painel.
+
+## APK
+- Gerado pelo GitHub Actions a cada mudança no painel (ou em Actions › Run workflow).
+- Fica em **Releases › Pet Admin — APK mais recente**.
+- Para instalar as próximas versões por cima, sem desinstalar, crie o Secret `PET_APK_SEGREDO` (um texto longo seu) **antes do primeiro APK**.
