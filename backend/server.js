@@ -23,7 +23,7 @@ const Pix = require('./pix');
 const Bairros = require('./bairros');
 const Padrao = require('./conteudo-padrao');
 
-const VERSAO = '3.3.0';
+const VERSAO = '4.7.0';
 const JWT_SECRET = process.env.JWT_SECRET || '';
 if (JWT_SECRET.length < 16) { console.error('❌ Falta a variável JWT_SECRET (texto longo e secreto, 16+ letras).'); process.exit(1); }
 const CHAVE_CRIPTO = crypto.createHash('sha256').update(String(process.env.CRIPTO_CHAVE || ('pet:' + JWT_SECRET))).digest();
@@ -31,7 +31,7 @@ const CHAVE_CRIPTO = crypto.createHash('sha256').update(String(process.env.CRIPT
 const app = express();
 app.set('trust proxy', 1);
 app.use(cors({ origin: true, allowedHeaders: ['Content-Type', 'Authorization'], maxAge: 86400 }));
-app.use(express.json({ limit: '14mb' }));
+app.use(express.json({ limit: '14mb', verify: (req, res, buf) => { if (req.originalUrl.startsWith('/api/ponte/')) req.corpoBruto = buf.toString('utf8'); } }));   // (v4.7) a ponte com a Rodrigues confere a assinatura do corpo exato
 app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); next(); });
 
 // ---------------------------------------------------------------- utilidades
@@ -97,10 +97,58 @@ async function atualizarLogoV33() {
   feitas.logo_dupla = new Date().toISOString();
   await db.run("INSERT INTO config (chave, valor) VALUES ('migracoes', ?) ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, atualizado_em=NOW()", [JSON.stringify(feitas)]);
 }
+// (v4) uma vez: o administrador vira o perfil "Tutu", nasce o perfil "Karina" (gatos, sem login), patinhas viram pontos só da lojinha
+// e os textos de fábrica que falavam de cashback em dinheiro e dos planos antigos são trocados. Nada que você já editou é mexido.
+async function atualizarV4() {
+  const m = await db.get("SELECT valor FROM config WHERE chave='migracoes'"); const feitas = (m && m.valor) || {}; if (feitas.v4) return;
+  const dono = await db.get("SELECT id, nome FROM equipe WHERE papel='dono' ORDER BY id LIMIT 1");
+  if (dono && dono.nome === 'Administrador') await db.run("UPDATE equipe SET nome='Tutu', especialidade='ambos', cor='#FF8A3D' WHERE id=?", [dono.id]);
+  const outros = Number((await db.get("SELECT COUNT(*) AS n FROM equipe WHERE papel<>'dono'")).n);
+  if (dono && !outros) await db.run("INSERT INTO equipe (nome, email, senha_hash, papel, especialidade, cor, so_perfil) VALUES ('Karina', ?, ?, 'cuidador', 'gatos', '#9B7BD8', TRUE) ON CONFLICT (email) DO NOTHING",
+    ['perfil-karina@perfil.local', await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10)]);
+  const f = await db.get("SELECT valor FROM config WHERE chave='fidelidade'");
+  if (f && f.valor && Number(f.valor.valor_patinha) === 0.1) { const v = f.valor; v.valor_patinha = 0.02; v.cashback_planos = { ...(v.cashback_planos || {}), casa: 2, passeio: 2 }; v.cashback_loja = 1; await salvarCfg('fidelidade', v); }
+  const s = await db.get("SELECT valor FROM config WHERE chave='site'");
+  if (s && s.valor) {
+    const v = s.valor; let mudou = false;
+    if (v.letreiro && Array.isArray(v.letreiro.itens)) { const novo = v.letreiro.itens.map((x) => /Cashback em patinhas/.test(x) ? Padrao.SITE.letreiro.itens[0] : /R\$ ?10 em patinhas/.test(x) ? Padrao.SITE.letreiro.itens[2] : x); if (JSON.stringify(novo) !== JSON.stringify(v.letreiro.itens)) { v.letreiro.itens = novo; mudou = true; } }
+    if (v.planos_chamada && v.planos_chamada.titulo === 'Do Básico ao Elite.') { v.planos_chamada = Padrao.SITE.planos_chamada; mudou = true; }
+    if (Array.isArray(v.faq)) {
+      const ant = v.faq.find((x) => x.pergunta === 'Vocês fazem só passeio?'); const nv = Padrao.SITE.faq.find((x) => x.pergunta === 'Vocês fazem só passeio?');
+      if (ant && nv && /30 ou 60 minutos/.test(ant.resposta)) { ant.resposta = nv.resposta; mudou = true; }
+      const banho = v.faq.find((x) => x.pergunta === 'Vocês dão banho?'); if (banho && /^Não\. O nosso trabalho/.test(banho.resposta)) { banho.resposta = Padrao.SITE.faq.find((x) => x.pergunta === 'Vocês dão banho?').resposta; mudou = true; }
+      for (const q of Padrao.SITE.faq) if (!v.faq.some((x) => x.pergunta === q.pergunta)) { v.faq.push(q); mudou = true; }
+    }
+    if (mudou) await salvarCfg('site', v);
+  }
+  feitas.v4 = new Date().toISOString();
+  await db.run("INSERT INTO config (chave, valor) VALUES ('migracoes', ?) ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, atualizado_em=NOW()", [JSON.stringify(feitas)]);
+  CACHE_CFG.clear();
+}
+// (v4.1) "cashback" virou "patinhas" (pontos que só dão desconto na lojinha): troca os textos de fábrica que ficaram salvos
+async function atualizarV41() {
+  const f = await db.get("SELECT valor FROM config WHERE chave='fidelidade'"); if (!f || !f.valor || !Array.isArray(f.valor.niveis)) return;
+  let mudou = false; const pad = Object.fromEntries((Padrao.FIDELIDADE.niveis || []).map((n) => [n.id, n.beneficio]));
+  for (const n of f.valor.niveis) if (/cashback/i.test(n.beneficio || '')) { n.beneficio = pad[n.id] || String(n.beneficio).replace(/cashback/gi, 'patinhas'); mudou = true; }
+  if (mudou) { await salvarCfg('fidelidade', f.valor); CACHE_CFG.clear(); }
+}
+// (v4.3) períodos novos (manhã 9–12, tarde 12h30–17, noite 17–21) para quem ainda estava com os de fábrica antigos
+async function atualizarV43() {
+  const r = await db.get("SELECT valor FROM config WHERE chave='escala'"); if (!r || !r.valor) return; const v = r.valor;
+  const velho = JSON.stringify((v.periodos || []).map((p) => [p.id, p.de, p.ate])) === JSON.stringify([['manha', '05:00', '12:00'], ['tarde', '12:00', '18:00'], ['noite', '18:00', '24:00']]);
+  if (!velho) return;
+  v.periodos = require('./escala').PADRAO.periodos; if (Number(v.intervalo_min) === 30) v.intervalo_min = 0;
+  for (const k of Object.keys(v.dias || {})) { const d = v.dias[k]; if (d && d.de === '07:00' && d.ate === '22:00') { d.de = '09:00'; d.ate = '21:00'; } if (d && d.de === '08:00' && d.ate === '20:00') { d.de = '09:00'; d.ate = '21:00'; } }
+  await salvarCfg('escala', v); CACHE_CFG.clear();
+}
 async function cfg(chave) {
   const c = CACHE_CFG.get(chave); if (c && Date.now() - c.em < 20000) return c.v;
   const r = await db.get('SELECT valor FROM config WHERE chave=?', [chave]);
-  const padrao = { site: Padrao.SITE, geral: Padrao.GERAL, pix: Padrao.PIX, planos: Precos.PADRAO, loja: Padrao.LOJA, fidelidade: Padrao.FIDELIDADE, tarefas: Padrao.TAREFAS }[chave] || {};
+  const PAGAMENTO_PADRAO = { texto: 'Pagamento antecipado, só por Pix ou transferência (TED).', formas: { pix: true, ted: false },
+  ted: { banco: '', agencia: '', conta: '', tipo: 'Conta corrente', titular: '', documento: '' },
+  sinal: { ativo: true, a_partir_dias: 5, pct: 50, restante: 'meio' },
+  recibo: { emissor: '', documento: '', endereco: '', cidade: 'São Paulo', assinatura: '', mensagem: 'Obrigado por confiar o seu pet à gente!' } };
+const padrao = { pagamento: PAGAMENTO_PADRAO, escala: require('./escala').PADRAO, site: Padrao.SITE, geral: Padrao.GERAL, pix: Padrao.PIX, planos: Precos.PADRAO, loja: Padrao.LOJA, fidelidade: Padrao.FIDELIDADE, tarefas: Padrao.TAREFAS, distribuicao: { caes: null, gatos: null, misto: null, dupla: [] } }[chave] || {};
   const v = mesclar(padrao, r ? r.valor : {});
   CACHE_CFG.set(chave, { v, em: Date.now() }); return v;
 }
@@ -115,7 +163,7 @@ async function salvarCfg(chave, valor) {
 }
 
 // ---------------------------------------------------------------- acesso (login)
-const assinar = (u) => jwt.sign({ t: u.t, id: u.id, s: u.s || 0, nome: u.nome }, JWT_SECRET, { expiresIn: u.t === 'equipe' ? '60d' : '90d' });
+const assinar = (u) => jwt.sign(Object.assign({ t: u.t, id: u.id, s: u.s || 0, nome: u.nome }, u.pf ? { pf: u.pf } : {}), JWT_SECRET, { expiresIn: u.t === 'equipe' ? '60d' : '90d' });
 const CACHE_SESSAO = new Map();
 async function contaAtiva(t, id) {
   const k = t + ':' + id; const c = CACHE_SESSAO.get(k); if (c && Date.now() - c.em < 15000) return c.v;
@@ -134,9 +182,56 @@ const autenticar = (tipo) => h(async (req, res, next) => {
   const c = await contaAtiva(p.t, p.id);
   if (!c || Number(c.sessao || 0) !== Number(p.s || 0)) return res.status(401).json({ erro: c ? 'Sua senha foi trocada. Entre de novo.' : 'Conta bloqueada ou removida.' });
   req.usuario = { t: p.t, id: p.id, nome: c.nome, papel: c.papel };
+  // (v4.6) perfil da Karina no login do TuTu: age como ela (ponto, rotina e localização vão para ela) e só vê o trabalho dela
+  if (p.t === 'equipe' && p.pf) {
+    const k = await perfilAtivo(p.pf); if (!k || c.papel === 'freelancer') return res.status(401).json({ erro: 'Entre na sua conta de novo.' });
+    req.usuario = { t: p.t, id: k.id, nome: k.nome, papel: 'perfil', dono_id: p.id, s: p.s || 0 };
+    const r = await limiteFreela(req); if (r) return res.json(r);
+    return next();
+  }
+  if (p.t === 'equipe' && c.papel === 'freelancer') { const r = await limiteFreela(req); if (r) return res.json(r); }
   next();
 });
+const CACHE_PERFIL = new Map();
+async function perfilAtivo(id) {
+  const c = CACHE_PERFIL.get(id); if (c && Date.now() - c.em < 15000) return c.v;
+  const v = (await db.get('SELECT id, nome FROM equipe WHERE id=? AND ativo AND so_perfil', [Number(id) || 0])) || null;
+  CACHE_PERFIL.set(id, { v, em: Date.now() }); return v;
+}
+// (v4.3) freelancer: mesmo app, login próprio, só vê o que é dele (ponto, agenda, diário e o próprio perfil)
+// (v4.6) o perfil da Karina (papel 'perfil') usa as mesmas regras + os pedidos que o TuTu passou para ela
+async function limiteFreela(req) {
+  const m = req.method, u = req.originalUrl.split('?')[0], id = Number(req.usuario.id); let x;
+  const minha = async (vid) => { const v = await db.get('SELECT cuidador_id, cuidador2_id FROM visitas WHERE id=?', [Number(vid)]); return !!v && (v.cuidador_id === id || v.cuidador2_id === id); };
+  const meuCliente = async (cid) => !!(await db.get('SELECT 1 AS ok FROM visitas WHERE cliente_id=? AND (cuidador_id=? OR cuidador2_id=?) AND data > CURRENT_DATE - 30 LIMIT 1', [Number(cid) || 0, id, id]));
+  const ePerfil = req.usuario.papel === 'perfil';
+  const nao = () => { throw erro(403, ePerfil ? 'No seu perfil aparecem o seu trabalho e o que o TuTu passar para você. O resto é com o perfil do TuTu.' : 'Seu acesso é de freelancer: ponto, agenda e diário das suas visitas.'); };
+  if (ePerfil) {
+    if (u === '/api/admin/senha') return nao();
+    if (u === '/api/admin/perfil/entrar' && m === 'POST') return null;
+    if (u === '/api/admin/pedidos' && m === 'GET') { req.query.perfil = String(id); return null; }
+    if ((x = /^\/api\/admin\/clientes\/(\d+)$/.exec(u)) && m === 'GET') return (await meuCliente(x[1])) ? null : nao();
+    if (u === '/api/admin/contadores') return { freelancer: true, perfil: true };
+  }
+  if (/^\/api\/admin\/(eu|senha)$/.test(u) || (u === '/api/admin/localizacao' && m === 'POST') || (u === '/api/admin/arquivos' && m === 'POST') || u === '/api/admin/push') return null;
+  if (u === '/api/admin/contadores') return { freelancer: true };
+  if (u === '/api/admin/equipe' && m === 'GET') return [await db.get('SELECT id, nome, papel, especialidade, foto, cor, ativo FROM equipe WHERE id=?', [id])];
+  if (/^\/api\/admin\/ponto\/(hoje|folha)$/.test(u)) { req.query.perfil = String(id); return null; }
+  if ((x = /^\/api\/admin\/ponto\/(\d+)\/(entrada|saida)$/.exec(u))) return (await minha(x[1])) ? null : nao();
+  if (u === '/api/admin/visitas' && m === 'GET') { req.query.cuidador = String(id); return null; }
+  if ((x = /^\/api\/admin\/visitas\/(\d+)(\/checkin|\/checkout|\/rotina|\/rotina\/item|\/rotina\/[0-9a-f]{8})?$/.exec(u)) && ['GET', 'POST', 'DELETE'].includes(m)) return (await minha(x[1])) ? null : nao();
+  if (u === '/api/admin/rotinas' && m === 'GET') return null;
+  if (u === '/api/admin/diario/clientes' && m === 'GET') return null;
+  if ((x = /^\/api\/admin\/diario\/cliente\/(\d+)$/.exec(u))) return (await meuCliente(x[1])) ? null : nao();
+  if (u === '/api/admin/diario' && m === 'POST') return (await meuCliente((req.body || {}).cliente_id)) ? null : nao();
+  if ((x = /^\/api\/admin\/diario\/(\d+)(\/foto|\/video|\/publicar|\/status)?$/.exec(u))) { const r = await db.get('SELECT equipe_id FROM diario WHERE id=?', [Number(x[1])]); return r && r.equipe_id === id ? null : nao(); }
+  if ((x = /^\/api\/admin\/diario\/midia\/(\d+)$/.exec(u))) { const r = await db.get('SELECT d.equipe_id FROM diario_midias m JOIN diario d ON d.id=m.diario_id WHERE m.id=?', [Number(x[1])]); return r && r.equipe_id === id ? null : nao(); }
+  return nao();
+}
 const somenteDono = (req, res, next) => (req.usuario && req.usuario.papel === 'dono' ? next() : res.status(403).json({ erro: 'Só o administrador principal pode fazer isso.' }));
+// (v4.5) mapa ao vivo e localização da equipe: só o administrador vê (freelancer e equipe não veem a de ninguém)
+const somenteAdminMapa = (req, res, next) => (req.usuario && req.usuario.papel === 'dono' ? next() : res.status(403).json({ erro: 'Só o administrador vê o mapa e a localização da equipe.' }));
+const semLocalEquipe = (req, x) => { if (req.usuario && req.usuario.papel === 'dono') return x; const tira = (o) => { if (o && typeof o === 'object') { for (const k of ['lat', 'lng', 'local_em']) if ('papel' in o) delete o[k]; for (const k of ['checkin_lat', 'checkin_lng', 'checkout_lat', 'checkout_lng']) delete o[k]; } return o; }; return Array.isArray(x) ? x.map(tira) : tira(x); };
 // trava simples contra quem tenta adivinhar senha
 const TENTATIVAS = new Map();
 function travaLogin(chave) {
@@ -157,7 +252,7 @@ async function guardarArquivo({ dataUrl, tipo, dono_tipo, dono_id, publico }) {
   return r.id;
 }
 app.get('/api/arquivos/:id', h(async (req, res) => {
-  const a = await db.get('SELECT id, dono_tipo, dono_id, publico, mime, dados FROM arquivos WHERE id=?', [Number(req.params.id) || 0]);
+  const a = await db.get('SELECT id, dono_tipo, dono_id, publico, mime, tamanho FROM arquivos WHERE id=?', [Number(req.params.id) || 0]);
   if (!a) return res.status(404).json({ erro: 'Arquivo não encontrado.' });
   if (!a.publico) {
     const p = lerToken(req); const c = p && await contaAtiva(p.t, p.id);
@@ -165,7 +260,19 @@ app.get('/api/arquivos/:id', h(async (req, res) => {
     if (!pode) return res.status(403).json({ erro: 'Sem permissão.' });
     res.setHeader('Cache-Control', 'private, max-age=86400');
   } else res.setHeader('Cache-Control', 'public, max-age=604800');
-  res.setHeader('Content-Type', a.mime); res.send(a.dados);
+  res.setHeader('Content-Type', a.mime);
+  if (req.query.baixar) res.setHeader('Content-Disposition', `attachment; filename="${String(req.query.baixar).replace(/[^\w.-]/g, '').slice(0, 60) || 'arquivo'}"`);
+  // (v4.2) vídeo toca no iPhone e no Android: entrega em pedaços (Range), lendo só o pedaço do banco
+  const total = Number(a.tamanho) || 0; const rg = /^bytes=(\d*)-(\d*)$/.exec(String(req.get('range') || ''));
+  res.setHeader('Accept-Ranges', 'bytes');
+  if (rg && total) {
+    let ini = rg[1] === '' ? Math.max(0, total - Number(rg[2])) : Number(rg[1]); let fim = rg[1] !== '' && rg[2] !== '' ? Number(rg[2]) : total - 1;
+    fim = Math.min(fim, total - 1, ini + 4 * 1024 * 1024 - 1);
+    if (ini >= total || ini > fim) { res.setHeader('Content-Range', `bytes */${total}`); return res.status(416).end(); }
+    const p = await db.get('SELECT substring(dados from ? for ?) AS parte FROM arquivos WHERE id=?', [ini + 1, fim - ini + 1, a.id]);
+    res.status(206); res.setHeader('Content-Range', `bytes ${ini}-${fim}/${total}`); res.setHeader('Content-Length', String(p.parte.length)); return res.end(p.parte);
+  }
+  const d = await db.get('SELECT dados FROM arquivos WHERE id=?', [a.id]); res.send(d.dados);
 }));
 
 // ---------------------------------------------------------------- endereço (CEP e mapa)
@@ -192,8 +299,9 @@ async function localizarCliente(id) {
     || await geocodificar([c.rua, c.cidade || 'São Paulo', 'Brasil'].join(', '));
   if (p) await db.run('UPDATE clientes SET lat=?, lng=? WHERE id=?', [p.lat, p.lng, id]);
 }
-async function bairroAtendido(bairro) {
-  const dist = Bairros.distritoDe(bairro);
+async function recarregarBairros() { try { Bairros.atualizar(await db.all('SELECT nome, zona, lat, lng, raio_m, apelidos, proprio FROM bairros')); } catch (e) { console.error('bairros:', e.message); } }
+async function bairroAtendido(bairro, lat, lng) {
+  const dist = Bairros.distritoDe(bairro) || Bairros.porPonto(lat, lng);
   if (!dist) return { distrito: null, atendido: null };
   const b = await db.get('SELECT ativo FROM bairros WHERE nome=?', [dist]);
   return { distrito: dist, atendido: !!(b && b.ativo) };
@@ -209,6 +317,30 @@ async function cobrancaPix(pag) {
 
 // ---------------------------------------------------------------- ciclos (mensal / semestral): gera o próximo mês sozinho
 async function criarCiclo(t, contrato, inicio) {
+  const det0 = contrato.detalhe || {};
+  if (contrato.plano === 'casa' || (contrato.plano === 'passeio' && det0.passeio && det0.passeio.agenda)) {
+    const ag = (det0.casa || det0.passeio || {}).agenda || [];
+    for (const a of ag) await t.run('INSERT INTO visitas (contrato_id, cliente_id, data, horario, cuidador_id, cuidador2_id, tipo, duracao_min) VALUES (?,?,?,?,?,?,?,?)',
+      [contrato.id, contrato.cliente_id, a.data, a.hora, contrato.cuidador_id || null, contrato.cuidador2_id || null, contrato.plano === 'casa' ? 'visita' : 'passeio', a.minutos || null]);
+    const horas = (det0.casa || det0.passeio || {}).horas;
+    const desc = contrato.plano === 'casa' ? `${(det0.plano || {}).nome || 'Cuidado em casa'} · ${(det0.recorrencia || {}).nome || ''} · ${((det0.casa || {}).visitas_dia || 1) > 1 ? det0.casa.visitas_dia + ' visitas' : '1 visita'} de ${horas}h por dia a partir de ${String(contrato.inicio).slice(0, 10).split('-').reverse().join('/')}`
+      : `${(det0.plano || {}).nome || 'Só passeio'} · ${ag.length} saídas de ${horas}h a partir de ${String(contrato.inicio).slice(0, 10).split('-').reverse().join('/')}`;
+    // (v4.2) pagamento antecipado; com muitos dias: entrada (%) agora e o restante depois
+    const PG = (await cfg('pagamento')) || {}; const SN = PG.sinal || {}; const total = Number(contrato.valor_total);
+    const ds = [...new Set(ag.map((a) => a.data))].sort(); const hojeSP = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+    const pct = Math.round(Number(SN.pct) || 0);
+    if (SN.ativo && ds.length >= Math.max(2, Number(SN.a_partir_dias) || 5) && pct >= 10 && pct <= 90 && total > 0) {
+      const ent = Math.round(total * pct) / 100; const resto = Math.round((total - ent) * 100) / 100;
+      const vRest = SN.restante === 'inicio' ? ds[0] : SN.restante === 'fim' ? ds[ds.length - 1] : ds[Math.floor((ds.length - 1) / 2)];
+      const p1 = await t.get("INSERT INTO pagamentos (cliente_id, contrato_id, descricao, valor, vencimento, parcela) VALUES (?,?,?,?,?,'entrada') RETURNING id", [contrato.cliente_id, contrato.id, `Entrada ${pct}% · ${desc}`, ent, hojeSP]);
+      const p2 = await t.get("INSERT INTO pagamentos (cliente_id, contrato_id, descricao, valor, vencimento, parcela) VALUES (?,?,?,?,?,'restante') RETURNING id", [contrato.cliente_id, contrato.id, `Restante ${100 - pct}% · ${desc}`, resto, vRest < hojeSP ? hojeSP : vRest]);
+      await t.run('UPDATE pagamentos SET txid=? WHERE id=?', ['PET' + p1.id, p1.id]); await t.run('UPDATE pagamentos SET txid=? WHERE id=?', ['PET' + p2.id, p2.id]);
+      return { calc: det0, pagamento_id: p1.id, restante_id: p2.id, entrada: ent, restante: resto, restante_vence: vRest < hojeSP ? hojeSP : vRest };
+    }
+    const pg = await t.get('INSERT INTO pagamentos (cliente_id, contrato_id, descricao, valor, vencimento) VALUES (?,?,?,?,?) RETURNING id', [contrato.cliente_id, contrato.id, desc, total, ds[0] && ds[0] > hojeSP ? hojeSP : String(contrato.inicio).slice(0, 10)]);
+    await t.run('UPDATE pagamentos SET txid=? WHERE id=?', ['PET' + pg.id, pg.id]);
+    return { calc: det0, pagamento_id: pg.id };
+  }
   const planos = await cfg('planos');
   const plano = contrato.plano === 'passeio' ? { id: 'passeio' } : (planos.planos || []).find((p) => p.id === contrato.plano);
   if (!plano) return null;
@@ -231,6 +363,8 @@ async function renovarCiclos() {
   for (const c of lista) {
     const ult = await db.get('SELECT MAX(data)::text AS fim FROM visitas WHERE contrato_id=?', [c.id]);
     if (!ult || !ult.fim) continue;
+    // (v4) cuidado em casa e passeio por hora não renovam sozinhos: acabou o período, o cuidado é concluído
+    if (c.plano === 'casa' || (c.detalhe && c.detalhe.passeio && c.detalhe.passeio.agenda)) { if (ult.fim < Precos.iso(new Date())) await db.run("UPDATE contratos SET status='concluido', atualizado_em=NOW() WHERE id=?", [c.id]); continue; }
     const ciclos = Number((await db.get('SELECT COUNT(*) AS n FROM pagamentos WHERE contrato_id=?', [c.id])).n);
     const rec = ((await cfg('planos')).recorrencias || []).find((r) => r.id === c.recorrencia);
     if (rec && Number(rec.ciclos) > 0 && ciclos >= Number(rec.ciclos)) { if (ult.fim < Precos.iso(new Date())) await db.run("UPDATE contratos SET status='concluido', atualizado_em=NOW() WHERE id=?", [c.id]); continue; }
@@ -245,20 +379,39 @@ async function renovarCiclos() {
 }
 
 // ---------------------------------------------------------------- rotas
-const ctx = { app, db, h, erro, so, txt, ipDe, cifrar, decifrar, senhaProvisoria, validarCPF, telefoneBR, emailOk, auditar, cfg, salvarCfg,
-  assinar, autenticar, somenteDono, travaLogin, esquecerSessao, guardarArquivo, buscarCep, localizarCliente, bairroAtendido, cobrancaPix,
-  criarCiclo, Precos, Pix, Bairros, bcrypt, VERSAO };
+const Distribuicao = require('./distribuicao')({ db, cfg });
+const Escala = require('./escala')({ db, cfg });
+const Ponto = require('./ponto')({ app, db, cfg, salvarCfg, h, erro, txt, auth: autenticar('equipe'), authCli: autenticar('cliente'), cifrar, decifrar, auditar });
+const avisar = Ponto.avisar; const janelasHoje = Ponto.janelasHoje;
+const ctx = { avisar, janelasHoje, app, db, h, erro, so, txt, ipDe, cifrar, decifrar, senhaProvisoria, validarCPF, telefoneBR, emailOk, auditar, cfg, salvarCfg,
+  assinar, autenticar, somenteDono, somenteAdminMapa, semLocalEquipe, travaLogin, esquecerSessao, guardarArquivo, buscarCep, localizarCliente, bairroAtendido, recarregarBairros, geocodificar, cobrancaPix,
+  criarCiclo, Precos, Pix, Bairros, bcrypt, VERSAO, Distribuicao, Escala };
 app.get('/api/health', (req, res) => res.json({ ok: true, servico: 'Pet sitter API', versao: VERSAO }));
 require('./rotas-v2')(ctx);   // primeiro: os ganchos (patinhas, lojinha) ficam disponíveis para as outras rotas
 require('./rotas-publico')(ctx);
 require('./rotas-cliente')(ctx);
 require('./rotas-admin')(ctx);
+// (v4.2) recibo em PDF e lembrete do restante
+require('./recibo')({ app, db, cfg, h, erro, auth: autenticar('equipe'), authCli: autenticar('cliente'), auditar,
+  segredo: require('crypto').createHash('sha256').update(JWT_SECRET + ':recibo').digest('hex'),
+  urlSite: async () => { const G = await cfg('geral'); const u = String((G || {}).site_url || '').trim(); return /^https:\/\/[^\s<>"']+$/i.test(u) ? u : 'https://toca-pet.pages.dev'; } });
+const Ponte = require('./ponte-rodrigues')({ app, db, h, erro, txt, auth: autenticar('equipe'), somenteDono, auditar, avisar, assinar, Bairros });   // (v4.7) ponte com o Grupo Rodrigues Freelancers
+ctx.Ponte = Ponte;
+require('./rotina')({ app, db, cfg, salvarCfg, h, erro, txt, somenteAdminMapa, janelasHoje, auth: autenticar('equipe'), authCli: autenticar('cliente'), avisar, auditar });
+require('./diario')({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth: autenticar('equipe'), authCli: autenticar('cliente'), guardarArquivo, auditar });
+async function lembrarRestantes() {
+  const hojeSP = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const l = await db.all("SELECT id, cliente_id, valor, vencimento::text AS venc FROM pagamentos WHERE parcela='restante' AND status='pendente' AND lembrado_em IS NULL AND vencimento <= (?::date + 1)", [hojeSP]);
+  for (const p of l) { await avisar(...[p.cliente_id, 'Restante do pagamento 💳', `O restante de R$ ${Number(p.valor).toFixed(2).replace('.', ',')} vence em ${p.venc.split('-').reverse().join('/')}. Pague pelo Pix ou TED.`, '#/area/pagar/' + p.id]);
+    await db.run('UPDATE pagamentos SET lembrado_em=NOW() WHERE id=?', [p.id]); }
+}
 
 // o próprio servidor também mostra o site (útil enquanto o Cloudflare não estiver pronto)
 const SITE_DIR = path.join(__dirname, '..', 'site');
 app.use(express.static(SITE_DIR, { extensions: ['html'], maxAge: '10m' }));
 app.use('/api', (req, res) => res.status(404).json({ erro: 'Endereço não encontrado.' }));
 app.use((err, req, res, next) => {
+  if (err.code === '22P02' || err.code === '22007' || err.code === '22008') { err.status = 400; err.message = 'Dado inválido no pedido.'; }   // número ou data inválida vinda de fora
   const st = err.status || (err.type === 'entity.too.large' ? 413 : 500);
   if (st >= 500) console.error('ERRO', req.method, req.path, err.message);
   res.status(st).json({ erro: st === 413 ? 'Arquivo grande demais.' : (st >= 500 ? 'Algo deu errado aqui. Tente de novo em instantes.' : err.message) });
@@ -269,6 +422,7 @@ async function iniciar() {
   // distritos de São Paulo (só na primeira vez)
   const n = Number((await db.get('SELECT COUNT(*) AS n FROM bairros')).n);
   if (!n) for (const b of Bairros.TODOS) await db.run('INSERT INTO bairros (nome, zona, ativo) VALUES (?,?,?) ON CONFLICT DO NOTHING', [b.nome, b.zona, Bairros.LIGADOS_NO_COMECO.includes(b.nome)]);
+  await recarregarBairros();
   // primeiro administrador
   const dono = await db.get("SELECT id FROM equipe WHERE papel='dono' LIMIT 1");
   if (!dono) {
@@ -282,9 +436,12 @@ async function iniciar() {
   await atualizarConteudoV2().catch((e) => console.error('conteúdo v2:', e.message));
   await atualizarPrecosV3().catch((e) => console.error('preços v3:', e.message));
   await atualizarLogoV33().catch((e) => console.error('logo v3.3:', e.message));
+  await atualizarV4().catch((e) => console.error('v4:', e.message));
+  await atualizarV41().catch((e) => console.error('v4.1:', e.message));
+  await atualizarV43().catch((e) => console.error('v4.3:', e.message));
   app.listen(porta, () => console.log(`🐾 Pet sitter API ${VERSAO} na porta ${porta}`));
-  setTimeout(() => { renovarCiclos().catch(() => {}); ctx.rotinaDiaria().catch(() => {}); }, 20000);
-  setInterval(() => { renovarCiclos().catch(() => {}); ctx.rotinaDiaria().catch(() => {}); }, 6 * 3600000);
+  setTimeout(() => { renovarCiclos().catch(() => {}); ctx.rotinaDiaria().catch(() => {}); lembrarRestantes().catch(() => {}); }, 20000);
+  setInterval(() => { renovarCiclos().catch(() => {}); ctx.rotinaDiaria().catch(() => {}); lembrarRestantes().catch(() => {}); }, 6 * 3600000);
 }
 if (require.main === module) iniciar().catch((e) => { console.error('❌ Não ligou:', e.message); process.exit(1); });
 module.exports = { app, iniciar, renovarCiclos };

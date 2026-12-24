@@ -24,14 +24,48 @@ const PADRAO = {
   ],
   // 🦮 só passeio (cães): valor à parte, por duração e por pacote
   passeio: {
-    ativo: true, nome: 'Só passeio', texto: 'Passeio com o seu cão, buscando e devolvendo em casa. Sem visita de cuidado.',
+    ativo: false, nome: 'Só passeio (antigo)', texto: 'Passeio com o seu cão, buscando e devolvendo em casa. Sem visita de cuidado.',
     duracoes: [{ min: 30, preco: 50 }, { min: 60, preco: 80 }],
     pacotes: [{ id: 'p1', nome: 'Um passeio', passeios: 1, desconto: 0 }, { id: 'p4', nome: '4 passeios', passeios: 4, desconto: 5 },
       { id: 'p8', nome: '8 passeios', passeios: 8, desconto: 10 }, { id: 'p12', nome: '12 passeios', passeios: 12, desconto: 15 }]
   },
   visita_apresentacao_gratis: true,
   cancelamento_horas: 48,
-  antecedencia_dias: 1
+  antecedencia_dias: 1,
+  // ===== v4: 🏡 cuidado em casa por pet e por hora (todos os pets da casa juntos, como família)
+  casa: {
+    ativo: true, nome: 'Cuidado em casa',
+    texto: 'A gente vai até a sua casa e cuida de todos os pets juntos, como família: comida, água, limpeza, brincadeira, carinho e relatório com foto.',
+    valor_hora: { cao: 90, gato: 80 },
+    valor_hora_festivo: { cao: 110, gato: 100 },
+    saida_cao: { ativo: true, valor: 25, texto: 'Saída de casa com o cão durante o cuidado (passeio no quarteirão)' },
+    horas: [1, 2, 3, 4],
+    periodos: [{ id: 'avulso', nome: 'Só um dia', dias: 1 }, { id: 'semana', nome: '1 semana', dias: 7 }, { id: 'quinzena', nome: '15 dias', dias: 15 }, { id: 'mes', nome: '1 mês', dias: 30 }],
+    grupos: [
+      { pets: 1, id: 'individual', nome: 'Individual', profissionais: 1, texto: 'Um pet, toda a atenção.', cor: '#BFE4F5' },
+      { pets: 2, id: 'irmaos', nome: 'Plano Irmãos', profissionais: 1, texto: 'Dois pets da casa, cuidados juntos.', cor: '#D4EBCF' },
+      { pets: 3, id: 'amigos', nome: 'Plano Amigos', profissionais: 1, texto: 'Três pets, uma turma inteira.', cor: '#FFD45C' },
+      { pets: 4, id: 'familia', nome: 'Plano Família', profissionais: 2, texto: 'Quatro pets: vão dois profissionais.', cor: '#FFB27A' },
+      { pets: 5, id: 'grande_familia', nome: 'Plano Grande Família', profissionais: 2, texto: 'Cinco pets: dois profissionais, ninguém fica sem atenção.', cor: '#E4D8FF' }
+    ],
+    max_pets: 5,
+    visitas_dia: { min: 2, max: 3, padrao: 2, texto: 'São 2 horários de 1 hora por dia: um em cada período (manhã, tarde ou noite) ou os dois no mesmo período. Quer mais tempo? Escolha um horário extra (valor à parte).' },
+    chegada: { de: '05:00', ate: '23:00' }   // limite geral; os horários de verdade saem da Escala
+  },
+  // ===== v4: 🦮 só passeio (cães), por hora de saída
+  passeio_hora: {
+    ativo: true, nome: 'Só passeio', texto: 'Buscamos o seu cão em casa, passeamos e devolvemos. Você escolhe quantas saídas por dia e quantas vezes por semana.',
+    valor_hora: 75, valor_hora_festivo: 75, horas: [1, 2],
+    periodos_dia: [{ id: 'manha', nome: 'Manhã', hora: '08:00' }, { id: 'meio', nome: 'Meio-dia', hora: '12:00' }, { id: 'tarde', nome: 'Tarde', hora: '16:00' }, { id: 'noite', nome: 'Noite', hora: '19:00' }],
+    semanas: [1, 2, 4], max_caes: 3
+  },
+  // ===== v4: extras
+  extras: {
+    itens_nossos: { ativo: true, valor_gato: 10, valor_cao: 20, texto: 'A gente usa os brinquedos, coleiras e produtos do próprio pet: é mais seguro para a saúde dele. Se quiser que a gente leve os nossos, é cobrado por item.' },
+    banho: { ativo: false, valor: 0, texto: 'Banho em casa, na área externa, com os produtos do próprio pet.' }
+  },
+  // ===== v4: datas festivas (valor fixo por pet/hora). auto = feriados nacionais + São Paulo
+  festivas: { auto: true, extras: [], ignorar: [] }
 };
 const r2 = (n) => Math.round(n * 100) / 100;
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -107,4 +141,144 @@ function calcular(cfg, pedido) {
     segunda_visita: !!pedido.segunda_visita, valor_segunda_visita: vSeg, total
   };
 }
-module.exports = { PADRAO, calcular, calcularPasseio, datasDoCiclo, somaDias, iso };
+
+// ================================================================ v4
+const erro400 = (m) => Object.assign(new Error(m), { status: 400 });
+const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const minutos = (h) => { const m = HHMM.exec(String(h || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const hhmm = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+// Páscoa (algoritmo de Meeus/Jones/Butcher) e feriados que mudam de data
+function pascoa(ano) {
+  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+}
+function feriados(ano) {
+  const p = pascoa(ano);
+  const fixos = [['01-01', 'Ano Novo'], ['01-25', 'Aniversário de São Paulo'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do Trabalho'], ['07-09', 'Revolução Constitucionalista'],
+    ['09-07', 'Independência'], ['10-12', 'Nossa Senhora Aparecida'], ['11-02', 'Finados'], ['11-15', 'Proclamação da República'], ['11-20', 'Consciência Negra'],
+    ['12-24', 'Véspera de Natal'], ['12-25', 'Natal'], ['12-31', 'Véspera de Ano Novo']].map(([d, n]) => ({ data: `${ano}-${d}`, nome: n }));
+  const moveis = [[-48, 'Carnaval'], [-47, 'Carnaval'], [-2, 'Sexta-feira Santa'], [0, 'Páscoa'], [60, 'Corpus Christi']].map(([n, nome]) => ({ data: somaDias(p, n), nome }));
+  return fixos.concat(moveis).sort((x, y) => (x.data < y.data ? -1 : 1));
+}
+// nome da data festiva (ou null)
+function festivoDe(C, data) {
+  const F = C.festivas || PADRAO.festivas;
+  if ((F.ignorar || []).includes(data)) return null;
+  for (const x of F.extras || []) { const de = x.de || x.data, ate = x.ate || de; if (de && data >= de && data <= ate) return x.nome || 'Data festiva'; }
+  if (F.auto !== false) { const f = feriados(Number(data.slice(0, 4))).find((x) => x.data === data); if (f) return f.nome; }
+  return null;
+}
+function datasNoPeriodo(inicio, dias, diasSemana) {
+  const dows = (diasSemana || []).map(Number).filter((x) => x >= 0 && x <= 6);
+  const out = [];
+  for (let i = 0; i < dias; i++) { const d = somaDias(inicio, i); if (dias === 1 || !dows.length || dows.includes(diaSemana(d))) out.push(d); }
+  return out;
+}
+
+// 🏡 cuidado em casa: pets = [{especie}], horas, periodo, chegada 'HH:MM', inicio, dias_semana, saida_cao, itens_cao, itens_gato, banho
+function calcularCasa(C, pedido) {
+  const K = C.casa || PADRAO.casa;
+  if (K.ativo === false) throw erro400('O cuidado em casa está pausado no momento.');
+  const pets = pedido.pets || [];
+  if (!pets.length) throw erro400('Escolha pelo menos um pet.');
+  const max = Number(K.max_pets) || 5;
+  if (pets.length > max) throw erro400(`Para mais de ${max} pets, fale com a gente pelo WhatsApp que montamos o cuidado da sua casa.`);
+  const caes = pets.filter((p) => p.especie === 'cao').length, gatos = pets.length - caes;
+  const grupos = (K.grupos || []).slice().sort((a, b) => a.pets - b.pets);
+  const grupo = grupos.find((g) => Number(g.pets) === pets.length) || grupos.filter((g) => Number(g.pets) <= pets.length).pop() || { id: 'individual', nome: 'Individual', profissionais: 1 };
+  const horas = Number(pedido.horas);
+  if (!(K.horas || []).map(Number).includes(horas)) throw erro400('Escolha quantas horas por dia.');
+  const per = (K.periodos || []).find((x) => x.id === pedido.periodo);
+  if (!per) throw erro400('Escolha por quanto tempo (só um dia, 1 semana…).');
+  // (v4.2) visitas no dia: o cliente escolhe de 1 até o máximo (padrão 2 de 1h: manhã + tarde ou noite; podem ser seguidas)
+  const VD = K.visitas_dia || PADRAO.casa.visitas_dia; const maxV = Math.max(1, Math.min(6, Number(VD.max) || 3));
+  const brutas = (Array.isArray(pedido.chegadas) && pedido.chegadas.length ? pedido.chegadas : [pedido.chegada]).slice(0, 10);
+  const inis = [...new Set(brutas.map(minutos))].sort((a, b) => a - b);
+  const de = minutos((K.chegada || {}).de) ?? 300, ate = minutos((K.chegada || {}).ate) ?? 1380;
+  if (!inis.length || inis.some((m) => m == null)) throw erro400('Escolha o horário da visita.');
+  if (inis.length > maxV) throw erro400(`São no máximo ${maxV} horários por dia. Para mais, fale com a gente pelo WhatsApp.`);
+  const minV = Math.max(1, Math.min(maxV, Number(VD.min) || 1));
+  if (!pedido.sem_minimo && inis.length < minV) throw erro400(`Escolha ${minV} horários por dia (pode ser um em cada período ou os ${minV} no mesmo período).`);
+  for (const m of inis) if (m < de || m > ate) throw erro400(`Escolha horários entre ${hhmm(de)} e ${hhmm(ate)}.`);
+  if (inis[inis.length - 1] + horas * 60 > 24 * 60) throw erro400('Com esse horário, a visita passaria da meia-noite. Escolha mais cedo ou menos horas.');
+  for (let i = 1; i < inis.length; i++) if (inis[i] < inis[i - 1] + horas * 60) throw erro400(`As visitas das ${hhmm(inis[i - 1])} e das ${hhmm(inis[i])} se sobrepõem. Escolha horários com pelo menos ${horas}h de diferença.`);
+  const ini = inis[0], nV = inis.length;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(pedido.inicio || ''))) throw erro400('Escolha o dia de começo.');
+  const datas = datasNoPeriodo(pedido.inicio, Number(per.dias) || 1, pedido.dias_semana);
+  if (!datas.length) throw erro400('Escolha pelo menos um dia da semana dentro do período.');
+  const VH = K.valor_hora || {}, VF = K.valor_hora_festivo || {};
+  const saida = !!pedido.saida_cao && caes > 0 && (K.saida_cao || {}).ativo !== false;
+  const vSaida = saida ? Number((K.saida_cao || {}).valor || 0) : 0;
+  const dias = datas.map((d) => {
+    const fest = festivoDe(C, d);
+    const tc = Number(fest ? (VF.cao ?? VH.cao) : VH.cao) || 0, tg = Number(fest ? (VF.gato ?? VH.gato) : VH.gato) || 0;
+    const cuidado = r2(nV * horas * (caes * tc + gatos * tg)); const s = r2(caes * vSaida);
+    return { data: d, festivo: fest, cuidado, saida: s, valor: r2(cuidado + s) };
+  });
+  const cuidado = r2(dias.reduce((a, x) => a + x.cuidado, 0)), totSaida = r2(dias.reduce((a, x) => a + x.saida, 0));
+  const EX = C.extras || PADRAO.extras, IT = EX.itens_nossos || {};
+  const qc = IT.ativo === false ? 0 : Math.max(0, Math.min(20, Math.round(Number(pedido.itens_cao) || 0))) * (caes ? 1 : 0);
+  const qg = IT.ativo === false ? 0 : Math.max(0, Math.min(20, Math.round(Number(pedido.itens_gato) || 0))) * (gatos ? 1 : 0);
+  const vItens = r2(qc * Number(IT.valor_cao || 0) + qg * Number(IT.valor_gato || 0));
+  const BA = EX.banho || {}; const banho = !!pedido.banho && BA.ativo === true && Number(BA.valor) > 0;
+  const vBanho = banho ? r2(Number(BA.valor) * pets.length) : 0;
+  const total = r2(cuidado + totSaida + vItens + vBanho);
+  const fim = hhmm(inis[nV - 1] + horas * 60); const faixas = inis.map((m) => `${hhmm(m)} às ${hhmm(m + horas * 60)}`);
+  return {
+    plano: { id: 'casa', nome: grupo.nome }, recorrencia: { id: per.id, nome: per.nome, ciclos: 1 },
+    horario: { id: hhmm(ini), nome: nV > 1 ? `${nV} visitas por dia` : `Chegada às ${hhmm(ini)}`, faixa: faixas.join(' e ') },
+    datas, visitas: datas.length * nV, valor_visita: r2(cuidado / (datas.length * nV)), bruto: cuidado, desconto_recorrencia: 0, pets_extras: 0, valor_pets_extras: 0,
+    segunda_visita: false, valor_segunda_visita: 0, total,
+    casa: { horas, chegada: hhmm(ini), fim, visitas_dia: nV, incluidas: Math.min(nV, minV), extras: Math.max(0, nV - minV), chegadas: inis.map(hhmm), faixas, pets: pets.length, caes, gatos, grupo: { id: grupo.id, nome: grupo.nome, profissionais: Number(grupo.profissionais) || 1 },
+      valor_hora: { cao: Number(VH.cao) || 0, gato: Number(VH.gato) || 0 }, saida_cao: saida, valor_saida: totSaida, itens_cao: qc, itens_gato: qg, valor_itens: vItens,
+      banho, valor_banho: vBanho, dias_festivos: dias.filter((x) => x.festivo).map((x) => ({ data: x.data, nome: x.festivo })), dias,
+      agenda: datas.flatMap((d) => inis.map((m) => ({ data: d, hora: hhmm(m), minutos: horas * 60 }))) }
+  };
+}
+
+// 🦮 só passeio por hora: pets (só cães), horas, periodos ['manha',...], dias_semana, semanas, inicio
+function calcularPasseioHora(C, pedido) {
+  const PS = C.passeio_hora || PADRAO.passeio_hora;
+  if (PS.ativo === false) throw erro400('O serviço de passeio está pausado no momento.');
+  const pets = pedido.pets || [];
+  const caes = pets.filter((p) => p.especie === 'cao');
+  if (!caes.length) throw erro400('O passeio é só para cães. Escolha pelo menos um cão.');
+  if (pets.some((p) => p.especie !== 'cao')) throw erro400('Para gatos, escolha o cuidado em casa (o passeio é só para cães).');
+  if (caes.length > (Number(PS.max_caes) || 3)) throw erro400(`Para mais de ${Number(PS.max_caes) || 3} cães no passeio, fale com a gente pelo WhatsApp.`);
+  const horas = Number(pedido.horas);
+  if (!(PS.horas || []).map(Number).includes(horas)) throw erro400('Escolha quanto tempo dura cada saída.');
+  const ids = [...new Set((Array.isArray(pedido.periodos) ? pedido.periodos : []).map(String))];
+  const pers = (PS.periodos_dia || []).filter((x) => ids.includes(x.id));
+  if (!pers.length) throw erro400('Escolha pelo menos uma saída por dia (manhã, tarde…).');
+  const semanas = Number(pedido.semanas);
+  if (!(PS.semanas || []).map(Number).includes(semanas)) throw erro400('Escolha por quantas semanas.');
+  const dows = (pedido.dias_semana || []).map(Number).filter((x) => x >= 0 && x <= 6);
+  if (!dows.length) throw erro400('Escolha os dias da semana dos passeios.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(pedido.inicio || ''))) throw erro400('Escolha o dia de começo.');
+  const datas = datasNoPeriodo(pedido.inicio, semanas * 7, dows);
+  if (!datas.length) throw erro400('Nenhum passeio cai nesses dias. Escolha outros dias da semana.');
+  const agenda = []; let total = 0; const festivos = [];
+  for (const d of datas) {
+    const fest = festivoDe(C, d); if (fest) festivos.push({ data: d, nome: fest });
+    const v = horas * caes.length * Number(fest ? (PS.valor_hora_festivo ?? PS.valor_hora) : PS.valor_hora);
+    for (const p of pers) { agenda.push({ data: d, hora: p.hora, minutos: horas * 60, periodo: p.id }); total += v; }
+  }
+  total = r2(total);
+  return {
+    plano: { id: 'passeio', nome: PS.nome || 'Só passeio' }, recorrencia: { id: 'avulso', nome: semanas === 1 ? '1 semana' : `${semanas} semanas`, ciclos: 1 },
+    horario: { id: pers[0].hora, nome: pers.map((p) => p.nome).join(' + '), faixa: pers.map((p) => p.hora).join(', ') },
+    datas, visitas: agenda.length, valor_visita: r2(total / agenda.length), bruto: total, desconto_recorrencia: 0, pets_extras: 0, valor_pets_extras: 0,
+    segunda_visita: false, valor_segunda_visita: 0, total,
+    passeio: { horas, periodos: pers.map((p) => p.id), semanas, dias_semana: dows, caes: caes.length, saidas: agenda.length, valor_hora: Number(PS.valor_hora), dias_festivos: festivos, agenda }
+  };
+}
+const calcularLegado = calcular;
+function calcularV4(cfg, pedido) {
+  const C = cfg || PADRAO;
+  if (pedido.plano === 'casa') return calcularCasa(C, pedido);
+  if (pedido.plano === 'passeio' && pedido.periodos) return calcularPasseioHora(C, pedido);
+  return calcularLegado(C, pedido);
+}
+module.exports = { PADRAO, calcular: calcularV4, calcularCasa, calcularPasseioHora, calcularPasseio, datasDoCiclo, somaDias, iso, feriados, festivoDe, pascoa };

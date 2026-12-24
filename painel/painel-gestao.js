@@ -86,16 +86,88 @@
   };
   P.telas.planos.titulo = 'Planos e preços';
 
-  // ------------------------------------------------ bairros
+  // ------------------------------------------------ bairros (v4.5: acrescentar e marcar no mapa)
+  const CENTRO_SP = [-23.6, -46.66];
+  const raioTxt = (m) => (m >= 1000 ? (m / 1000).toString().replace('.', ',') + ' km' : m + ' m');
+  const novoMapa = (alvo, centro, zoom) => { const m = L.map(alvo, { zoomControl: true }).setView(centro || CENTRO_SP, zoom || 11); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m); return m; };
   P.telas.bairros = async (el) => {
-    const l = await P.api('GET', '/admin/bairros'); const zonas = {}; l.forEach((b) => (zonas[b.zona] = zonas[b.zona] || []).push(b));
-    const ativos = l.filter((b) => b.ativo).length;
-    el.innerHTML = `<div class="titulo-tela"><h2>Bairros atendidos</h2><span class="etq ok">${ativos} de ${l.length} ligados</span></div><p class="sub" style="margin-top:-6px">Os 96 distritos de São Paulo. Ligado = aparece no site e aceita contratar. Os números mostram clientes e pessoas na lista de espera.</p>
+    const l = await P.api('GET', '/admin/bairros'); if (!el.isConnected) return;
+    const zonas = {}; l.forEach((b) => (zonas[b.zona] = zonas[b.zona] || []).push(b));
+    const ativos = l.filter((b) => b.ativo).length; const noMapa = l.filter((b) => b.lat != null).length;
+    el.innerHTML = `<div class="titulo-tela"><h2>Bairros atendidos</h2><span class="etq ok">${ativos} de ${l.length} ligados</span></div>
+      <p class="sub" style="margin-top:-6px">Ligado = aparece no site e aceita contratar. Acrescente bairros e marque no mapa: com o ponto certo, o tempo de deslocamento entre um cliente e outro fica bem mais preciso.</p>
+      <div class="cartao b-mapa-box"><div class="b-mapa" id="b-mapa"></div><div class="b-legenda"><span><i class="b-pt on"></i>Ligado</span><span><i class="b-pt"></i>Desligado</span><span class="sub">${noMapa} no mapa · toque num ponto para editar</span></div>
+        <button class="bt laranja cheio" id="b-novo">＋ Acrescentar bairro</button></div>
       ${Object.entries(zonas).map(([z, bs]) => `<div class="cartao"><div class="titulo-tela" style="margin:0 0 6px"><h2 style="margin:0">${esc(z)}</h2><div class="linha-bts"><button class="bt peq claro" data-zona="${esc(z)}" data-on="1">Ligar todos</button><button class="bt peq claro" data-zona="${esc(z)}" data-on="0">Desligar</button></div></div>
-        <div class="lista">${bs.map((b) => `<label class="interruptor" style="border-bottom:1px solid var(--linha)"><span><b>${esc(b.nome)}</b>${b.clientes || b.espera ? `<br><small class="sub">${b.clientes ? b.clientes + ' cliente(s)' : ''}${b.clientes && b.espera ? ' · ' : ''}${b.espera ? b.espera + ' na espera' : ''}</small>` : ''}</span><input type="checkbox" class="chave" data-bairro="${esc(b.nome)}" ${b.ativo ? 'checked' : ''}></label>`).join('')}</div></div>`).join('')}`;
+        <div class="lista">${bs.map((b) => `<div class="b-linha"><label class="interruptor"><span><b>${esc(b.nome)}</b>${b.proprio ? ' <span class="etq">acrescentado</span>' : ''}<br><small class="sub">${b.lat != null ? `📍 no mapa · ${raioTxt(b.raio_m)}` : 'sem ponto no mapa'}${b.clientes ? ` · ${b.clientes} cliente(s)` : ''}${b.espera ? ` · ${b.espera} na espera` : ''}</small></span><input type="checkbox" class="chave" data-bairro="${esc(b.nome)}" ${b.ativo ? 'checked' : ''}></label><button class="ico-bt b-editar" data-editar="${esc(b.nome)}" aria-label="Marcar ${esc(b.nome)} no mapa">📍</button></div>`).join('')}</div></div>`).join('')}`;
+    if (window.L) {
+      const mapa = novoMapa(el.querySelector('#b-mapa')); const pts = [];
+      for (const b of l) if (b.lat != null) {
+        pts.push([b.lat, b.lng]); const cor = b.ativo ? '#2E7D4F' : '#9AA0A6';
+        L.circle([b.lat, b.lng], { radius: b.raio_m, color: cor, weight: 1, fillOpacity: 0.08 }).addTo(mapa);
+        L.circleMarker([b.lat, b.lng], { radius: 7, color: '#fff', weight: 2, fillColor: cor, fillOpacity: 1 }).bindTooltip(b.nome).on('click', () => editarBairro(l.find((x) => x.nome === b.nome), zonas, () => P.telas.bairros(el))).addTo(mapa);
+      }
+      if (pts.length) mapa.fitBounds(pts, { padding: [24, 24], maxZoom: 13 });
+      setTimeout(() => mapa.invalidateSize(), 150);
+    } else el.querySelector('#b-mapa').innerHTML = P.vazio('O mapa não carregou. Confira a internet.');
     el.onchange = async (ev) => { const t = ev.target; if (!t.dataset.bairro) return; try { await P.api('PUT', '/admin/bairros', { nome: t.dataset.bairro, ativo: t.checked }); P.toast(`${t.dataset.bairro} ${t.checked ? 'ligado ✅' : 'desligado'}`); } catch (e) { t.checked = !t.checked; P.toast(e.message); } };
-    el.onclick = async (ev) => { const b = ev.target.closest('[data-zona]'); if (!b) return; const on = b.dataset.on === '1'; if (!(await P.confirmar(`${on ? 'Ligar' : 'Desligar'} todos os bairros da ${b.dataset.zona}?`, on ? 'Ligar' : 'Desligar'))) return; try { await P.api('PUT', '/admin/bairros', { zona: b.dataset.zona, ativo: on }); P.telas.bairros(el); } catch (e) { P.toast(e.message); } };
+    el.onclick = async (ev) => {
+      if (ev.target.closest('#b-novo')) return editarBairro(null, zonas, () => P.telas.bairros(el));
+      const ed = ev.target.closest('[data-editar]'); if (ed) return editarBairro(l.find((x) => x.nome === ed.dataset.editar), zonas, () => P.telas.bairros(el));
+      const b = ev.target.closest('[data-zona]'); if (!b) return; const on = b.dataset.on === '1'; if (!(await P.confirmar(`${on ? 'Ligar' : 'Desligar'} todos os bairros da ${b.dataset.zona}?`, on ? 'Ligar' : 'Desligar'))) return; try { await P.api('PUT', '/admin/bairros', { zona: b.dataset.zona, ativo: on }); P.telas.bairros(el); } catch (e) { P.toast(e.message); } };
   };
+  P.telas.bairros.titulo = 'Bairros';
+  // folha para acrescentar ou editar: nome, zona, outros nomes, raio e o ponto no mapa
+  function editarBairro(b, zonas, depois) {
+    const novo = !b; const pode = novo || b.proprio; const ZS = Object.keys(zonas);
+    const f = P.folha(novo ? 'Acrescentar bairro' : b.nome, `<form class="grade" id="fb">
+      <label class="campo"><span>Nome do bairro</span><input name="nome" maxlength="60" required value="${esc(b ? b.nome : '')}" ${pode ? '' : 'disabled'} placeholder="Ex.: Brooklin"></label>
+      <label class="campo"><span>Zona</span><input name="zona" list="b-zonas" maxlength="40" required value="${esc(b ? b.zona : 'Zona Sul')}" ${pode ? '' : 'disabled'}><datalist id="b-zonas">${[...new Set([...ZS, 'Zona Sul', 'Zona Leste', 'Zona Oeste', 'Zona Norte', 'Centro', 'Grande São Paulo'])].map((z) => `<option value="${esc(z)}">`).join('')}</datalist></label>
+      <label class="campo"><span>Outros nomes (como vêm no CEP), separados por vírgula</span><input name="apelidos" maxlength="600" value="${esc(b && b.apelidos ? b.apelidos : '')}" placeholder="Ex.: Brooklin Paulista, Brooklin Novo"></label>
+      <div class="campo"><span>Onde fica: toque no mapa (o círculo é a área do bairro)</span>
+        <div class="linha-bts" style="margin:4px 0 8px"><button type="button" class="bt peq claro" id="fb-procurar">🔎 Procurar pelo nome</button><button type="button" class="bt peq claro" id="fb-aqui">📍 Estou aqui agora</button></div>
+        <div class="b-mapa-folha" id="fb-mapa"></div><small class="sub" id="fb-ponto">${b && b.lat != null ? `Ponto: ${b.lat.toFixed(5)}, ${b.lng.toFixed(5)}` : 'Nenhum ponto marcado ainda.'}</small></div>
+      <label class="campo"><span>Tamanho da área</span><select name="raio_m">${[500, 800, 1000, 1500, 2000, 3000, 4000, 5000].map((r) => `<option value="${r}" ${(b ? b.raio_m : 1500) === r ? 'selected' : ''}>${raioTxt(r)}</option>`).join('')}</select></label>
+      ${novo ? '<label class="interruptor"><span>Já atender este bairro (aparece no site)</span><input type="checkbox" class="chave" name="ativo" checked></label>' : ''}
+      <div class="msg" id="fb-msg"></div>
+      <div class="linha-bts"><button class="bt laranja">${novo ? 'Acrescentar' : 'Salvar'}</button>${b && b.proprio ? '<button type="button" class="bt perigo" id="fb-apagar">Apagar</button>' : ''}${b && !b.proprio && b.lat != null ? '<button type="button" class="bt claro" id="fb-tirar">Tirar o ponto</button>' : ''}</div>
+      ${b && !b.proprio ? '<p class="sub" style="margin:0">Este é um distrito oficial de São Paulo: o nome e a zona ficam fixos. Você pode marcar o ponto, a área e outros nomes.</p>' : ''}</form>`, { aoFechar: depois });
+    const fm = f.querySelector('#fb'); const msg = f.querySelector('#fb-msg');
+    let ponto = b && b.lat != null ? { lat: b.lat, lng: b.lng } : null; let mapa = null, pino = null, roda = null;
+    const desenhar = (centrar) => {
+      if (!mapa || !ponto) return; const r = Number(fm.raio_m.value) || 1500; if (/mapa/.test(msg.textContent)) { msg.className = 'msg'; msg.textContent = ''; }
+      if (!pino) { pino = L.marker([ponto.lat, ponto.lng], { draggable: true }).addTo(mapa); pino.on('dragend', () => { const p = pino.getLatLng(); ponto = { lat: p.lat, lng: p.lng }; desenhar(); }); } else pino.setLatLng([ponto.lat, ponto.lng]);
+      if (!roda) roda = L.circle([ponto.lat, ponto.lng], { radius: r, color: '#FF8A3D', weight: 2, fillOpacity: 0.12 }).addTo(mapa); else { roda.setLatLng([ponto.lat, ponto.lng]); roda.setRadius(r); }
+      f.querySelector('#fb-ponto').textContent = `Ponto: ${ponto.lat.toFixed(5)}, ${ponto.lng.toFixed(5)} · área de ${raioTxt(r)}`;
+      if (centrar) mapa.setView([ponto.lat, ponto.lng], Math.max(mapa.getZoom(), 14));
+    };
+    if (window.L) {
+      setTimeout(() => {
+        mapa = novoMapa(f.querySelector('#fb-mapa'), ponto ? [ponto.lat, ponto.lng] : CENTRO_SP, ponto ? 14 : 11);
+        mapa.on('click', (ev) => { ponto = { lat: ev.latlng.lat, lng: ev.latlng.lng }; desenhar(); });
+        desenhar(); setTimeout(() => mapa.invalidateSize(), 200);
+      }, 60);
+    } else f.querySelector('#fb-mapa').innerHTML = P.vazio('O mapa não carregou. Confira a internet.');
+    fm.raio_m.onchange = () => desenhar();
+    f.querySelector('#fb-procurar').onclick = async () => {
+      const q = fm.nome.value.trim();
+      if (q.length < 3) { P.toast('Escreva o nome do bairro primeiro.'); return; }
+      try { const r = await P.api('GET', '/admin/bairros/procurar?q=' + encodeURIComponent(q)); ponto = r; desenhar(true); P.toast('Achei! Confira e ajuste o ponto se precisar.'); } catch (e) { P.toast(e.message); }
+    };
+    f.querySelector('#fb-aqui').onclick = async () => { const p = P.posicaoRapida ? await P.posicaoRapida() : {}; if (p.lat == null) { P.toast('Não consegui a sua localização. Toque no mapa.'); return; } ponto = { lat: p.lat, lng: p.lng }; desenhar(true); };
+    const tirar = f.querySelector('#fb-tirar'); if (tirar) tirar.onclick = async () => { try { await P.api('PUT', '/admin/bairros/item', { nome: b.nome, lat: null, lng: null, raio_m: fm.raio_m.value, apelidos: fm.apelidos.value }); P.toast('Ponto tirado.'); f.fechar(); } catch (e) { msg.className = 'msg erro'; msg.textContent = e.message; } };
+    const apagar = f.querySelector('#fb-apagar'); if (apagar) apagar.onclick = async () => { if (!(await P.confirmar(`Apagar o bairro ${b.nome}? Clientes de lá continuam cadastrados.`, 'Apagar', true))) return; try { await P.api('DELETE', '/admin/bairros/item?nome=' + encodeURIComponent(b.nome)); P.toast('Bairro apagado.'); f.fechar(); } catch (e) { msg.className = 'msg erro'; msg.textContent = e.message; } };
+    fm.onsubmit = async (ev) => {
+      ev.preventDefault(); msg.className = 'msg'; msg.textContent = '';
+      if (pode && !ponto) { msg.className = 'msg erro'; msg.textContent = 'Toque no mapa para marcar onde fica o bairro.'; return; }
+      const dados = { raio_m: Number(fm.raio_m.value), apelidos: fm.apelidos.value, lat: ponto ? ponto.lat : null, lng: ponto ? ponto.lng : null };
+      try {
+        if (novo) { await P.api('POST', '/admin/bairros/novo', Object.assign(dados, { nome: fm.nome.value, zona: fm.zona.value, ativo: fm.ativo.checked })); P.toast(`${fm.nome.value.trim()} acrescentado ✅`); }
+        else { await P.api('PUT', '/admin/bairros/item', Object.assign(dados, { nome: b.nome }, pode ? { novo_nome: fm.nome.value, zona: fm.zona.value } : {})); P.toast('Salvo ✅'); }
+        f.fechar();
+      } catch (e) { msg.className = 'msg erro'; msg.textContent = e.message; }
+    };
+  }
 
   // ------------------------------------------------ editar o site
   P.telas.site = async (el) => {
@@ -167,7 +239,7 @@
     const l = await P.api('GET', '/admin/equipe'); const dono = P.eu && P.eu.papel === 'dono';
     el.innerHTML = `<div class="titulo-tela"><h2>Equipe</h2>${dono ? '<button class="bt peq laranja" id="nova-pessoa">+ Pessoa</button>' : ''}</div>
       <div class="cartao lista" style="padding:4px 12px">${l.map((e) => `<button class="item" data-pessoa="${e.id}" ${e.ativo ? '' : 'style="opacity:.5"'}><span style="position:relative">${P.ava(e.nome, e.foto)}<i style="position:absolute;right:-2px;bottom:-2px;width:16px;height:16px;border-radius:50%;background:${esc(e.cor)};border:2px solid #fff"></i></span>
-        <span class="meio"><b>${esc(e.nome)}${e.id === P.eu.id ? ' (você)' : ''}</b><small>${e.papel === 'dono' ? 'Administrador' : 'Cuidador'} · ${{ caes: 'cães', gatos: 'gatos', ambos: 'cães e gatos' }[e.especialidade]} · ${esc(e.email)}</small></span>${e.em_servico ? '<span class="etq ok">Em serviço</span>' : ''}${e.ativo ? '' : '<span class="etq bloqueado">Bloqueado</span>'}</button>`).join('')}</div>
+        <span class="meio"><b>${esc(e.nome)}${e.id === P.eu.id ? ' (você)' : ''}</b><small>${e.papel === 'dono' ? 'Administrador' : e.papel === 'freelancer' ? 'Freelancer' : 'Cuidador'} · ${{ caes: 'cães', gatos: 'gatos', ambos: 'cães e gatos' }[e.especialidade]} · ${esc(e.email)}</small></span>${e.em_servico ? '<span class="etq ok">Em serviço</span>' : ''}${e.ativo ? '' : '<span class="etq bloqueado">Bloqueado</span>'}</button>`).join('')}</div>
       <p class="sub">A cor de cada pessoa aparece na agenda e no mapa. Quem está ativo aparece no site em "Quem cuida" e na página "Quem somos", com foto, frase e a bio de cães e/ou gatos. Dica: TuTu = "Cães e gatos"; Karina = "Gatos".</p>`;
     el.onclick = (ev) => { const b = ev.target.closest('[data-pessoa]'); if (b) editarPessoa(l.find((e) => String(e.id) === b.dataset.pessoa), () => P.telas.equipe(el)); if (ev.target.closest('#nova-pessoa')) novaPessoa(() => P.telas.equipe(el)); };
   };
@@ -176,7 +248,7 @@
     return `<form class="grade" id="fe">${novo ? '' : `<div style="display:flex;gap:12px;align-items:center"><div id="fe-foto">${P.ava(e.nome, e.foto)}</div><label class="bt peq claro" style="position:relative">${P.ICO.camera} Foto<input type="file" accept="image/*" id="fe-arq" style="position:absolute;inset:0;opacity:0"></label></div>`}
       <div class="grade g2"><label class="campo"><span>Nome</span><input type="text" name="nome" value="${esc(e.nome || '')}" required></label><label class="campo"><span>E-mail (login)</span><input type="email" name="email" value="${esc(e.email || '')}" ${dono ? '' : 'readonly'} required></label>
         <label class="campo"><span>WhatsApp</span><input type="tel" name="telefone" value="${esc(e.telefone || '')}"></label><label class="campo"><span>Cuida de</span><select name="especialidade">${[['caes', 'Cães'], ['gatos', 'Gatos'], ['ambos', 'Cães e gatos']].map(([k, n]) => `<option value="${k}" ${e.especialidade === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        <label class="campo"><span>Cor</span><input type="color" name="cor" value="${esc(e.cor || '#8E7CC3')}"></label>${dono && !eu ? `<label class="campo"><span>Acesso</span><select name="papel"><option value="cuidador" ${e.papel !== 'dono' ? 'selected' : ''}>Cuidador</option><option value="dono" ${e.papel === 'dono' ? 'selected' : ''}>Administrador</option></select></label>` : ''}</div>
+        <label class="campo"><span>Cor</span><input type="color" name="cor" value="${esc(e.cor || '#8E7CC3')}"></label>${dono && !eu ? `<label class="campo"><span>Acesso</span><select name="papel"><option value="cuidador" ${e.papel === 'cuidador' ? 'selected' : ''}>Equipe (vê tudo)</option><option value="freelancer" ${e.papel === 'freelancer' ? 'selected' : ''}>Freelancer (só ponto, agenda e diário dele)</option><option value="dono" ${e.papel === 'dono' ? 'selected' : ''}>Administrador</option></select></label>` : ''}</div>
       <div class="cartao" style="background:var(--creme2, #FFF1DF);margin:0"><h3 style="margin:0 0 4px">Aparece no site (Quem somos)</h3><p class="sub" style="margin:0 0 8px">Quem pede só cão vê a bio de cães; só gato, a de gatos.</p>
         <label class="campo"><span>Frase sua</span><input type="text" name="frase" maxlength="160" value="${esc(e.frase || '')}" placeholder="Ex.: Cada gato tem o seu tempo."></label>
         <label class="campo"><span>Sobre você (geral)</span><textarea name="bio">${esc(e.bio || '')}</textarea></label>

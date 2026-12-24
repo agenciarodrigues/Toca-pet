@@ -12,7 +12,7 @@
   // menu: lojinha e patinhas logo depois de Conversas
   const iConv = P.MENU.findIndex((m) => m.k === 'conversas');
   const iCfg = P.MENU.findIndex((m) => m.k === 'config'); P.MENU.splice(iCfg, 0, { k: 'qrcode', n: 'QR code do site', i: 'qr', cor: '#E6F4D8' });
-  P.MENU.splice(iConv + 1, 0, { k: 'loja', n: 'Lojinha', i: 'loja', cor: '#FFD9B8', bol: 'loja' }, { k: 'patinhas', n: 'Cashback', i: 'pata', cor: '#FFE9B3' });
+  P.MENU.splice(iConv + 1, 0, { k: 'loja', n: 'Lojinha', i: 'loja', cor: '#FFD9B8', bol: 'loja' }, { k: 'patinhas', n: 'Patinhas', i: 'pata', cor: '#FFE9B3' });
 
   // ------------------------------------------------ tema escuro e animações do painel (fica no aparelho)
   const ler = (k, p) => { try { const v = localStorage.getItem(k); return v == null ? p : v; } catch (e) { return p; } };
@@ -48,12 +48,15 @@
     contratos: ['Contratos', 'Cada cuidado contratado: plano, dias, valor e situação. Dá para pausar, cancelar ou montar um novo (inclusive Só passeio).', []],
     conversas: ['Conversas', 'O chat com os clientes que acontece dentro do site.', []],
     loja: ['Lojinha', 'Sua loja dentro do site. Cadastre produtos com foto, preço e estoque; os pedidos chegam aqui com Pix. Em Ajustes você liga ou desliga a lojinha do site a qualquer hora.', ['Pedido pago → "Separar" → "Entregue". O cliente é avisado em cada passo.', 'Produto que já foi vendido não some do histórico: ele só é desligado.', 'Cupons valem na lojinha, nos cuidados ou nos dois.']],
-    patinhas: ['Cashback', 'O cliente ganha patinhas de volta em todo pagamento confirmado: uma % do valor, que muda por plano (Básico ganha menos, Elite ganha mais). Quanto mais pedidos pagos nos últimos 12 meses, maior o nível (Bronze, Prata, Ouro, Diamante) e maior o bônus. O saldo só ajuda a pagar a lojinha, até o teto que você definir.', ['Teto de uso: o cashback paga no máximo a % que você escolher do pedido (até 50%), então você sempre recebe o resto no Pix.', 'Produto com margem baixa? Desligue "Aceita cashback" nele.', 'Você pode dar ou tirar patinhas na ficha do cliente.']],
+    patinhas: ['Patinhas', 'Pontos de carinho: o cliente ganha patinhas em todo pagamento confirmado. Patinha não é dinheiro e nunca volta como dinheiro: só vira desconto bônus na lojinha, até o teto que você definir. Quanto mais pedidos pagos nos últimos 12 meses, maior o nível e mais patinhas ele ganha.', ['Teto de uso: as patinhas cobrem no máximo a % que você escolher do pedido (até 50%), então você sempre recebe o resto no Pix.', 'Produto com margem baixa? Desligue "Aceita patinhas" nele.', 'Você pode dar ou tirar patinhas na ficha do cliente.']],
     avisos: ['Avisos', 'Mande uma notificação para todos os clientes ou só para quem tem cuidado ativo.', []],
-    planos: ['Planos e preços', 'Preço da visita de cão e de gato, descontos, horários, planos, o serviço Só passeio (cães) e o checklist da visita. Tudo aparece no site na hora.', ['O valor do site é sempre calculado pelo servidor: não tem como o cliente mudar o preço.']],
+    planos: ['Preços', 'Preço por pet e por hora (cão e gato), planos pela quantidade de pets, saída com o cão, Só passeio, extras (itens nossos, banho), datas festivas e o checklist. Tudo aparece no site na hora.', ['O valor do site é sempre calculado pelo servidor: não tem como o cliente mudar o preço.']],
     bairros: ['Bairros', 'Ligue os distritos de São Paulo que vocês atendem. Fora deles o cliente entra na lista de espera.', []],
     site: ['Editar o site', 'Tudo que aparece no site: nome, logo, cores, tema, animações, textos, frases, a página Quem somos com a foto de vocês, perguntas e quais partes aparecem.', ['As bios de cães e gatos de cada pessoa ficam em Equipe.', 'Depois de mudar, toque em "Salvar o site" no fim da tela.']],
-    equipe: ['Equipe', 'Quem usa o painel e quem aparece no site. Cada pessoa tem foto, cor, frase e bio de cães e/ou gatos.', ['Cuida de "Gatos" → aparece só para quem tem gato. "Cães e gatos" → aparece para todos.']],
+    pedidos: ['Pedidos', 'Todo pedido do site chega aqui primeiro, na caixa de quem vai cuidar (cão → Tutu, gato → Karina, como você definir). Confira a agenda e aceite: só então o cliente recebe o Pix e vê quem vai.', ['"Passar para…" manda o pedido para a caixa do outro perfil.', 'Recusou? O cliente é avisado com o motivo que você escrever.']],
+    escala: ['Escala', 'Como num cinema: o cliente escolhe o dia no site e vê só os horários livres de quem vai cuidar, ao vivo. Aqui você fecha um horário ou o dia inteiro com um toque, e define o horário de trabalho da semana.', ['Cada perfil tem a sua escala: troque o perfil no topo.', 'Em "Todos", o que você fechar vale para a equipe inteira.', 'Pedido esperando resposta já segura o horário, para ninguém pegar o mesmo.']],
+    letreiro: ['Letreiro do site', 'As frases que passam na faixa lá em cima do site. Escreva, apague, troque a ordem: salvou, o site muda na hora.', []],
+    equipe: ['Perfis e equipe', 'Perfis para usar neste mesmo painel (Tutu, Karina) e quem aparece no site. Cada pessoa tem foto, cor, frase e bio de cães e/ou gatos.', ['Cuida de "Gatos" → aparece só para quem tem gato. "Cães e gatos" → aparece para todos.']],
     senhas: ['Senhas', 'Gere ou escolha senha nova para cliente ou equipe. A senha que a pessoa escolheu ninguém consegue ver.', []],
     avaliacoes: ['Avaliações', 'As notas que os clientes dão depois das visitas. Ligue "No site" para mostrar.', []],
     espera: ['Lista de espera', 'Gente de bairros que ainda não atendem. Ligou o bairro? Avise pelo WhatsApp.', []],
@@ -122,14 +125,14 @@
   let abaLoja = 'pedidos';
   P.telas.loja = async (el, partes) => {
     if (partes && partes[0]) abaLoja = partes[0];
-    const [cfg, resumo] = await Promise.all([P.api('GET', '/admin/config'), P.api('GET', '/admin/loja/resumo')]); const L = cfg.loja;
+    const [cfg, resumo] = await Promise.all([P.api('GET', '/admin/config'), P.api('GET', '/admin/loja/resumo')]); const L = cfg.loja; if (!el.isConnected) return;
     el.innerHTML = `<div class="titulo-tela"><h2>Lojinha</h2><label class="interruptor loja-chave"><span><b>${L.visivel ? 'No ar' : 'Desligada'}</b></span><input type="checkbox" class="chave" id="loja-on" ${L.visivel ? 'checked' : ''} aria-label="Lojinha no site"></label></div>
       ${L.visivel ? '' : '<div class="lembrete"><span>A lojinha está desligada: o site não mostra nada dela. Cadastre os produtos e ligue quando quiser.</span></div>'}
       <div class="kpis"><button class="kpi mel" data-aba-loja="pedidos"><i>📦</i><b data-contar="${resumo.para_separar}">${resumo.para_separar}</b><span>Para separar</span></button><button class="kpi menta"><i>💰</i><b data-contar="${Math.round(resumo.vendido_mes)}" data-fmt="brl">${P.brl0(resumo.vendido_mes)}</b><span>Vendido no mês</span></button>
-        <button class="kpi lilas" data-aba-loja="produtos"><i>🛍️</i><b data-contar="${resumo.produtos}">${resumo.produtos}</b><span>Produtos no ar</span></button><button class="kpi ${resumo.estoque_baixo ? 'rosa' : 'ceu'}" data-aba-loja="produtos"><i>📉</i><b>${resumo.estoque_baixo}</b><span>Estoque baixo (≤ 2)</span></button></div>
+        <button class="kpi lilas" data-aba-loja="produtos"><i>🛍️</i><b data-contar="${resumo.produtos}">${resumo.produtos}</b><span>Produtos no ar</span></button><button class="kpi ${resumo.estoque_baixo ? 'rosa' : 'ceu'}" data-aba-loja="produtos"><i>📉</i><b>${resumo.estoque_baixo}</b><span>Estoque baixo (≤ 2)</span></button>${resumo.comprar_fornecedor ? `<button class="kpi laranja" data-aba-loja="pedidos"><i>🛒</i><b>${resumo.comprar_fornecedor}</b><span>Comprar no fornecedor</span></button>` : ''}${resumo.lucro_mes ? `<button class="kpi menta"><i>📈</i><b>${P.brl0(resumo.lucro_mes)}</b><span>Lucro do mês</span></button>` : ''}</div>
       <div class="abas" role="tablist">${[['pedidos', 'Pedidos'], ['produtos', 'Produtos'], ['cupons', 'Cupons'], ['ajustes', 'Ajustes']].map(([k, n]) => `<button role="tab" data-aba-loja="${k}" aria-selected="${k === abaLoja}">${n}</button>`).join('')}</div><div id="loja-corpo"></div>`;
     P.contar(el);
-    const corpo = $('#loja-corpo'); const recarregar = () => P.telas.loja(el);
+    const corpo = el.querySelector('#loja-corpo'); if (!corpo || !el.isConnected) return; const recarregar = () => { if (el.isConnected) P.telas.loja(el).catch(() => {}); };
     const abrir = () => { corpo.onclick = null; corpo.onchange = null; ({ pedidos: lojaPedidos, produtos: lojaProdutos, cupons: lojaCupons, ajustes: lojaAjustes }[abaLoja] || lojaPedidos)(corpo, cfg, recarregar); };
     abrir();
     el.onclick = (ev) => { const b = ev.target.closest('[data-aba-loja]'); if (!b) return; abaLoja = b.dataset.abaLoja; P.$$('.abas [data-aba-loja]', el).forEach((x) => x.setAttribute('aria-selected', x.dataset.abaLoja === abaLoja)); abrir(); };
@@ -144,8 +147,9 @@
       el.innerHTML = `<div class="chips" style="margin-bottom:10px">${[['', 'Todos'], ['pago', 'Para separar'], ['separando', 'Separando'], ['aguardando_pagamento', 'Aguardando Pix'], ['entregue', 'Entregues'], ['cancelado', 'Cancelados']].map(([k, n]) => `<label class="chip"><input type="radio" name="fped" value="${k}" ${k === filtro ? 'checked' : ''}><span>${n} ${k ? `(${l.filter((p) => p.status === k).length})` : ''}</span></label>`).join('')}</div>
         ${vis.length ? vis.map((p, i) => `<div class="cartao pedido entra" style="animation-delay:${Math.min(i, 8) * 40}ms"><div class="ficha-topo">${P.ava(p.cliente, p.cliente_foto, 'peq')}<div style="flex:1;min-width:0"><b>#${p.id} · ${esc(p.cliente)}</b><div class="sub">${P.quando(p.criado_em)} · ${esc(ENTREGA[p.entrega] || p.entrega)}${p.bairro ? ' · ' + esc(p.bairro) : ''}</div></div><span class="etq ${p.status}">${ST_PED[p.status] || p.status}</span></div>
           <div class="itens-ped">${(p.itens || []).map((x) => `<div>${x.foto ? `<img src="${P.img(x.foto)}" alt="">` : '<span>🛍️</span>'}<b>${x.qtd}×</b> ${esc(x.nome)}<small>${P.brl(x.preco * x.qtd)}</small></div>`).join('')}</div>
-          <div class="total-ped">${Number(p.desconto) ? `<small>Desconto ${esc(p.cupom || '')}: -${P.brl(p.desconto)}</small>` : ''}${Number(p.cashback_usado) ? `<small>🐾 Cashback: -${P.brl(p.cashback_usado)}</small>` : ''}${Number(p.taxa) ? `<small>Entrega: ${P.brl(p.taxa)}</small>` : ''}<b>${P.brl(p.total)}</b></div>
+          <div class="total-ped">${Number(p.desconto) ? `<small>Desconto ${esc(p.cupom || '')}: -${P.brl(p.desconto)}</small>` : ''}${Number(p.cashback_usado) ? `<small>🐾 Patinhas: -${P.brl(p.cashback_usado)}</small>` : ''}${Number(p.taxa) ? `<small>Entrega: ${P.brl(p.taxa)}</small>` : ''}<b>${P.brl(p.total)}</b></div>
           ${p.obs ? `<p class="sub" style="margin:6px 0 0">💬 ${esc(p.obs)}</p>` : ''}
+          ${fornecedorBox(p)}
           <div class="linha-bts" style="margin-top:10px">${p.status === 'aguardando_pagamento' && p.pagamento_id ? `<button class="bt peq verde" data-pag-ped="${p.pagamento_id}">${p.pagamento_status === 'em_analise' ? 'Conferir comprovante' : 'Confirmar Pix'}</button>` : ''}
             ${p.status === 'pago' ? `<button class="bt peq laranja" data-st-ped="separando" data-ped="${p.id}">📦 Separar</button>` : ''}${['pago', 'separando'].includes(p.status) ? `<button class="bt peq verde" data-st-ped="entregue" data-ped="${p.id}">✅ Entregue</button>` : ''}
             ${p.telefone ? `<a class="bt peq claro" href="${P.zap(p.telefone, `Olá, ${(p.cliente || '').split(' ')[0]}! Sobre o seu pedido #${p.id} da lojinha 🛍️`)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
@@ -154,6 +158,7 @@
     desenhar();
     el.onchange = (ev) => { if (ev.target.name === 'fped') { filtro = ev.target.value; desenhar(); } };
     el.onclick = async (ev) => {
+      if (await P.fornecedorAcoes(ev, recarregar)) return;
       const b = ev.target.closest('[data-st-ped]');
       if (b) { const st = b.dataset.stPed; if (st === 'cancelado' && !(await P.confirmar('Cancelar este pedido? O estoque volta para a loja.', 'Cancelar pedido', true))) return;
         b.disabled = true; try { await P.api('PUT', '/admin/loja/pedidos/' + b.dataset.ped, { status: st }); P.toast({ separando: 'Separando! O cliente foi avisado. 📦', entregue: 'Entregue! 🎉', cancelado: 'Pedido cancelado.' }[st]); P.contadores(); recarregar(); } catch (e) { P.toast(e.message); b.disabled = false; } return; }
@@ -174,6 +179,22 @@
     desenhar();
     el.onclick = (ev) => { if (ev.target.closest('#novo-prod')) return editarProduto({ ativo: true, especie: 'ambos', fotos: [] }, L, recarregar); const b = ev.target.closest('[data-prod]'); if (b) editarProduto(l.find((p) => String(p.id) === b.dataset.prod), L, recarregar); };
   }
+  const FORN = { shopee: 'Shopee', mercadolivre: 'Mercado Livre', amazon: 'Amazon', aliexpress: 'AliExpress', magalu: 'Magalu', shein: 'Shein', temu: 'Temu', outro: 'fornecedor' };
+  const FST = { comprar: '🛒 Falta comprar', comprado: '📦 Comprado, a caminho', chegou: '✅ Chegou' };
+  function fornecedorBox(p) {
+    const its = (p.itens || []).filter((x) => x.fornecedor_link); if (!its.length || ['cancelado', 'aguardando_pagamento'].includes(p.status)) return Number(p.lucro) ? `<p class="sub" style="margin:6px 0 0">Lucro: <b>${P.brl(p.lucro)}</b></p>` : '';
+    const st = p.fornecedor_status || 'comprar';
+    return `<div class="forn-box"><div class="forn-topo"><b>${FST[st] || st}</b>${p.lucro != null ? `<span>Lucro ${P.brl(p.lucro)}</span>` : ''}</div>
+      <div class="linha-bts">${its.map((x) => `<a class="bt peq laranja" href="${esc(x.fornecedor_link)}" target="_blank" rel="noopener">🛒 Comprar ${x.qtd}× na ${esc(FORN[x.fornecedor] || 'loja')}</a>`).join('')}</div>
+      <div class="chips" style="margin-top:8px">${Object.entries(FST).map(([k, n]) => `<button type="button" class="chip" data-forn="${k}" data-ped="${p.id}"><span style="${k === st ? 'background:var(--escuro);color:#FFF4E6' : ''}">${n}</span></button>`).join('')}</div>
+      <label class="campo" style="margin-top:6px"><span>Rastreio do fornecedor</span><div style="display:flex;gap:6px"><input type="text" maxlength="80" value="${esc(p.fornecedor_rastreio || '')}" data-rastreio="${p.id}"><button type="button" class="bt peq claro" data-salvar-rastreio="${p.id}">Salvar</button></div></label></div>`;
+  }
+  P.fornecedorAcoes = async (ev, recarregar) => {
+    const b = ev.target.closest('[data-forn]'); const r = ev.target.closest('[data-salvar-rastreio]'); if (!b && !r) return false;
+    try { if (b) await P.api('PUT', '/admin/loja/pedidos/' + b.dataset.ped, { fornecedor_status: b.dataset.forn });
+      else await P.api('PUT', '/admin/loja/pedidos/' + r.dataset.salvarRastreio, { fornecedor_rastreio: document.querySelector(`[data-rastreio="${r.dataset.salvarRastreio}"]`).value });
+      P.toast('Salvo ✅'); recarregar && recarregar(); } catch (e) { P.toast(e.message); } return true;
+  };
   function editarProduto(p, L, depois) {
     const fotos = (p.fotos || []).slice(); const cats = L.categorias || [];
     const f = P.folha(p.id ? 'Editar produto' : 'Novo produto', `<form class="grade" id="fprod">
@@ -184,11 +205,20 @@
         <label class="campo"><span>Categoria</span><input type="text" name="categoria" list="cats" value="${esc(p.categoria || '')}"><datalist id="cats">${cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></label><label class="campo"><span>Para</span><select name="especie"><option value="ambos" ${p.especie === 'ambos' ? 'selected' : ''}>Cães e gatos</option><option value="cao" ${p.especie === 'cao' ? 'selected' : ''}>Cães</option><option value="gato" ${p.especie === 'gato' ? 'selected' : ''}>Gatos</option></select></label>
         <label class="campo"><span>Estoque (vazio = sem limite)</span><input type="number" min="0" name="estoque" value="${p.estoque == null ? '' : p.estoque}"></label><label class="campo"><span>Selo (opcional)</span><input type="text" name="selo" maxlength="24" value="${esc(p.selo || '')}" placeholder="Novo, Natural, Mais vendido…"></label>
         <label class="campo"><span>Ordem (menor aparece antes)</span><input type="number" name="ordem" value="${p.ordem || 0}"></label></div>
+      <div class="cartao grade" style="background:var(--fundo);margin:0"><h3 style="margin:0">🛒 De onde vem (só você vê)</h3><p class="sub" style="margin:0">Compra na Shopee, Mercado Livre… e revende? Cole o link: no pedido aparece o botão para comprar.</p>
+        <label class="campo"><span>Link do produto no fornecedor</span><input type="url" name="fornecedor_link" value="${esc(p.fornecedor_link || '')}" placeholder="https://shopee.com.br/…"></label>
+        <div class="grade g3"><label class="campo"><span>Custo (R$)</span><input type="text" inputmode="decimal" name="custo" value="${p.custo != null ? esc(String(p.custo).replace('.', ',')) : ''}"></label><label class="campo"><span>Frete do fornecedor (R$)</span><input type="text" inputmode="decimal" name="frete_custo" value="${p.frete_custo != null ? esc(String(p.frete_custo).replace('.', ',')) : ''}"></label><label class="campo"><span>Chega em (dias)</span><input type="number" min="0" max="90" name="prazo_dias" value="${p.prazo_dias == null ? '' : p.prazo_dias}" placeholder="0 = pronta entrega"></label></div>
+        <div id="margem" class="sub" style="font-weight:700"></div></div>
       <label class="interruptor"><span><b>⭐ Destaque</b><br><small class="sub">Aparece primeiro e na vitrine da página inicial.</small></span><input type="checkbox" class="chave" name="destaque" ${p.destaque ? 'checked' : ''}></label>
-      <label class="interruptor"><span><b>🐾 Aceita cashback</b><br><small class="sub">Desligue em produto de margem baixa: o cliente paga tudo no Pix.</small></span><input type="checkbox" class="chave" name="aceita_cashback" ${p.aceita_cashback !== false ? 'checked' : ''}></label>
+      <label class="interruptor"><span><b>🐾 Aceita patinhas</b><br><small class="sub">Desligue em produto de margem baixa: o cliente paga tudo no Pix.</small></span><input type="checkbox" class="chave" name="aceita_cashback" ${p.aceita_cashback !== false ? 'checked' : ''}></label>
       <label class="interruptor"><span><b>À venda</b><br><small class="sub">Desligado: some do site, mas fica no histórico.</small></span><input type="checkbox" class="chave" name="ativo" ${p.ativo !== false ? 'checked' : ''}></label>
       <div class="msg" id="fprod-msg"></div><div class="linha-bts"><button class="bt laranja">Salvar produto</button>${p.id ? '<button type="button" class="bt perigo" id="apagar-prod">Apagar</button>' : ''}</div></form>`, { aoFechar: depois });
     const box = f.querySelector('#pf');
+    const nr = (v) => Number(String(v || '').replace(/\./g, '').replace(',', '.')) || 0;
+    const margem = () => { const fm = f.querySelector('#fprod'); const pr = nr(fm.preco.value), cu = nr(fm.custo.value) + nr(fm.frete_custo.value); const m = f.querySelector('#margem');
+      if (!cu) { m.textContent = ''; return; } const l = pr - cu; m.style.color = l > 0 ? 'var(--ok)' : 'var(--erro)';
+      m.textContent = pr ? `Lucro por venda: ${P.brl(l)} (${Math.round(l / pr * 100)}%) · sugestão de preço com 40%: ${P.brl(Math.ceil(cu / 0.6))}` : `Sugestão de preço com 40% de margem: ${P.brl(Math.ceil(cu / 0.6))}`; };
+    f.querySelector('#fprod').addEventListener('input', margem); margem();
     f.querySelector('#pf-arq').onchange = async (ev) => { const m = f.querySelector('#fprod-msg'); for (const arq of Array.from(ev.target.files).slice(0, 6 - fotos.length)) { m.className = 'msg'; m.textContent = 'Enviando foto…';
       try { const id = await P.enviarFoto(arq, { dono_tipo: 'site', tipo: 'loja' }); fotos.push(id); box.querySelector('.add-foto').insertAdjacentHTML('beforebegin', `<div class="f"><img src="${P.img(id)}" alt=""><button type="button" data-tirar="${id}" aria-label="Tirar foto">✕</button></div>`); m.textContent = ''; } catch (e) { msg(m, e.message); } } ev.target.value = ''; };
     box.onclick = (ev) => { const b = ev.target.closest('[data-tirar]'); if (!b) return; const i = fotos.indexOf(Number(b.dataset.tirar)); if (i >= 0) fotos.splice(i, 1); b.parentNode.remove(); };
@@ -237,27 +267,27 @@
   P.telas.patinhas = async (el) => {
     const [cfg, rk] = await Promise.all([P.api('GET', '/admin/config'), P.api('GET', '/admin/patinhas')]); const F = cfg.fidelidade; const PL = cfg.planos;
     const vp = Number(F.valor_patinha) || 0.1; const total = rk.reduce((s, c) => s + Math.max(0, c.saldo), 0); const comPts = rk.filter((c) => c.saldo > 0);
-    const planos = (PL.planos || []).map((p) => [p.id, p.nome]).concat([['passeio', (PL.passeio || {}).nome || 'Só passeio']]);
+    const planos = [['casa', (PL.casa || {}).nome || 'Cuidado em casa'], ['passeio', (PL.passeio_hora || {}).nome || 'Só passeio']];
     const n = (k, nome, dica, step) => `<label class="campo"><span>${nome}</span><input type="number" min="0" step="${step || 1}" name="${k}" value="${Number(F[k]) || 0}"><small class="sub">${dica}</small></label>`;
     const linhaNivel = (x) => `<div class="nivel-ed" data-nivel><input type="color" data-k="cor" value="${esc(x.cor || '#C98B5B')}" aria-label="Cor"><input type="text" data-k="nome" value="${esc(x.nome || '')}" placeholder="Nome" maxlength="24">
       <label><small>a partir de</small><input type="number" min="0" data-k="pedidos" value="${Number(x.pedidos) || 0}"><small>pedidos</small></label><label><small>bônus</small><input type="number" min="0" max="200" data-k="bonus" value="${Number(x.bonus) || 0}"><small>%</small></label>
       <input type="text" data-k="beneficio" value="${esc(x.beneficio || '')}" placeholder="Benefício extra (aparece no site)" maxlength="120"><input type="hidden" data-k="id" value="${esc(x.id || '')}"><button type="button" class="bt peq perigo" data-tirar-nivel>Tirar</button></div>`;
-    el.innerHTML = `<div class="titulo-tela"><h2>🐾 Cashback · ${esc(F.nome || 'Patinhas')}</h2><span class="etq ${F.ativa ? 'ok' : ''}">${F.ativa ? 'Ligado' : 'Desligado'}</span></div>
-      <div class="patinhas-hero"><div><b data-contar="${Math.round(total * vp)}" data-fmt="brl">${P.brl0(total * vp)}</b><span>de cashback com os clientes</span></div><div><b data-contar="${comPts.length}">${comPts.length}</b><span>clientes juntando</span></div><div><b>${F.uso_max_pct || 0}%</b><span>teto de uso por pedido</span></div></div>
+    el.innerHTML = `<div class="titulo-tela"><h2>🐾 ${esc(F.nome || 'Patinhas')}</h2><span class="etq ${F.ativa ? 'ok' : ''}">${F.ativa ? 'Ligado' : 'Desligado'}</span></div>
+      <div class="patinhas-hero"><div><b data-contar="${total}">${total}</b><span>patinhas com os clientes (≈ ${P.brl0(total * vp)} em desconto na lojinha)</span></div><div><b data-contar="${comPts.length}">${comPts.length}</b><span>clientes juntando</span></div><div><b>${F.uso_max_pct || 0}%</b><span>teto de uso por pedido</span></div></div>
       <form class="grade" id="ffid">
-        <div class="cartao grade"><h2>Programa</h2><label class="interruptor"><span><b>Cashback ligado</b><br><small class="sub">Desligado: o site não mostra nem credita patinhas.</small></span><input type="checkbox" class="chave" name="ativa" ${F.ativa ? 'checked' : ''}></label>
-          <div class="grade g2"><label class="campo"><span>Nome da moeda</span><input type="text" name="nome" maxlength="30" value="${esc(F.nome || 'Patinhas')}"></label>${n('valor_patinha', 'Quanto vale 1 patinha (R$)', 'Ex.: 0,10 → 10 patinhas = R$ 1.', '0.01')}</div></div>
-        <div class="cartao grade"><h2>Quanto volta em cada plano</h2><p class="sub" style="margin:-6px 0 0">% do valor pago que volta em patinhas. Referência do mercado: 1% a 5% (lojas pet dão de 2% a 5%).</p>
+        <div class="cartao grade"><h2>Programa</h2><label class="interruptor"><span><b>Patinhas ligadas</b><br><small class="sub">Desligado: o site não mostra nem credita patinhas.</small></span><input type="checkbox" class="chave" name="ativa" ${F.ativa ? 'checked' : ''}></label>
+          <div class="grade g2"><label class="campo"><span>Nome da moeda</span><input type="text" name="nome" maxlength="30" value="${esc(F.nome || 'Patinhas')}"></label>${n('valor_patinha', 'Desconto de 1 patinha na lojinha (R$)', 'Ex.: 0,02 → 100 patinhas = R$ 2 de desconto. Nunca vira dinheiro.', '0.01')}</div></div>
+        <div class="cartao grade"><h2>Quantas patinhas cada pedido dá</h2><p class="sub" style="margin:-6px 0 0">Em % do valor pago, convertido em patinhas. Com 2% e 1 patinha = R$ 0,02, cada R$ 1 pago dá 1 patinha.</p>
           <div class="grade g3">${planos.map(([id, nome]) => `<label class="campo"><span>${esc(nome)}</span><div class="pct-in"><input type="number" min="0" max="20" step="0.5" data-pl="${esc(id)}" value="${Number((F.cashback_planos || {})[id]) || 0}"><b>%</b></div></label>`).join('')}
             <label class="campo"><span>Lojinha</span><div class="pct-in"><input type="number" min="0" max="20" step="0.5" name="cashback_loja" value="${Number(F.cashback_loja) || 0}"><b>%</b></div></label></div></div>
-        <div class="cartao grade"><h2>Usar na lojinha (proteção do lucro)</h2>
-          <div class="grade g2"><label class="campo"><span>Cashback paga no máximo</span><div class="pct-in"><input type="number" min="0" max="50" step="5" name="uso_max_pct" value="${Number(F.uso_max_pct) || 0}"><b>% do pedido</b></div><small class="sub">Nunca passa de 50%: o resto sempre vai no Pix.</small></label>
+        <div class="cartao grade"><h2>Usar na lojinha (só desconto, protege o lucro)</h2>
+          <div class="grade g2"><label class="campo"><span>Patinhas cobrem no máximo</span><div class="pct-in"><input type="number" min="0" max="50" step="5" name="uso_max_pct" value="${Number(F.uso_max_pct) || 0}"><b>% do pedido</b></div><small class="sub">Nunca passa de 50%: o resto sempre vai no Pix.</small></label>
             ${n('uso_minimo_reais', 'Saldo mínimo para usar (R$)', 'Abaixo disso o botão fica desligado.', '1')}</div></div>
-        <div class="cartao grade"><h2>Níveis (como os de milhas)</h2><p class="sub" style="margin:-6px 0 0">Conta os pedidos pagos dos últimos 12 meses (cuidados e lojinha). O bônus aumenta o cashback de quem está no nível.</p>
+        <div class="cartao grade"><h2>Níveis (como os de milhas)</h2><p class="sub" style="margin:-6px 0 0">Conta os pedidos pagos dos últimos 12 meses (cuidados e lojinha). O bônus aumenta as patinhas de quem está no nível.</p>
           <div id="niveis">${(F.niveis || []).map(linhaNivel).join('')}</div><button type="button" class="bt peq claro" id="mais-nivel">+ Nível</button></div>
-        <div class="cartao grade"><h2>Presentes</h2><div class="grade g3">${n('bonus_indicacao', 'Indicação (patinhas)', 'Para os dois, na 1ª compra paga.')}${n('bonus_aniversario', 'Aniversário do pet', 'Automático no dia.')}${n('por_visita', 'Extra por visita feita', 'Deixe 0 para usar só o cashback.')}</div></div>
+        <div class="cartao grade"><h2>Presentes</h2><div class="grade g3">${n('bonus_indicacao', 'Indicação (patinhas)', 'Para os dois, na 1ª compra paga.')}${n('bonus_aniversario', 'Aniversário do pet', 'Automático no dia.')}${n('por_visita', 'Extra por visita feita', 'Deixe 0 para usar só a % do pedido.')}</div></div>
         <div class="cartao" id="fid-prev"></div>
-        <div class="msg" id="ffid-msg"></div><button class="bt laranja cheio">Salvar o cashback</button></form>
+        <div class="msg" id="ffid-msg"></div><button class="bt laranja cheio">Salvar as patinhas</button></form>
       <div class="cartao"><h2>Clientes</h2><div class="busca">${P.ICO.lupa}<input type="search" id="brk" placeholder="Buscar cliente"></div><div class="lista" id="lrk"></div></div>`;
     P.contar(el);
     const f = $('#ffid');
@@ -266,23 +296,23 @@
       o.cashback_planos = {}; P.$$('[data-pl]', f).forEach((i) => { o.cashback_planos[i.dataset.pl] = Number(i.value) || 0; });
       o.niveis = P.$$('[data-nivel]', f).map((d) => { const g = (k) => d.querySelector(`[data-k=${k}]`).value; return { id: g('id') || g('nome').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''), nome: g('nome'), pedidos: Number(g('pedidos')) || 0, bonus: Number(g('bonus')) || 0, cor: g('cor'), beneficio: g('beneficio') }; });
       return o; };
-    const prev = () => { const o = ler(); const ex = (PL.planos || []).find((p) => p.id === 'elite') || (PL.planos || [])[0]; const val = 2500; const pct = (o.cashback_planos[ex ? ex.id : ''] || 0);
+    const prev = () => { const o = ler(); const val = 640; const pct = o.cashback_planos.casa || 0; const v1 = o.valor_patinha || 0.02;
       const nv = (o.niveis || []).slice().sort((a, b) => a.pedidos - b.pedidos);
-      $('#fid-prev').innerHTML = `<h3 style="margin:0 0 6px">Exemplo</h3><p class="sub" style="margin:0">Um cuidado ${esc(ex ? ex.nome : '')} de ${P.brl0(val)} devolve ${nv.map((x) => `<b>${P.brl(val * pct / 100 * (1 + x.bonus / 100))}</b> no ${esc(x.nome)}`).join(', ')}.
-        Numa compra de ${P.brl0(100)} na lojinha, o cliente usa no máximo <b>${P.brl(100 * Math.min(50, o.uso_max_pct) / 100)}</b> de cashback e paga <b>${P.brl(100 - 100 * Math.min(50, o.uso_max_pct) / 100)}</b> no Pix.</p>`; };
+      $('#fid-prev').innerHTML = `<h3 style="margin:0 0 6px">Exemplo</h3><p class="sub" style="margin:0">Um cuidado em casa de ${P.brl0(val)} dá ${nv.map((x) => `<b>${Math.round(val * pct / 100 * (1 + x.bonus / 100) / v1)} patinhas</b> no ${esc(x.nome)}`).join(', ')}.
+        Numa compra de ${P.brl0(100)} na lojinha, as patinhas dão no máximo <b>${P.brl(100 * Math.min(50, o.uso_max_pct) / 100)}</b> de desconto e o cliente paga <b>${P.brl(100 - 100 * Math.min(50, o.uso_max_pct) / 100)}</b> no Pix.</p>`; };
     f.oninput = prev; prev();
     $('#mais-nivel').onclick = () => { $('#niveis').insertAdjacentHTML('beforeend', linhaNivel({ nome: 'Novo nível', pedidos: 20, bonus: 120, cor: '#B48CF2' })); prev(); };
     f.addEventListener('click', (ev) => { const b = ev.target.closest('[data-tirar-nivel]'); if (b) { if (P.$$('[data-nivel]', f).length <= 1) return P.toast('Deixe pelo menos um nível.'); b.parentNode.remove(); prev(); } });
-    f.onsubmit = async (ev) => { ev.preventDefault(); try { await P.api('PUT', '/admin/config/fidelidade', ler()); P.toast('Cashback salvo 🐾'); P.telas.patinhas(el); } catch (e) { msg($('#ffid-msg'), e.message); } };
+    f.onsubmit = async (ev) => { ev.preventDefault(); try { await P.api('PUT', '/admin/config/fidelidade', ler()); P.toast('Patinhas salvas 🐾'); P.telas.patinhas(el); } catch (e) { msg($('#ffid-msg'), e.message); } };
     let q = '';
-    const desenhar = () => { $('#lrk').innerHTML = rk.filter((c) => !q || c.nome.toLowerCase().includes(q)).slice(0, 80).map((c, i) => `<button class="item" data-pt="${c.id}">${P.ava(c.nome, c.foto, 'peq')}<span class="meio"><b>${i < 3 && !q && c.saldo > 0 ? ['🥇', '🥈', '🥉'][i] + ' ' : ''}${esc(c.nome)}</b><small>${esc(c.nivel || '')}${c.indicados ? ' · ' + c.indicados + ' indicado(s)' : ''} · ${c.movimentos} movimento(s)</small></span><span class="etq ${c.saldo > 0 ? 'ok' : ''}">${P.brl(Math.max(0, c.saldo) * vp)}</span></button>`).join('') || P.vazio('Nenhum cliente encontrado.'); };
+    const desenhar = () => { $('#lrk').innerHTML = rk.filter((c) => !q || c.nome.toLowerCase().includes(q)).slice(0, 80).map((c, i) => `<button class="item" data-pt="${c.id}">${P.ava(c.nome, c.foto, 'peq')}<span class="meio"><b>${i < 3 && !q && c.saldo > 0 ? ['🥇', '🥈', '🥉'][i] + ' ' : ''}${esc(c.nome)}</b><small>${esc(c.nivel || '')}${c.indicados ? ' · ' + c.indicados + ' indicado(s)' : ''} · ${c.movimentos} movimento(s)</small></span><span class="etq ${c.saldo > 0 ? 'ok' : ''}">${Math.max(0, c.saldo)} 🐾</span></button>`).join('') || P.vazio('Nenhum cliente encontrado.'); };
     desenhar(); $('#brk').oninput = (ev) => { q = ev.target.value.trim().toLowerCase(); desenhar(); };
     $('#lrk').onclick = (ev) => { const b = ev.target.closest('[data-pt]'); if (b) ajustarPatinhas(Number(b.dataset.pt), rk.find((c) => c.id === Number(b.dataset.pt)).nome, () => P.telas.patinhas(el)); };
   };
-  P.telas.patinhas.titulo = 'Cashback';
+  P.telas.patinhas.titulo = 'Patinhas';
   async function ajustarPatinhas(id, nome, depois) {
     const d = await P.api('GET', '/admin/patinhas/' + id);
-    const f = P.folha('Cashback de ' + nome, `<div class="patinhas-hero" style="margin:0 0 12px"><div><b>${d.saldo}</b><span>patinhas</span></div>${d.nivel ? `<div><b>${esc(d.nivel.atual.nome)}</b><span>${d.nivel.pedidos} pedido(s) em 12 meses</span></div>` : ''}</div>
+    const f = P.folha('Patinhas de ' + nome, `<div class="patinhas-hero" style="margin:0 0 12px"><div><b>${d.saldo}</b><span>patinhas</span></div>${d.nivel ? `<div><b>${esc(d.nivel.atual.nome)}</b><span>${d.nivel.pedidos} pedido(s) em 12 meses</span></div>` : ''}</div>
       <form class="grade" id="fpt"><div class="grade g2"><label class="campo"><span>Patinhas (use − para tirar)</span><input type="number" name="pontos" required placeholder="50"></label><label class="campo"><span>Motivo (o cliente vê)</span><input type="text" name="motivo" maxlength="120" placeholder="Presente de Natal 🎄"></label></div><div class="msg" id="fpt-msg"></div><button class="bt laranja">Lançar</button></form>
       <h3 style="margin:16px 0 6px">Extrato</h3><div class="lista">${d.historico.length ? d.historico.map((h) => `<div class="item" style="cursor:default"><span class="meio"><b>${esc(h.motivo || '')}</b><small>${P.quando(h.criado_em)}</small></span><span class="etq ${h.pontos > 0 ? 'ok' : 'bloqueado'}">${h.pontos > 0 ? '+' : ''}${h.pontos}</span></div>`).join('') : P.vazio('Sem movimentos ainda.')}</div>`, { aoFechar: depois });
     f.querySelector('#fpt').onsubmit = async (ev) => { ev.preventDefault(); try { const r = await P.api('POST', '/admin/patinhas/' + id, Object.fromEntries(new FormData(ev.target).entries())); P.toast(`Pronto! Saldo: ${r.saldo} 🐾`); f.fechar(); } catch (e) { msg(f.querySelector('#fpt-msg'), e.message); } };

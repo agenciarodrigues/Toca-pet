@@ -4,4 +4,8 @@
     <string name="title_activity_main">Pet Admin</string>
     <string name="package_name">com.rodriguespet.admin</string>
     <string name="custom_url_scheme">com.rodriguespet.admin</string>
+    <!-- (v4.5) localização em segundo plano: notificação fixa "Em serviço" -->
+    <string name="capacitor_background_geolocation_notification_channel_name">Localização em serviço</string>
+    <string name="capacitor_background_geolocation_notification_icon">drawable/ic_stat_pata</string>
+    <string name="capacitor_background_geolocation_notification_color">#FF8A3D</string>
 </resources>

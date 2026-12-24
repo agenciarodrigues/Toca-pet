@@ -159,7 +159,11 @@ module.exports = function (c) {
     if (inicio < min) throw erro(400, 'Escolha um dia de começo a partir de ' + min.split('-').reverse().join('/') + '.');
     if (inicio > Precos.somaDias(hoje, 180)) throw erro(400, 'Escolha um começo dentro dos próximos 6 meses.');
     const dias = (Array.isArray(b.dias_semana) ? b.dias_semana : []).map(Number).filter((x) => x >= 0 && x <= 6);
-    const calc = Precos.calcular(planos, { plano: b.plano, recorrencia: b.recorrencia, horario: b.horario, inicio, dias_semana: dias, pets, segunda_visita: !!b.segunda_visita, duracao: b.duracao, pacote: b.pacote });
+    // (v4) o site contrata só o cuidado em casa (por pet e por hora) ou o passeio por hora; os planos antigos ficaram só no histórico
+    if (!['casa', 'passeio'].includes(b.plano)) throw erro(400, 'Escolha o cuidado em casa ou o passeio.');
+    const calc = b.plano === 'casa'
+      ? Precos.calcularCasa(planos, { pets, horas: b.horas, periodo: b.periodo, chegada: b.chegada, chegadas: Array.isArray(b.chegadas) ? b.chegadas : undefined, inicio, dias_semana: dias, saida_cao: !!b.saida_cao, itens_cao: b.itens_cao, itens_gato: b.itens_gato, banho: !!b.banho })
+      : Precos.calcularPasseioHora(planos, { pets, horas: b.horas, periodos: b.periodos, dias_semana: dias, semanas: b.semanas, inicio });
     return { calc, pets, inicio, dias, b };
   }
   app.post('/api/cliente/orcamento', auth, h(async (req, res) => { const p = await montarPedido(req); res.json({ ...p.calc, pets: p.pets, cashback: c.cashbackPrevisto ? await c.cashbackPrevisto(req.usuario.id, p.calc.plano.id, p.calc.total) : null }); }));
@@ -167,34 +171,45 @@ module.exports = function (c) {
   app.post('/api/cliente/contratar', auth, h(async (req, res) => {
     const id = req.usuario.id; const cli = await db.get('SELECT * FROM clientes WHERE id=?', [id]);
     if (!cli.rua || !cli.numero || !cli.bairro) throw erro(400, 'Complete o endereço onde o pet fica (Meus dados) antes de contratar.');
-    const area = await bairroAtendido(cli.bairro);
+    const area = await bairroAtendido(cli.bairro, cli.lat, cli.lng);
     if (area.distrito && area.atendido === false) throw erro(400, `Ainda não atendemos ${area.distrito}. Deixe seu contato na lista de espera que avisamos quando chegar aí.`);
     const p = await montarPedido(req);
-    const r = await db.tx(async (t) => {
-      const ct = await t.get(`INSERT INTO contratos (cliente_id, pets, plano, recorrencia, inicio, dias_semana, horario, segunda_visita, pet_extra, visitas_total, valor_visita, valor_total, detalhe, obs)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *`, [id, JSON.stringify(p.pets.map((x) => x.id)), p.calc.plano.id, p.calc.recorrencia.id, p.inicio, JSON.stringify(p.dias), p.calc.horario.id,
-        !!p.b.segunda_visita, p.calc.pets_extras > 0, p.calc.visitas, p.calc.valor_visita, p.calc.total,
-        JSON.stringify({ ...p.calc, datas: undefined, bairro_conferir: area.distrito ? null : cli.bairro }), txt(p.b.obs, 500)]);
-      const ciclo = await criarCiclo(t, ct, p.inicio);
-      if (p.b.cupom) {
-        const v = await c.validarCupom(p.b.cupom, id, 'cuidado', p.calc.total);
-        await t.run('UPDATE pagamentos SET valor=GREATEST(0, valor - ?), cupom=?, desconto=? WHERE id=?', [v.desconto, v.cupom.codigo, v.desconto, ciclo.pagamento_id]);
-        await c.usarCupom(t, v.cupom.id);
-      }
-      return { contrato: ct, pagamento_id: ciclo.pagamento_id };
-    });
-    await auditar(req, 'Contratou um cuidado', `${p.calc.plano.nome} · ${p.calc.recorrencia.nome} · R$ ${p.calc.total.toFixed(2)}`);
-    const pag = await db.get('SELECT * FROM pagamentos WHERE id=?', [r.pagamento_id]);
-    res.json({ contrato: r.contrato, pagamento: { ...pag, ...(await cobrancaPix(pag)) }, cashback: c.cashbackPrevisto ? await c.cashbackPrevisto(id, p.calc.plano.id, Number(pag.valor)) : null });
+    // (v4) o pedido vai primeiro para a equipe conferir a agenda: cai no perfil certo (cão → Tutu, gato → Karina, cão + gato → Tutu,
+    // 4 ou 5 pets → os dois). O Pix só aparece depois que alguém aceita, e só então o cliente vê quem vai cuidar.
+    let cupom = null; if (p.b.cupom) cupom = (await c.validarCupom(p.b.cupom, id, 'cuidado', p.calc.total)).cupom.codigo;
+    const prof = p.calc.casa ? p.calc.casa.grupo.profissionais : 1;
+    const sug = await c.Distribuicao.sugerir(p.pets.map((x) => x.especie), prof);
+    // (v4.1) o horário ainda está livre? (alguém pode ter acabado de pegar, como no cinema)
+    const ag = ((p.calc.casa || p.calc.passeio || {}).agenda) || [];
+    const ori = await db.get('SELECT id AS cliente_id, lat, lng, bairro FROM clientes WHERE id=?', [req.usuario.id]);
+    const choque = await c.Escala.conferir(sug, ag, null, ori && (ori.lat != null || ori.bairro) ? ori : null);
+    if (choque.length) { const x = choque[0]; const d = x.data.split('-').reverse().slice(0, 2).join('/');
+      throw erro(409, x.motivo === 'folga' || x.motivo === 'fora' ? `Não atendemos nesse horário em ${d}. Escolha outro horário.` : x.motivo === 'passou' ? `O horário de ${d} às ${x.hora} já passou ou está muito em cima. Escolha outro.`
+        : x.motivo === 'deslocamento' ? `Às ${x.hora} de ${d} não dá tempo de chegar até você (estamos em outro cliente longe). Escolha outro horário.` : `O horário de ${d} às ${x.hora} acabou de ser reservado. Escolha outro horário livre.`); }
+    // (v4.6) todo pedido cai primeiro no perfil do TuTu: ele faz ou passa (Karina, freelancer). A regra vira só sugestão.
+    const resp = await c.Distribuicao.entrada(sug);
+    const ct = await db.get(`INSERT INTO contratos (cliente_id, pets, plano, recorrencia, inicio, dias_semana, horario, segunda_visita, pet_extra, visitas_total, valor_visita, valor_total, detalhe, obs, status, cuidador_id, cuidador2_id)
+      VALUES (?,?,?,?,?,?,?,FALSE,FALSE,?,?,?,?,?,'em_analise',?,?) RETURNING *`, [id, JSON.stringify(p.pets.map((x) => x.id)), p.calc.plano.id, p.calc.recorrencia.id, p.inicio, JSON.stringify(p.dias), p.calc.horario.id,
+      p.calc.visitas, p.calc.valor_visita, p.calc.total, JSON.stringify({ ...p.calc, bairro_conferir: area.distrito ? null : cli.bairro, cupom, sugestao: sug }), txt(p.b.obs, 500), resp[0] || null, resp[1] || null]);
+    await db.run('INSERT INTO notificacoes (cliente_id, titulo, texto, link) VALUES (?,?,?,?)', [id, 'Pedido recebido 🐾', 'A gente confere a agenda e confirma rapidinho. Depois você paga pelo Pix e vê quem vai cuidar.', '#/area']);
+    await auditar(req, 'Fez um pedido de cuidado', `${p.calc.plano.nome} · ${p.calc.recorrencia.nome} · R$ ${p.calc.total.toFixed(2)}`);
+    res.json({ contrato: ct, analise: true, pagamento: null, cashback: c.cashbackPrevisto ? await c.cashbackPrevisto(id, p.calc.plano.id, p.calc.total) : null });
   }));
 
   app.get('/api/cliente/contratos', auth, h(async (req, res) => {
-    res.json(await db.all(`SELECT c.*, (SELECT COUNT(*) FROM visitas v WHERE v.contrato_id=c.id AND v.status='feita') AS feitas,
-      (SELECT COUNT(*) FROM visitas v WHERE v.contrato_id=c.id) AS total_agendadas FROM contratos c WHERE c.cliente_id=? ORDER BY c.id DESC`, [req.usuario.id]));
+    const l = await db.all(`SELECT c.*, (SELECT COUNT(*) FROM visitas v WHERE v.contrato_id=c.id AND v.status='feita') AS feitas,
+      (SELECT COUNT(*) FROM visitas v WHERE v.contrato_id=c.id) AS total_agendadas,
+      (SELECT id FROM pagamentos g WHERE g.contrato_id=c.id AND g.status='pendente' ORDER BY g.id LIMIT 1) AS pagamento_pendente,
+      e1.nome AS c1_nome, e1.foto AS c1_foto, e2.nome AS c2_nome, e2.foto AS c2_foto
+      FROM contratos c LEFT JOIN equipe e1 ON e1.id=c.cuidador_id LEFT JOIN equipe e2 ON e2.id=c.cuidador2_id WHERE c.cliente_id=? ORDER BY c.id DESC`, [req.usuario.id]);
+    // (v4) quem vai cuidar só aparece depois que o pedido foi aceito
+    res.json(l.map(({ c1_nome, c1_foto, c2_nome, c2_foto, cuidador_id, cuidador2_id, ...k }) => ({ ...k,
+      cuidadores: ['em_analise', 'recusado'].includes(k.status) ? [] : [c1_nome ? { nome: c1_nome, foto: c1_foto } : null, c2_nome ? { nome: c2_nome, foto: c2_foto } : null].filter(Boolean) })));
   }));
   app.post('/api/cliente/contratos/:id/cancelar', auth, h(async (req, res) => {
     const ct = await db.get('SELECT * FROM contratos WHERE id=? AND cliente_id=?', [Number(req.params.id), req.usuario.id]);
-    if (!ct || ['cancelado', 'concluido'].includes(ct.status)) throw erro(404, 'Cuidado não encontrado ou já encerrado.');
+    if (!ct || ['cancelado', 'concluido', 'recusado'].includes(ct.status)) throw erro(404, 'Cuidado não encontrado ou já encerrado.');
+    if (ct.status === 'em_analise') { await db.run("UPDATE contratos SET status='cancelado', atualizado_em=NOW() WHERE id=?", [ct.id]); await auditar(req, 'Cancelou um pedido em análise', '#' + ct.id); return res.json({ ok: true }); }
     const planos = await cfg('planos'); const prim = await db.get("SELECT MIN(data)::text AS d FROM visitas WHERE contrato_id=? AND status='agendada'", [ct.id]);
     const feitas = Number((await db.get("SELECT COUNT(*) AS n FROM visitas WHERE contrato_id=? AND status='feita'", [ct.id])).n);
     const horas = prim.d ? (new Date(prim.d + 'T08:00:00-03:00') - Date.now()) / 3600000 : 0;
@@ -220,14 +235,17 @@ module.exports = function (c) {
   app.get('/api/cliente/pagamentos', auth, h(async (req, res) => res.json(await db.all("SELECT g.*, (SELECT pontos FROM patinhas x WHERE x.ref = 'pag:' || g.id OR (g.pedido_id IS NOT NULL AND x.ref = 'pedido:' || g.pedido_id) ORDER BY x.id LIMIT 1) AS cashback, (SELECT plano FROM contratos k WHERE k.id=g.contrato_id) AS plano FROM pagamentos g WHERE g.cliente_id=? ORDER BY g.id DESC", [req.usuario.id]))));
   app.get('/api/cliente/pagamentos/:id', auth, h(async (req, res) => {
     const p = await db.get('SELECT * FROM pagamentos WHERE id=? AND cliente_id=?', [Number(req.params.id), req.usuario.id]); if (!p) throw erro(404, 'Pagamento não encontrado.');
-    res.json({ ...p, ...(p.status === 'pendente' ? await cobrancaPix(p) : {}) });
+    const PG = (await cfg('pagamento')) || {}; const F = PG.formas || { pix: true }; const T = PG.ted || {};
+    const ted = F.ted && T.banco && T.agencia && T.conta && T.titular ? T : null;
+    res.json({ ...p, ...(p.status === 'pendente' && F.pix !== false ? await cobrancaPix(p) : {}), pix_ligado: F.pix !== false, ted, texto_pagamento: PG.texto || '' });
   }));
   app.post('/api/cliente/pagamentos/:id/comprovante', auth, h(async (req, res) => {
     const p = await db.get("SELECT * FROM pagamentos WHERE id=? AND cliente_id=? AND status IN ('pendente','em_analise')", [Number(req.params.id), req.usuario.id]);
     if (!p) throw erro(404, 'Pagamento não encontrado ou já confirmado.');
     const aid = await guardarArquivo({ dataUrl: (req.body || {}).dataUrl, tipo: 'comprovante', dono_tipo: 'cliente', dono_id: req.usuario.id });
-    await db.run("UPDATE pagamentos SET comprovante=?, status='em_analise' WHERE id=?", [aid, p.id]);
-    await db.run("INSERT INTO mensagens (cliente_id, de, texto, foto) VALUES (?, 'cliente', ?, ?)", [req.usuario.id, `🧾 Enviei o comprovante do pagamento #${p.id} (R$ ${Number(p.valor).toFixed(2).replace('.', ',')}).`, aid]);
+    const forma = (req.body || {}).forma === 'ted' ? 'ted' : 'pix';
+    await db.run("UPDATE pagamentos SET comprovante=?, status='em_analise', forma=? WHERE id=?", [aid, forma, p.id]);
+    await db.run("INSERT INTO mensagens (cliente_id, de, texto, foto) VALUES (?, 'cliente', ?, ?)", [req.usuario.id, `🧾 Enviei o comprovante do pagamento #${p.id} (R$ ${Number(p.valor).toFixed(2).replace('.', ',')}) · ${forma === 'ted' ? 'TED' : 'Pix'}.`, aid]);
     await auditar(req, 'Enviou comprovante', 'Pagamento #' + p.id); res.json({ ok: true });
   }));
 

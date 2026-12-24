@@ -4,26 +4,78 @@
   const { $, $$, esc } = P;
 
   // ------------------------------------------------ em serviço: manda a localização para o mapa ao vivo
-  let vigia = null, tmLoc = null, ultimoEnvio = 0;
-  function enviar(pos, forcar) {
-    if (!forcar && Date.now() - ultimoEnvio < 25000) return; ultimoEnvio = Date.now();
-    P.api('POST', '/admin/localizacao', { lat: pos.coords.latitude, lng: pos.coords.longitude }).catch(() => {});
+  // (v4.5) No APK a localização roda em SEGUNDO PLANO: app minimizado ou tela apagada. O Android mostra uma
+  // notificação fixa "Em serviço" enquanto estiver ligada (é a regra do Android para localização em segundo plano).
+  // Só o administrador vê o mapa. No navegador comum continua só com o app aberto.
+  const BG = () => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackgroundGeolocation) || null;
+  let vigia = null, tmLoc = null, ultimoEnvio = 0, ultimo = null, bgId = null, bgLigando = false, querLigado = false;
+  const perfilLoc = () => { const id = P.perfilId && P.perfilId(); return id && P.eu && Number(id) !== Number(P.eu.id) ? Number(id) : undefined; };
+  P.posicaoServico = () => ultimo;
+  function enviarXY(lat, lng, forcar) {
+    if (lat == null || lng == null || !isFinite(lat) || !isFinite(lng)) return;
+    const mudou = !ultimo || Math.abs(ultimo.lat - lat) + Math.abs(ultimo.lng - lng) > 0.00015;
+    ultimo = { lat, lng, em: Date.now() };
+    if (!forcar && !mudou && Date.now() - ultimoEnvio < 60000) return;
+    if (!forcar && Date.now() - ultimoEnvio < 20000) return;
+    ultimoEnvio = Date.now();
+    P.api('POST', '/admin/localizacao', { lat, lng, perfil: perfilLoc() }).catch(() => {});
   }
+  function enviar(pos, forcar) { enviarXY(pos.coords.latitude, pos.coords.longitude, forcar); }
+  function avisarPermissao() {
+    const bg = BG();
+    P.toast('Para a localização funcionar com o app fechado: Configurações › Apps › Pet Admin › Localização › Permitir. E em Bateria, deixe "Sem restrições".', 9000);
+    if (bg && bg.openSettings) setTimeout(() => { try { bg.openSettings(); } catch (e) { /* ok */ } }, 1500);
+  }
+  function usarNavegador() {
+    if (!navigator.geolocation || vigia != null) return;
+    vigia = navigator.geolocation.watchPosition((p) => enviar(p), () => {}, { enableHighAccuracy: true, maximumAge: 20000 });
+  }
+  function ligarSegundoPlano() {
+    const bg = BG(); if (!bg || bgId != null || bgLigando) return !!bg;
+    bgLigando = true;
+    try {
+      const r = bg.addWatcher({ backgroundTitle: 'Em serviço 🐾', backgroundMessage: 'Sua localização vai para o painel do administrador até o fim do serviço.', requestPermissions: true, stale: false, distanceFilter: 15 },
+        (loc, err) => {
+          if (err) { if (err.code === 'NOT_AUTHORIZED') avisarPermissao(); return; }
+          if (loc) enviarXY(Number(loc.latitude), Number(loc.longitude));
+        });
+      Promise.resolve(r).then((id) => { bgLigando = false; bgId = id; if (!querLigado) desligarSegundoPlano(); })
+        .catch(() => { bgLigando = false; bgId = null; usarNavegador(); });
+    } catch (e) { bgLigando = false; bgId = null; usarNavegador(); }
+    return true;
+  }
+  function desligarSegundoPlano() {
+    const bg = BG(); if (!bg || bgId == null) return;
+    const id = bgId; bgId = null;
+    try { Promise.resolve(bg.removeWatcher({ id })).catch(() => {}); } catch (e) { /* ok */ }
+  }
+  P.segundoPlano = () => !!BG();
+  P.hojeSP = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   P.ligarServico = async function (ligar) {
-    if (!ligar) { P.pararServico(); await P.api('POST', '/admin/localizacao', { em_servico: false }).catch(() => {}); try { localStorage.removeItem('pet_servico'); } catch (e) {} P.toast('Fora de serviço: sua localização parou de ir para o mapa.'); return true; }
-    if (!navigator.geolocation) { P.toast('Este aparelho não tem localização.'); return false; }
-    return new Promise((ok) => navigator.geolocation.getCurrentPosition(async (pos) => {
-      await P.api('POST', '/admin/localizacao', { em_servico: true, lat: pos.coords.latitude, lng: pos.coords.longitude }).catch(() => {});
-      try { localStorage.setItem('pet_servico', '1'); } catch (e) {} P.retomarServico(); P.toast('Em serviço: sua localização aparece no mapa ao vivo. 🐾'); ok(true);
-    }, () => { P.toast('Permita a localização para aparecer no mapa (Configurações do Android › Apps › este app › Localização).', 7000); ok(false); }, { enableHighAccuracy: true, timeout: 20000 }));
+    if (!ligar) { P.pararServico(); await P.api('POST', '/admin/localizacao', { em_servico: false, perfil: perfilLoc() }).catch(() => {}); try { localStorage.removeItem('pet_servico'); localStorage.removeItem('pet_servico_auto'); } catch (e) {} P.toast('Fora de serviço: sua localização parou de ir para o painel.'); return true; }
+    if (!navigator.geolocation && !BG()) { P.toast('Este aparelho não tem localização.'); return false; }
+    const pos = P.posicaoRapida ? await P.posicaoRapida() : {};
+    if (pos.lat == null && !BG()) { P.toast('Permita a localização para aparecer no mapa (Configurações do Android › Apps › este app › Localização).', 7000); return false; }
+    await P.api('POST', '/admin/localizacao', { em_servico: true, lat: pos.lat, lng: pos.lng, perfil: perfilLoc() }).catch(() => {});
+    if (pos.lat != null) { ultimo = { lat: pos.lat, lng: pos.lng, em: Date.now() }; ultimoEnvio = Date.now(); }
+    try { localStorage.setItem('pet_servico', '1'); } catch (e) {}
+    P.retomarServico();
+    P.toast(BG() ? 'Em serviço 🐾 A localização segue mesmo com o app minimizado ou a tela apagada.' : 'Em serviço: sua localização aparece no mapa do administrador. 🐾', 6000);
+    return true;
   };
   P.retomarServico = function () {
     let on = false; try { on = localStorage.getItem('pet_servico') === '1'; } catch (e) {}
-    if (!on || !navigator.geolocation || vigia != null) return;
-    vigia = navigator.geolocation.watchPosition((p) => enviar(p), () => {}, { enableHighAccuracy: true, maximumAge: 20000 });
-    tmLoc = setInterval(() => navigator.geolocation.getCurrentPosition((p) => enviar(p, true), () => {}, { maximumAge: 30000 }), 60000);
+    if (!on) return;
+    let auto = null; try { auto = localStorage.getItem('pet_servico_auto'); } catch (e) { /* ok */ }
+    if (auto && auto !== P.hojeSP()) { try { localStorage.removeItem('pet_servico'); localStorage.removeItem('pet_servico_auto'); } catch (e) { /* ok */ } P.api('POST', '/admin/localizacao', { em_servico: false, perfil: perfilLoc() }).catch(() => {}); return; }   // ligada pelo ponto ontem: desliga
+    querLigado = true;
+    if (!ligarSegundoPlano()) usarNavegador();
+    if (tmLoc == null) tmLoc = setInterval(() => {   // parado na casa do cliente o GPS não manda nada novo: confirma a cada 90 s
+      if (ultimo && Date.now() - ultimo.em < 10 * 60000) enviarXY(ultimo.lat, ultimo.lng, true);
+      else if (navigator.geolocation) navigator.geolocation.getCurrentPosition((p) => enviar(p, true), () => {}, { maximumAge: 60000, timeout: 20000 });
+    }, 90000);
   };
-  P.pararServico = function () { if (vigia != null) navigator.geolocation.clearWatch(vigia); vigia = null; clearInterval(tmLoc); };
+  P.pararServico = function () { querLigado = false; desligarSegundoPlano(); if (vigia != null && navigator.geolocation) navigator.geolocation.clearWatch(vigia); vigia = null; clearInterval(tmLoc); tmLoc = null; };
   const emServico = () => { try { return localStorage.getItem('pet_servico') === '1'; } catch (e) { return false; } };
 
   // ------------------------------------------------ início
@@ -31,16 +83,20 @@
     const [d, cfg] = await Promise.all([P.api('GET', '/admin/painel'), P.api('GET', '/admin/config')]); const n = d.numeros;
     const lembretes = [];
     if (P.eu && P.eu.nome === 'Administrador') lembretes.push(['Coloque o seu nome e a sua foto: aparecem no site em "Quem cuida".', 'config', 'Meu perfil']);
+    if ((P.cont.pedidos || 0) > 0) lembretes.unshift([`${P.cont.pedidos} pedido${P.cont.pedidos > 1 ? 's' : ''} esperando resposta. Aceite para o cliente poder pagar.`, 'pedidos', 'Ver pedidos']);
     if (!cfg.pix.chave) lembretes.push(['Cadastre a chave Pix para os clientes conseguirem pagar.', 'config', 'Pix']);
     if (!(cfg.site.contato || {}).whatsapp) lembretes.push(['Coloque o WhatsApp de contato do site.', 'site', 'Editar o site']);
     const h = new Date().getHours(); const ola = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
-    const nome = (P.eu && P.eu.nome || '').split(' ')[0];
+    const nome = ((P.perfilAtual() || P.eu || {}).nome || '').split(' ')[0];
+    d.hoje = d.hoje.filter(P.meuPerfil); const pf = P.perfilAtual();   // (v4) cada perfil vê o seu dia
     const pend = d.hoje.filter((v) => v.status === 'agendada' || v.status === 'em_andamento').length;
+    const nPed = pf ? ((P.cont.pedidos_por || {})[pf.id] || 0) : (P.cont.pedidos || 0);
     el.innerHTML = lembretes.map(([t, ir, bt]) => `<div class="lembrete"><span>${esc(t)}</span><button class="bt peq" data-ir="${ir}">${esc(bt)}</button></div>`).join('') + `
       <section class="saudacao"><div><h2>${ola}${nome && nome !== 'Administrador' ? ', ' + esc(nome) : ''}!</h2><p>${d.hoje.length ? `${d.hoje.length} visita${d.hoje.length > 1 ? 's' : ''} hoje · ${pend} pela frente` : 'Nenhuma visita hoje.'}</p>
         <label class="servico"><span>📍 Em serviço (aparecer no mapa)</span><input type="checkbox" class="chave" id="servico" ${emServico() ? 'checked' : ''}></label></div><div aria-hidden="true">${new Date().getDate() % 2 ? Ilustra.cao : Ilustra.gato}</div></section>
       <div class="kpis">
-        <button class="kpi mel" data-ir="agenda"><i>🗓️</i><b>${n.visitas_hoje}</b><span>Visitas hoje</span></button>
+        <button class="kpi laranja" data-ir="pedidos"><i>📥</i><b>${nPed}</b><span>Pedidos para aceitar${pf ? ' · ' + esc(pf.nome.split(' ')[0]) : ''}</span></button>
+        <button class="kpi mel" data-ir="agenda"><i>🗓️</i><b>${pf ? d.hoje.length : n.visitas_hoje}</b><span>${pf ? 'Seus cuidados hoje' : 'Visitas hoje'}</span></button>
         <button class="kpi menta" data-ir="financeiro"><i>💰</i><b>${P.brl0(n.recebido_mes)}</b><span>Recebido no mês</span></button>
         <button class="kpi lilas" data-ir="clientes"><i>🏡</i><b>${n.clientes}</b><span>Clientes · +${n.clientes_novos} no mês</span></button>
         <button class="kpi ceu" data-ir="clientes"><i>🐾</i><b>${n.caes} · ${n.gatos}</b><span>Cães · gatos</span></button>
@@ -74,22 +130,24 @@
   function cardVisita(v) {
     const pets = v.pets || [];
     return `<button class="visita-card" data-visita="${v.id}"><span class="cor" style="background:${esc(v.cuidador_cor || '#EADBC8')}"></span><div>
-      <div class="cab"><span class="horario">${esc(P.HOR[v.horario] || v.horario)}${v.tipo === 'apresentacao' ? ' · apresentação' : v.tipo === 'segunda' ? ' · 2ª visita' : v.tipo === 'passeio' ? ' · 🦮 passeio' : ''}</span><span class="etq ${v.status}">${P.ST_VIS[v.status]}</span></div>
-      <b style="display:block;margin-top:4px">${esc(v.cliente)}</b><small class="sub">${esc(v.bairro || '')}${v.cuidador ? ' · ' + esc(v.cuidador.split(' ')[0]) : ' · sem cuidador'}</small>
+      <div class="cab"><span class="horario">${esc(P.horaDe(v.horario))}${v.duracao_min ? ' · ' + String(v.duracao_min / 60).replace('.', ',') + 'h' : ''}${v.tipo === 'apresentacao' ? ' · apresentação' : v.tipo === 'segunda' ? ' · 2ª visita' : v.tipo === 'passeio' ? ' · 🦮 passeio' : ''}</span><span class="etq ${v.status}">${P.ST_VIS[v.status]}</span></div>
+      <b style="display:block;margin-top:4px">${esc(v.cliente)}</b><small class="sub">${esc(v.bairro || '')}${v.cuidador ? ' · ' + esc(v.cuidador.split(' ')[0]) + (v.cuidador2 ? ' + ' + esc(v.cuidador2.split(' ')[0]) : '') : ' · sem cuidador'}</small>
       <div class="pets">${pets.map((p) => `<span class="ava peq" style="background:${p.especie === 'gato' ? '#E6DDFF' : '#FFC94A'}">${P.fotoPet(p)}</span>`).join('')}<small class="sub">${esc(pets.map((p) => p.nome).join(', '))}</small></div></div></button>`;
   }
   P.cardVisita = cardVisita;
 
   // ------------------------------------------------ agenda
-  let diaSel = null, cuidSel = '';
+  let diaSel = null, cuidSel = null;   // (v4) null = segue o perfil escolhido
+  P.aoTrocarPerfil = () => { cuidSel = null; };
   P.telas.agenda = async (el) => {
     const hoje = P.hoje(); diaSel = diaSel || hoje;
     const d0 = new Date(diaSel + 'T12:00:00Z'); const ini = P.somaDias(diaSel, -d0.getUTCDay()); const fim = P.somaDias(ini, 6);
+    if (cuidSel === null) cuidSel = P.perfilId() ? String(P.perfilId()) : '';
     const [vis, eq] = await Promise.all([P.api('GET', `/admin/visitas?de=${ini}&ate=${fim}${cuidSel ? '&cuidador=' + cuidSel : ''}`), P.api('GET', '/admin/equipe')]);
     const porDia = {}; vis.forEach((v) => { if (v.status !== 'cancelada') (porDia[v.data] = porDia[v.data] || []).push(v); });
     const doDia = vis.filter((v) => v.data === diaSel);
     el.innerHTML = `<div class="titulo-tela"><h2>${new Date(diaSel + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-        <div class="linha-bts"><button class="bt peq claro" data-sem="-7" aria-label="Semana anterior">‹</button><button class="bt peq claro" data-hoje>Hoje</button><button class="bt peq claro" data-sem="7" aria-label="Próxima semana">›</button></div></div>
+        <div class="linha-bts"><a class="bt peq laranja" href="#/escala">🎟️ Escala</a><button class="bt peq claro" data-sem="-7" aria-label="Semana anterior">‹</button><button class="bt peq claro" data-hoje>Hoje</button><button class="bt peq claro" data-sem="7" aria-label="Próxima semana">›</button></div></div>
       <div class="semana">${Array.from({ length: 7 }, (_, i) => { const d = P.somaDias(ini, i); const n = (porDia[d] || []).length; return `<button data-dia="${d}" aria-pressed="${d === diaSel}" class="${d === hoje ? 'hoje' : ''}"><small>${P.DSEM[i]}</small><b>${Number(d.slice(8))}</b><i>${n || ''}</i></button>`; }).join('')}</div>
       <div class="chips" style="margin-bottom:12px"><label class="chip"><input type="radio" name="cuid" value="" ${!cuidSel ? 'checked' : ''}><span>Todos</span></label>${eq.filter((e) => e.ativo).map((e) => `<label class="chip"><input type="radio" name="cuid" value="${e.id}" ${String(cuidSel) === String(e.id) ? 'checked' : ''}><span><i style="width:10px;height:10px;border-radius:50%;background:${esc(e.cor)};display:inline-block"></i>${esc(e.nome.split(' ')[0])}</span></label>`).join('')}</div>
       <div>${doDia.length ? doDia.map(cardVisita).join('') : P.vazio('Nenhuma visita neste dia.', true)}</div>
@@ -120,10 +178,11 @@
     const [v, eq, cfgT] = await Promise.all([P.api('GET', '/admin/visitas/' + id), P.api('GET', '/admin/equipe'), P.api('GET', '/admin/config').then((c) => c.tarefas).catch(() => ({}))]);
     const pets = v.pets || [];
     const esps = new Set(pets.map((p) => p.especie)); const feitas = new Map((Array.isArray(v.tarefas) ? v.tarefas : []).map((t) => [t.t, !!t.ok]));
-    const listaTarefas = v.tipo === 'passeio' ? ['Buscou em casa', 'Passeio feito', 'Água na volta', 'Patas limpas', 'Devolveu em casa'] : [...new Set([...(esps.has('cao') ? cfgT.cao || [] : []), ...(esps.has('gato') ? cfgT.gato || [] : [])])];
+    const temRotina = Array.isArray(v.rotina) && v.rotina.length;   // (v4.4) a rotina marcada ao vivo substitui o checklist antigo
+    const listaTarefas = temRotina ? [] : v.tipo === 'passeio' ? ['Buscou em casa', 'Passeio feito', 'Água na volta', 'Patas limpas', 'Devolveu em casa'] : [...new Set([...(esps.has('cao') ? cfgT.cao || [] : []), ...(esps.has('gato') ? cfgT.gato || [] : [])])];
     const alertas = (p) => [p.mordeu === 'ja_mordeu' ? '<span>Já mordeu</span>' : '', p.remedios ? `<span class="info">💊 ${esc(p.remedios)}</span>` : '', p.alergias ? `<span>Alergia: ${esc(p.alergias)}</span>` : ''].join('');
-    const f = P.folha(`${v.tipo === 'passeio' ? '🦮 ' : ''}${v.cliente} · ${P.HOR[v.horario]}`, `
-      <div class="cartao"><div class="ficha-topo">${P.ava(v.cliente, v.cliente_foto)}<div style="flex:1;min-width:0"><b>${esc(v.cliente)}</b><div class="sub">${P.dataBR(v.data)} · ${esc(P.HOR[v.horario])} · <span class="etq ${v.status}">${P.ST_VIS[v.status]}</span></div></div></div>
+    const f = P.folha(`${v.tipo === 'passeio' ? '🦮 ' : ''}${v.cliente} · ${P.horaDe(v.horario)}${v.duracao_min ? ' · ' + (v.duracao_min / 60).toString().replace('.', ',') + 'h' : ''}`, `
+      <div class="cartao"><div class="ficha-topo">${P.ava(v.cliente, v.cliente_foto)}<div style="flex:1;min-width:0"><b>${esc(v.cliente)}</b><div class="sub">${P.dataBR(v.data)} · ${esc(P.horaDe(v.horario))}${v.duracao_min ? ' (' + (v.duracao_min / 60).toString().replace('.', ',') + 'h)' : ''} · <span class="etq ${v.status}">${P.ST_VIS[v.status]}</span></div></div></div>
         <p style="margin:10px 0 4px">📍 ${esc([v.rua, v.numero, v.complemento, v.bairro].filter(Boolean).join(', ') || 'Endereço não preenchido')}</p>
         ${v.como_entrar ? `<p style="margin:4px 0">🔑 ${esc(v.como_entrar)}</p>` : ''}${v.observacoes ? `<p style="margin:4px 0" class="sub">${esc(v.observacoes)}</p>` : ''}
         <div class="linha-bts" style="margin-top:10px"><a class="bt peq" href="${P.mapsLink(v)}" target="_blank" rel="noopener">${P.ICO.rota} Ir até lá</a>${v.telefone ? `<a class="bt peq verde" href="${P.zap(v.telefone)}" target="_blank" rel="noopener">WhatsApp</a><a class="bt peq claro" href="tel:${esc(v.telefone)}">${P.ICO.telefone} Ligar</a>` : ''}<button class="bt peq claro" data-ficha="${v.cliente_id}">Ficha</button></div></div>
@@ -136,7 +195,7 @@
     const acao = f.querySelector('#acao-visita');
     const fotos = (v.fotos || []).slice();
     function desenharAcao() {
-      if (v.status === 'agendada') { acao.innerHTML = `<h3>Começar</h3><p class="sub" style="margin:0 0 10px">Toque quando chegar: o cliente recebe "chegou" com a hora certa.</p><button class="bt laranja cheio" id="cheguei">${P.ICO.check} Cheguei</button>`; acao.querySelector('#cheguei').onclick = cheguei; return; }
+      if (v.status === 'agendada') { acao.innerHTML = `<h3>Ponto de presença</h3><p class="sub" style="margin:0 0 10px">Toque quando chegar: o cliente recebe o aviso com a hora certa. Não usa localização.</p><button class="bt verde cheio" id="cheguei">🟢 Bater ponto de entrada</button>`; acao.querySelector('#cheguei').onclick = cheguei; return; }
       acao.innerHTML = `<h3>${v.status === 'feita' ? 'Relatório enviado' : 'Relatório da visita'}</h3>${v.checkin_em ? `<p class="sub" style="margin:0 0 8px">Chegada ${P.hora(v.checkin_em)}${v.checkout_em ? ' · saída ' + P.hora(v.checkout_em) : ''}</p>` : ''}
         <form class="grade" id="rel"><label class="campo"><span>Como foi?</span><textarea name="relatorio" placeholder="Comeu tudo, passeou, brincou…">${esc(v.relatorio || '')}</textarea></label>
         <div class="grade g2"><label class="campo"><span>Comeu</span><select name="comeu">${['', 'Tudo', 'Metade', 'Pouco', 'Nada'].map((x) => `<option ${x === (v.comeu || '') ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label class="campo"><span>Passeio (min)</span><input type="number" name="passeio_min" min="0" max="600" value="${v.passeio_min || ''}"></label></div>
@@ -155,18 +214,21 @@
         ev.preventDefault(); const corpo = Object.fromEntries(new FormData(ev.target).entries()); corpo.fotos = fotos; corpo.tarefas = P.$$('[data-tarefa]', ev.target).map((i) => ({ t: i.dataset.tarefa, ok: i.checked })); const bt = ev.target.querySelector('.bt.cheio'); bt.disabled = true;
         try {
           if (v.status === 'feita') await P.api('PUT', '/admin/visitas/' + v.id, corpo);
-          else { const pos = await posicao(); await P.api('POST', `/admin/visitas/${v.id}/checkout`, Object.assign(corpo, pos)); }
+          else { const pos = await posicao();
+            try { await P.api('POST', `/admin/visitas/${v.id}/checkout`, Object.assign(corpo, pos)); }
+            catch (e1) { if (!/Ainda faltam/.test(e1.message)) throw e1; const m = prompt(e1.message + '\n\nMotivo da saída antecipada:', ''); if (!m) throw new Error('Saída cancelada: cumpra o horário.'); await P.api('POST', `/admin/visitas/${v.id}/checkout`, Object.assign(corpo, pos, { forcar: true, motivo: m })); } }
           P.toast('Relatório enviado ao cliente! 📸'); f.fechar();
         } catch (e) { acao.querySelector('#rel-msg').className = 'msg erro'; acao.querySelector('#rel-msg').textContent = e.message; bt.disabled = false; }
       };
     }
-    async function cheguei() { const b = acao.querySelector('#cheguei'); b.disabled = true; b.textContent = 'Registrando…'; try { const pos = await posicao(); await P.api('POST', `/admin/visitas/${v.id}/checkin`, pos); v.status = 'em_andamento'; v.checkin_em = new Date().toISOString(); P.toast('Chegada registrada. O cliente foi avisado.'); desenharAcao(); } catch (e) { P.toast(e.message); b.disabled = false; b.textContent = 'Cheguei'; } }
+    async function cheguei() { const b = acao.querySelector('#cheguei'); b.disabled = true; b.textContent = 'Registrando…'; try { const pos = await posicao(); await P.pontoEntrada(v.id); v.status = 'em_andamento'; v.checkin_em = new Date().toISOString(); P.toast('Ponto de entrada registrado 🟢 O cliente foi avisado.'); desenharAcao(); } catch (e) { P.toast(e.message); b.disabled = false; b.textContent = 'Bater ponto de entrada'; } }
     desenharAcao();
     f.querySelector('#aj').onsubmit = async (ev) => { ev.preventDefault(); try { await P.api('PUT', '/admin/visitas/' + v.id, Object.fromEntries(new FormData(ev.target).entries())); P.toast('Visita atualizada.'); f.fechar(); } catch (e) { P.toast(e.message); } };
     f.querySelector('#aj').onclick = async (ev) => { const b = ev.target.closest('[data-st]'); if (!b) return; if (!(await P.confirmar(b.dataset.st === 'cancelada' ? 'Cancelar esta visita?' : 'Marcar que a visita não aconteceu?', 'Sim', true))) return; try { await P.api('PUT', '/admin/visitas/' + v.id, { status: b.dataset.st }); P.toast('Feito.'); f.fechar(); } catch (e) { P.toast(e.message); } };
     f.addEventListener('click', (ev) => { const b = ev.target.closest('[data-ficha]'); if (b) { location.hash = '#/clientes/' + b.dataset.ficha; } });
   };
-  function posicao() {
+  function posicao() { return P.posicaoRapida ? P.posicaoRapida() : Promise.resolve({}); }   // (v4.4) manda onde estava, se o celular deixar (não trava)
+  function posicaoAntiga() {
     return new Promise((ok) => { if (!navigator.geolocation) return ok({}); navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), () => ok({}), { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 }); });
   }
 })();

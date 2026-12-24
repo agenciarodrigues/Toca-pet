@@ -19,7 +19,7 @@
   const HOR = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite' };
   const ST_VIS = { agendada: 'Agendada', em_andamento: 'Acontecendo agora', feita: 'Feita', cancelada: 'Cancelada', falta: 'Não aconteceu' };
   const ST_PAG = { pendente: 'Aguardando pagamento', em_analise: 'Comprovante em análise', pago: 'Pago', cancelado: 'Cancelado' };
-  const ST_CT = { aguardando_pagamento: 'Aguardando pagamento', ativo: 'Ativo', pausado: 'Pausado', concluido: 'Concluído', cancelado: 'Cancelado' };
+  const ST_CT = { em_analise: 'Esperando confirmação', recusado: 'Não deu desta vez', aguardando_pagamento: 'Aguardando pagamento', ativo: 'Ativo', pausado: 'Pausado', concluido: 'Concluído', cancelado: 'Cancelado' };
   const PERSONALIDADE = ['Brincalhão', 'Dócil', 'Tímido', 'Medroso', 'Agitado', 'Calmo', 'Carente', 'Independente', 'Late/mia muito', 'Puxa na guia', 'Foge', 'Ciumento', 'Come rápido', 'Destrói coisas', 'Bravo com estranhos'];
 
   const S = { site: null, token: null, perfil: null, pets: [], cont: {}, poll: null, carrinho: [] };
@@ -133,7 +133,7 @@
     $('#topo-acoes').innerHTML = lojaBt + temaBt + (logado
       ? `<a class="ico-topo so-pc" href="#/area/avisos" aria-label="Avisos"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>${bol(S.cont.avisos)}</a>
         <div class="conta so-pc"><button class="conta-bt" id="conta-bt" aria-haspopup="true" aria-expanded="false"><span class="ava-topo">${esc(iniciais(p.nome))}</span><span class="conta-nome">${esc((p.nome || 'Minha conta').split(' ')[0])}</span><svg class="seta" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
-          <div class="conta-menu" id="conta-menu" role="menu"><a href="#/area" role="menuitem">🏡 Minha área</a><a href="#/area/patinhas" role="menuitem">🐾 Meu cashback</a>${loja ? '<a href="#/loja/pedidos" role="menuitem">🛍️ Meus pedidos</a>' : ''}<a href="#/area/dados" role="menuitem">👤 Meus dados</a>${aparencia ? '<button data-aparencia role="menuitem">🎨 Cores do site</button>' : ''}<button data-sair role="menuitem">↩ Sair</button></div></div>`
+          <div class="conta-menu" id="conta-menu" role="menu"><a href="#/area" role="menuitem">🏡 Minha área</a><a href="#/area/patinhas" role="menuitem">🐾 Minhas patinhas</a>${loja ? '<a href="#/loja/pedidos" role="menuitem">🛍️ Meus pedidos</a>' : ''}<a href="#/area/dados" role="menuitem">👤 Meus dados</a>${aparencia ? '<button data-aparencia role="menuitem">🎨 Cores do site</button>' : ''}<button data-sair role="menuitem">↩ Sair</button></div></div>`
       : `<a class="entrar-link so-pc" href="#/entrar">Entrar</a><a class="bt pequeno so-pc" href="#/criar">Criar conta</a>`);
     const c = S.site.site.contato || {}; const m = S.site.site.marca || {};
     $('#rodape').innerHTML = `<div class="rodape-in"><div class="rodape-marca">${m.logo ? `<img src="${imgPub(m.logo)}" alt="" style="height:34px">` : logoDe(m)}<div><b style="font:700 22px var(--serif);color:var(--cacau)">${esc(m.nome)}</b><br>${esc(c.rodape || '')} · ${esc(c.cidade || '')}</div></div>
@@ -148,7 +148,7 @@
   const pctPlano = (id) => { const F = FID(); return F ? Number((F.cashback_planos || {})[id] || 0) : 0; };
   const bonusNivel = () => (S.nivel && S.nivel.atual ? Number(S.nivel.atual.bonus) || 0 : 0);
   function cashbackDe(valor, pct, bonus) { const F = FID(); if (!F || !pct) return null; const v = Number(F.valor_patinha) || 0.1; const pts = Math.floor(Number(valor || 0) * pct / 100 * (1 + (bonus || 0) / 100) / v + 1e-6); return { pts, reais: pts * v, pct }; }
-  const chipCb = (pct) => (pct && FID() ? `<span class="cb-chip">🐾 ${String(pct).replace('.', ',')}% cashback</span>` : '');
+  const chipCb = (pct) => (pct && FID() ? `<span class="cb-chip">🐾 rende patinhas</span>` : '');
   const zap = (t) => { const n = String((S.site.site.contato || {}).whatsapp || '').replace(/\D/g, ''); return 'https://wa.me/' + (n.length <= 11 ? '55' + n : n) + '?text=' + encodeURIComponent(t); };
 
   // ------------------------------------------------ quem cuida (por espécie)
@@ -215,13 +215,16 @@
         <div class="cel-card"><b>Relatório de hoje</b><div class="cel-fotos"><div>${Ilustra.cao}</div><div>${Ilustra.gato}</div><div>${Ilustra.cao}</div></div><small>Comeu tudo · passeio 30 min · feliz</small></div>
         <div class="cel-card"><b>Presença</b><div class="cel-pres">${Array.from({ length: 21 }, (_, i) => `<i class="${i < 12 ? 'f' : i === 12 ? 'h' : ''}"></i>`).join('')}</div></div>
       </div></div></div></section>` : ''}
-    ${sec.planos !== false && planos.length ? `<section class="sec revela" id="planos"><div class="titulo-sec"><div><h2>${esc(s.planos_chamada.titulo)}</h2><p class="sub-sec">${esc(s.planos_chamada.texto)}</p></div></div>
-      <div class="planos-prev">${planos.map((p) => `<div class="plano-p ${p.id === 'elite' ? 'elite' : ''}">${p.destaque ? `<span class="dest">${esc(p.destaque)}</span>` : ''}<div class="faixa-plano" style="background:${esc(p.cor || '#FFD45C')}"></div><h3>${esc(p.nome)}</h3><div class="cham">${esc(p.chamada || '')}</div><ul>${(p.itens || []).map((i) => `<li>${esc(i)}</li>`).join('')}</ul>${chipCb(pctPlano(p.id))}</div>`).join('')}</div>${FID() && (FID().niveis || []).length > 1 ? `<div class="niveis-faixa">${FID().niveis.map((n) => `<div class="nv-item" style="--nv:${esc(n.cor || '#C98B5B')}"><i></i><b>${esc(n.nome)}</b><small>${n.pedidos ? `a partir de ${n.pedidos} pedidos` : 'ao criar a conta'}${n.bonus ? ` · +${n.bonus}% de cashback` : ''}</small></div>`).join('')}</div>` : ''}
-      <p style="margin-top:18px"><a class="bt" href="${S.token ? '#/area/contratar' : '#/criar'}">Ver o valor para o meu pet</a></p></section>` : ''}
+    ${sec.planos !== false && P.casa && P.casa.ativo !== false ? `<section class="sec revela" id="planos"><div class="titulo-sec"><div><h2>${esc(s.planos_chamada.titulo)}</h2><p class="sub-sec">${esc(s.planos_chamada.texto)}</p></div></div>
+      <div class="precos-hora"><div class="ph-item"><span>🐶</span><b>${brl0(P.casa.valor_hora.cao)}</b><small>por hora, por cão</small></div><div class="ph-item"><span>🐱</span><b>${brl0(P.casa.valor_hora.gato)}</b><small>por hora, por gato</small></div>
+        ${P.passeio_hora && P.passeio_hora.ativo !== false ? `<div class="ph-item"><span>🦮</span><b>${brl0(P.passeio_hora.valor_hora)}</b><small>por hora de passeio (só passeio)</small></div>` : ''}</div>
+      <div class="grupos-prev">${(P.casa.grupos || []).map((g) => `<div class="grupo-p" style="--g:${esc(g.cor || '#FFD45C')}"><span class="gp-n">${g.pets} pet${g.pets > 1 ? 's' : ''}</span><h3>${esc(g.nome)}</h3><p>${esc(g.texto || '')}</p>${Number(g.profissionais) > 1 ? '<small>👥 2 profissionais</small>' : ''}</div>`).join('')}</div>
+      <p class="sub-sec" style="font-size:16px">Usamos os brinquedos e produtos da sua casa${(P.extras || {}).itens_nossos && P.extras.itens_nossos.ativo !== false ? `; se quiser os nossos, + ${brl0(P.extras.itens_nossos.valor_cao)} por item de cão e ${brl0(P.extras.itens_nossos.valor_gato)} por item de gato` : ''}.${P.casa.saida_cao && P.casa.saida_cao.ativo !== false ? ` Saída com o cão durante o cuidado: + ${brl0(P.casa.saida_cao.valor)} por dia.` : ''} Em datas festivas o valor por hora muda.</p>
+      <p style="margin-top:18px"><a class="bt" href="${S.token ? '#/area/contratar' : '#/criar'}">Ver horários livres e o valor</a></p></section>` : ''}
     ${sec.loja !== false && S.site.loja && S.site.loja.visivel && S.site.loja.vitrine.length ? `<section class="sec revela"><div class="titulo-sec"><div><h2>${esc((s.loja_chamada || {}).titulo || S.site.loja.titulo)}</h2><p class="sub-sec">${esc((s.loja_chamada || {}).texto || S.site.loja.subtitulo)}</p></div><a class="bt" href="#/loja">Ver a lojinha</a></div>
       <div class="vitrine2 vitrine-home">${S.site.loja.vitrine.slice(0, 4).map((p, i) => cardProduto({ cashback: FID() }, p, i)).join('')}</div></section>` : ''}
-    ${S.site.fidelidade && S.site.fidelidade.ativa ? `<section class="sec revela"><div class="patinhas-card" style="display:grid;grid-template-columns:auto 1fr auto"><span style="font-size:42px">🐾</span><div><b style="font:700 24px var(--serif)">Cashback em ${esc(S.site.fidelidade.nome)} em todo cuidado</b><div>${(() => { const F = S.site.fidelidade; const pcts = Object.values(F.cashback_planos || {}).map(Number).filter((x) => x > 0); const mx = pcts.length ? Math.max(...pcts) : 0; const v = Number(F.valor_patinha) || 0.1;
-      return [mx ? `até ${String(mx).replace('.', ',')}% de volta em cada pagamento` : '', (F.niveis || []).length > 1 ? `suba de nível e ganhe mais` : '', F.bonus_indicacao ? `indique um amigo e ganhe ${brl0(F.bonus_indicacao * v)}` : ''].filter(Boolean).join(' · '); })()}</div></div><a class="bt" href="${S.token ? '#/area/patinhas' : '#/criar'}">${S.token ? 'Ver meu cashback' : 'Quero participar'}</a></div></section>` : ''}
+    ${S.site.fidelidade && S.site.fidelidade.ativa ? `<section class="sec revela"><div class="patinhas-card" style="display:grid;grid-template-columns:auto 1fr auto"><span style="font-size:42px">🐾</span><div><b style="font:700 24px var(--serif)">${esc(S.site.fidelidade.nome)} em todo cuidado</b><div>${(() => { const F = S.site.fidelidade; const pcts = Object.values(F.cashback_planos || {}).map(Number).filter((x) => x > 0); const mx = pcts.length ? Math.max(...pcts) : 0; const v = Number(F.valor_patinha) || 0.1;
+      return [mx ? `pontos em cada pagamento, que viram desconto na lojinha` : '', (F.niveis || []).length > 1 ? `suba de nível e ganhe mais` : '', F.bonus_indicacao ? `indique um amigo e ganhe ${F.bonus_indicacao} ${esc(F.nome)}` : ''].filter(Boolean).join(' · '); })()}</div></div><a class="bt" href="${S.token ? '#/area/patinhas' : '#/criar'}">${S.token ? 'Ver minhas patinhas' : 'Quero participar'}</a></div></section>` : ''}
     ${sec.depoimentos !== false && depo.length ? `<section class="sec revela"><div class="titulo-sec"><h2>${esc(s.depoimentos_titulo)}</h2></div><div class="depo">${depo.map((d) => `<figure><div class="estrelas" aria-label="${d.nota} de 5">${'★'.repeat(d.nota)}${'☆'.repeat(5 - d.nota)}</div><blockquote>${esc(d.texto)}</blockquote><figcaption>${esc(d.nome)}${d.pets ? ', com ' + esc(d.pets) : ''}</figcaption></figure>`).join('')}</div></section>` : ''}
     <section class="sec revela" id="area-atendida"><div class="area-sec"><div><h2>Onde a gente atende</h2><p>Começamos por estes bairros de São Paulo e vamos crescer aos poucos. Não achou o seu? Deixe o contato que avisamos quando chegar aí.</p>
       ${Object.entries(zonas).map(([z, l]) => `<div class="zona"><b>${esc(z.toUpperCase())}</b><div class="chips">${l.map((n) => `<span>${esc(n)}</span>`).join('')}</div></div>`).join('') || '<p>Em breve.</p>'}</div>
@@ -294,15 +297,16 @@
   async function carregarEu() { const j = await api('GET', '/cliente/eu'); const antes = preferencia('tema'); S.perfil = j.perfil; if (preferencia('tema') !== antes) aplicarTema(); S.pets = j.pets; S.cont = { msgs: j.mensagens_nao_lidas, avisos: j.avisos_nao_lidos, pag: j.pagamentos_pendentes }; montarMenu();
     if (FID() && (!S.nivelEm || Date.now() - S.nivelEm > 60000)) { try { S.fidCli = await api('GET', '/cliente/patinhas'); S.nivel = S.fidCli.nivel; S.nivelEm = Date.now(); } catch (e) {} }
     return j; }
-  const ABAS = [['', 'Início', '🏡'], ['pets', 'Meus pets', '🐾'], ['contratar', 'Contratar', '🗓️'], ['visitas', 'Visitas', '🕘'], ['relatorios', 'Relatórios', '📸'], ['patinhas', 'Cashback', '🐾'], ['pagamentos', 'Pagamentos', '💳'], ['conversa', 'Conversa', '💬'], ['dados', 'Meus dados', '👤']];
+  const ABAS = [['', 'Início', '🏡'], ['pets', 'Meus pets', '🐾'], ['contratar', 'Contratar', '🗓️'], ['diario', 'Diário do pet', '📷'], ['visitas', 'Visitas', '🕘'], ['relatorios', 'Relatórios', '📸'], ['patinhas', 'Patinhas', '🐾'], ['pagamentos', 'Pagamentos', '💳'], ['conversa', 'Conversa', '💬'], ['dados', 'Meus dados', '👤']];
   const DICAS = {
     '': 'Aqui fica o resumo: a próxima visita, os seus pets e o que está pendente.',
     pets: 'Toque no pet para ver o passaporte, a lista de presença, as vacinas e as fotos das visitas.',
-    contratar: 'Escolha os pets, o plano e o começo. O valor aparece na hora; você paga com Pix e o cuidado é confirmado.',
+    contratar: 'Escolha os pets, as horas e um horário livre da nossa agenda (ao vivo). O valor aparece na hora. Você só paga depois que a gente confirmar.',
+    diario: 'As fotos e os vídeos de cada visita, com dia e horário, chegam aqui na hora. Ficam alguns dias e depois se apagam: baixe os que quiser guardar.',
     visitas: 'As próximas visitas marcadas. Precisa remarcar? Fale com a gente pela Conversa.',
     relatorios: 'Depois de cada visita chega aqui o relatório: fotos, o que comeu, passeio, checklist e recado.',
-    patinhas: 'Todo cuidado e toda compra devolvem patinhas de cashback. Use para pagar parte das compras na lojinha. Quanto mais pedidos, maior o seu nível.',
-    pagamentos: 'Suas cobranças. As pendentes têm o Pix pronto; depois de pagar, envie o comprovante.',
+    patinhas: 'Todo cuidado pago rende patinhas: pontos de carinho que viram desconto na lojinha. Patinha não é dinheiro e não volta como dinheiro.',
+    pagamentos: 'Suas cobranças (Pix ou TED). Depois de pagar, envie o comprovante. Pagamento confirmado tem recibo em PDF para baixar.',
     conversa: 'Fale direto com quem cuida do seu pet: dúvidas, recados para a visita, fotos.',
     dados: 'Seus dados, o endereço onde o pet fica, contato de emergência, aparência do site e senha.'
   };
@@ -330,8 +334,8 @@
     const tag = link ? 'a' : 'div';
     return `<${tag} class="cartao-fid" ${link ? 'href="#/area/patinhas"' : ''} style="--nv:${esc(at.cor || '#C98B5B')}"><div class="cf-brilho" aria-hidden="true"></div>
       <div class="cf-topo"><span class="cf-marca">${S.site.site.marca.logo ? `<img src="${imgPub(S.site.site.marca.logo)}" alt="" style="height:28px;border-radius:8px">` : logoDe(S.site.site.marca)}<b>${esc(S.site.site.marca.nome || '')}</b></span><span class="cf-nivel">${esc(at.nome)}${at.bonus ? ` · +${at.bonus}%` : ''}</span></div>
-      <div class="cf-saldo"><small>Seu cashback</small><b class="contar" data-alvo="${Number(F.saldo_reais || 0).toFixed(2)}" data-brl="1">${brl(F.saldo_reais || 0)}</b><span>${F.saldo} ${esc(F.nome)}</span></div>
-      <div class="cf-prog"><div class="barra"><i style="width:0" data-largura="${prog}"></i></div><small>${px ? `Faltam <b>${nv.faltam}</b> pedido${nv.faltam > 1 ? 's' : ''} pagos para <b>${esc(px.nome)}</b>${px.bonus ? ` (+${px.bonus}% de cashback)` : ''}` : 'Você está no nível mais alto. 💎'}</small></div></${tag}>`;
+      <div class="cf-saldo"><small>Suas ${esc(F.nome)}</small><b class="contar" data-alvo="${Number(F.saldo || 0)}">${F.saldo || 0}</b><span>≈ ${brl(F.saldo_reais || 0)} de desconto na lojinha</span></div>
+      <div class="cf-prog"><div class="barra"><i style="width:0" data-largura="${prog}"></i></div><small>${px ? `Faltam <b>${nv.faltam}</b> pedido${nv.faltam > 1 ? 's' : ''} pagos para <b>${esc(px.nome)}</b>${px.bonus ? ` (+${px.bonus}% de patinhas)` : ''}` : 'Você está no nível mais alto. 💎'}</small></div></${tag}>`;
   }
   async function areaInicio(el) {
     const [vis, cts, pts] = await Promise.all([api('GET', `/cliente/visitas?de=${hojeISO()}&ate=${somaDias(hojeISO(), 30)}`), api('GET', '/cliente/contratos'), S.site.fidelidade && S.site.fidelidade.ativa ? api('GET', '/cliente/patinhas').catch(() => null) : null]);
@@ -342,20 +346,44 @@
     if (p.atendido === false) alertas.push(`<div class="alerta suave"><span>Ainda não atendemos ${esc(p.distrito || p.bairro)}. A gente te avisa quando chegar aí.</span></div>`);
     const agora = vis.find((v) => v.status === 'em_andamento');
     const prox = vis.filter((v) => v.status === 'agendada');
-    const ativos = cts.filter((c) => ['ativo', 'aguardando_pagamento', 'pausado'].includes(c.status));
+    const ativos = cts.filter((c) => ['em_analise', 'ativo', 'aguardando_pagamento', 'pausado'].includes(c.status) || (c.status === 'recusado' && c.inicio >= hojeISO()));
     const nomes = S.pets.map((x) => x.nome).join(' e ');
     let heroi = '';
     if (prox[0]) { const v = prox[0]; const dias = Math.round((new Date(v.data + 'T12:00:00') - new Date(hojeISO() + 'T12:00:00')) / 86400000); const d = new Date(v.data + 'T12:00:00');
       heroi = `<div class="prox"><div><small>PRÓXIMA VISITA</small><h2>${DSEM[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}</h2><div style="color:#E6D2BC">${esc(HOR[v.horario] || '')}${v.cuidador ? ' · com ' + esc(v.cuidador.split(' ')[0]) : ''}${nomes ? ' · ' + esc(nomes) : ''}</div></div>
         <div class="contagem"><b>${dias <= 0 ? 'Hoje' : dias}</b><small>${dias <= 0 ? '' : dias === 1 ? 'dia' : 'dias'}</small></div></div>`; }
     const F = pts && pts.ativa ? pts : null; if (F) { S.fidCli = F; S.nivel = F.nivel; S.nivelEm = Date.now(); }
-    el.innerHTML = alertas.join('') + (agora ? `<div class="ao-vivo"><i></i><span>Visita acontecendo agora${agora.cuidador ? ': ' + esc(agora.cuidador.split(' ')[0]) + ' está com ' + esc(nomes || 'o seu pet') : ''}. O relatório chega quando terminar.</span></div>` : '') + heroi
+    el.innerHTML = alertas.join('') + cartaoInstalar() + `<div id="avaliar-box"></div><div id="agora-box">${agora ? `<div class="ao-vivo"><i></i><span>Visita acontecendo agora${agora.cuidador ? ': ' + esc(agora.cuidador.split(' ')[0]) + ' está com ' + esc(nomes || 'o seu pet') : ''}.</span></div>` : ''}</div>` + heroi
       + (F ? cartaoFidelidade(F, true) : '')
-      + (F && S.site.loja && S.site.loja.visivel && F.saldo_reais > 0 ? `<a class="usa-cb" href="#/loja"><span>🛍️ Você tem <b>${brl(F.saldo_reais)}</b> de cashback para usar na ${esc(S.site.loja.titulo || 'lojinha')}.</span><b>Ver produtos</b></a>` : '')
+      + (F && S.site.loja && S.site.loja.visivel && F.saldo_reais > 0 ? `<a class="usa-cb" href="#/loja"><span>🛍️ Você tem <b>${brl(F.saldo_reais)}</b> de desconto em patinhas para usar na ${esc(S.site.loja.titulo || 'lojinha')}.</span><b>Ver produtos</b></a>` : '')
       + `<div class="cartao"><h2>Meus pets</h2><div class="lista-pets">${S.pets.map(cardPet).join('')}<a class="pet-novo" href="#/area/pet/novo">${Ilustra.pata}<span>Cadastrar pet</span></a></div></div>
       <div class="cartao"><h2>Próximas visitas</h2>${prox.length ? prox.slice(0, 5).map(linhaVisita).join('') : `<div class="vazio"><p>Nenhuma visita marcada.</p>${S.pets.length ? '<a class="bt laranja" href="#/area/contratar">Montar o cuidado</a>' : ''}</div>`}</div>
-      ${ativos.length ? `<div class="cartao"><h2>Cuidados contratados</h2>${ativos.map((c) => { const cb = cashbackDe(c.valor_total, pctPlano(c.plano), bonusNivel()); return `<div class="visita"><div class="dia"><b>${c.visitas_total}</b><small>visitas</small></div><div><b>${esc(nomePlano(c.plano))}</b> · ${esc(nomeRec(c.recorrencia))}<br><small>Desde ${dataBR(c.inicio)} · ${c.feitas}/${c.total_agendadas} feitas · ${brl(c.valor_total)}</small>${cb && cb.pts ? `<br><small class="cb-linha">🐾 Rende ${cb.pts} ${esc(FID().nome)} (${brl(cb.reais)}) de cashback ${c.recorrencia === 'avulso' ? '' : 'a cada mês pago'}</small>` : ''}</div><span class="st ${c.status === 'aguardando_pagamento' ? 'pendente' : ''}">${ST_CT[c.status]}</span></div>`; }).join('')}</div>` : ''}`;
+      ${ativos.length ? `<div class="cartao"><h2>Seus pedidos e cuidados</h2>${ativos.map(cartaoContrato).join('')}</div>` : ''}
+      ${(() => { const u = cts.find((c) => ['concluido', 'ativo', 'aguardando_pagamento'].includes(c.status) && (c.detalhe || {}).casa); if (!u || !S.pets.length) return ''; const d = u.detalhe; const nomesP = (u.pets || []).map((id) => (S.pets.find((p) => p.id === id) || {}).nome).filter(Boolean);
+        return `<div class="cartao repetir-card"><div><b>🔁 Pedir de novo</b><small>${esc((d.plano || {}).nome || 'Cuidado em casa')} · ${esc(nomesP.join(' e ') || 'seus pets')} · ${(d.casa.chegadas || [d.casa.chegada]).filter(Boolean).map(esc).join(' e ')} · ${String(d.casa.horas).replace('.', ',')}h</small></div><button class="bt laranja pequeno" data-repetir="${u.id}">Escolher a data</button></div>`; })()}`;
     $$('.contar', el).forEach(contar); setTimeout(() => $$('[data-largura]', el).forEach((i) => { i.style.width = i.dataset.largura + '%'; }), 80);
+    cartaoAvisos(el).catch(() => {}); ligarAgora(el, nomes);
+    el.addEventListener('click', async (ev) => {
+      const nt = ev.target.closest('.avaliar-card [data-nota]'); if (nt) { const box = nt.parentNode; box.dataset.nota = nt.dataset.nota; $$('button', box).forEach((x) => x.classList.toggle('on', Number(x.dataset.nota) <= Number(nt.dataset.nota))); el.querySelector('.av-mais').classList.remove('escondido'); return; }
+      const ae = ev.target.closest('[data-av-enviar]'); if (ae) { const box = el.querySelector('.avaliar-card .estrelas-voto'); if (!box.dataset.nota) return toast('Escolha as estrelas.'); ae.disabled = true;
+        try { await api('POST', '/cliente/avaliacoes', { visita_id: box.dataset.visita, nota: Number(box.dataset.nota), texto: el.querySelector('.av-mais textarea').value }); el.querySelector('#avaliar-box').innerHTML = `<div class="cartao avaliar-card ok"><b>Obrigado! 💛</b><small>Sua avaliação ajuda muito a gente.</small></div>`; } catch (e) { ae.disabled = false; toast(e.message); } return; }
+      const rp = ev.target.closest('[data-repetir]'); if (rp) { const c = cts.find((x) => String(x.id) === rp.dataset.repetir); if (c) repetirPedido(c); return; }
+      const ins = ev.target.closest('[data-instalar]'); if (ins) { instalarApp(ins); return; }
+      const fi = ev.target.closest('[data-instalar-fechar]'); if (fi) { try { localStorage.setItem('pet_instalar_fechado', '1'); } catch (e2) { /* ok */ } fi.closest('.instalar-card').remove(); return; }
+      const b = ev.target.closest('[data-cancelar-pedido]'); if (!b) return; if (!confirm('Cancelar este pedido?')) return;
+      try { await api('POST', `/cliente/contratos/${b.dataset.cancelarPedido}/cancelar`); toast('Pedido cancelado.'); rotear(); } catch (e) { toast(e.message, 6000); } });
+  }
+  // (v4) pedido em análise → aceito (aparece quem vai cuidar + Pix) → ativo; ou recusado com o motivo
+  function cartaoContrato(c) {
+    const d = c.detalhe || {}; const C = d.casa, W = d.passeio; const nome = (d.plano && d.plano.nome) || nomePlano(c.plano);
+    const quando = C ? `${dataBR(c.inicio)}${(C.agenda || []).length > 1 ? ' · ' + new Set(C.agenda.map((x) => x.data)).size + ' dias' : ''} · ${esc((C.faixas || [C.chegada + ' às ' + C.fim]).join(' e '))}` : W ? `${W.saidas} saídas de ${String(W.horas).replace('.', ',')}h · desde ${dataBR(c.inicio)}` : `Desde ${dataBR(c.inicio)} · ${c.feitas}/${c.total_agendadas} feitas`;
+    const quem = (c.cuidadores || []).length ? `<div class="quem-vai">${c.cuidadores.map((e) => `${e.foto ? `<img src="${imgPub(e.foto)}" alt="">` : `<span>${esc((e.nome || '?')[0])}</span>`}<b>${esc(e.nome.split(' ')[0])}</b>`).join('<i>+</i>')}<small>vai cuidar</small></div>` : '';
+    const msg = c.status === 'em_analise' ? '<small class="linha-st">⏳ A gente está conferindo a agenda. Você recebe um aviso aqui assim que confirmarmos.</small>'
+      : c.status === 'recusado' ? `<small class="linha-st">${esc(c.motivo_recusa || 'Não conseguimos atender nesse horário.')} <a href="#/area/contratar">Escolher outro horário</a></small>`
+      : c.status === 'aguardando_pagamento' ? `<small class="linha-st">✅ Confirmado! Falta só o Pix.</small>` : '';
+    return `<div class="visita ct-${c.status}"><div class="dia"><b>${C ? (C.visitas_dia || 1) + 'x' : c.visitas_total}</b><small>${C ? 'por dia' : 'visitas'}</small></div><div style="flex:1;min-width:0"><b>${esc(nome)}</b><br><small>${quando} · ${brl(c.valor_total)}</small>${quem}${msg}
+      ${c.status === 'aguardando_pagamento' && c.pagamento_pendente ? `<div style="margin-top:8px"><a class="bt laranja pequeno" href="#/area/pagar/${c.pagamento_pendente}">Pagar com Pix</a></div>` : ''}
+      ${c.status === 'em_analise' ? `<div style="margin-top:8px"><button class="bt claro pequeno" data-cancelar-pedido="${c.id}">Cancelar pedido</button></div>` : ''}</div><span class="st ${c.status === 'aguardando_pagamento' || c.status === 'em_analise' ? 'pendente' : ''}">${ST_CT[c.status] || c.status}</span></div>`;
   }
   const nomePlano = (id) => id === 'passeio' ? ((S.site.planos.passeio || {}).nome || 'Só passeio') : ((S.site.planos.planos || []).find((p) => p.id === id) || { nome: id }).nome;
   const nomeRec = (id) => ((S.site.planos.recorrencias || []).find((p) => p.id === id) || { nome: id }).nome;
@@ -444,122 +472,363 @@
   // ------------------------------------------------ contratar
   async function areaContratar(el) {
     if (!S.pets.length) { el.innerHTML = `<div class="cartao vazio">${Ilustra.cao}<p>Primeiro cadastre o seu pet.</p><a class="bt laranja" href="#/area/pet/novo">Cadastrar pet</a></div>`; return; }
-    const P = S.site.planos; const planos = P.planos || [];
-    const min = somaDias(hojeISO(), Number(P.antecedencia_dias || 0));
-    const E = { pets: S.pets.map((p) => p.id), plano: (planos.find((p) => p.destaque) || planos[0]).id, recorrencia: 'avulso', horario: (P.horarios[0] || {}).id, inicio: min, dias: [1, 3, 5], segunda: false, mes: min.slice(0, 7) };
-    const precos = P.precos; const PS = P.passeio || {}; E.tipo = 'visitas'; E.duracao = ((PS.duracoes || [])[0] || {}).min; E.pacote = ((PS.pacotes || [])[1] || (PS.pacotes || [])[0] || {}).id;
-    const temCao = () => S.pets.some((p) => E.pets.includes(p.id) && p.especie === 'cao');
-    const PASSEIO = () => { const d = (PS.duracoes || []).find((x) => Number(x.min) === Number(E.duracao)) || (PS.duracoes || [])[0] || { min: 30, preco: 0 }; const k = (PS.pacotes || []).find((x) => x.id === E.pacote) || (PS.pacotes || [])[0] || { passeios: 1, desconto: 0, nome: '' };
-      return { id: 'passeio', nome: `${PS.nome || 'Só passeio'} · ${d.min} min`, por_semana: Number(k.passeios) > 1, visitas: Number(k.passeios), pacote: k, dur: d, itens: [] }; };
-    function calcLocal(pl) {
-      if (pl.id === 'passeio') { const pets = S.pets.filter((p) => E.pets.includes(p.id)); if (!pets.length || pets.some((p) => p.especie !== 'cao')) return null;
-        const pv = Math.round(Number(pl.dur.preco) * (1 - Number(pl.pacote.desconto || 0) / 100) * 100) / 100; const N = pl.visitas; const extra = Math.max(0, pets.length - 1) * precos.pet_adicional * N;
-        return { N, pv, bruto: pv * N, desc: 0, extra, seg: 0, total: pv * N + extra }; }
-      const pets = S.pets.filter((p) => E.pets.includes(p.id)); if (!pets.length) return null;
-      const base = pets.some((p) => p.especie === 'cao') ? precos.visita_cao : precos.visita_gato; const rec = P.recorrencias.find((r) => r.id === E.recorrencia) || { desconto: 0 };
-      const N = pl.por_semana ? (E.recorrencia === 'avulso' ? pl.visitas : (pl.visitas_mes || pl.visitas * 4)) : pl.visitas;
-      const pv = Math.round(base * (1 - (pl.desconto || 0) / 100)); const bruto = pv * N; const desc = bruto * (rec.desconto || 0) / 100;
-      const extra = Math.max(0, pets.length - 1) * precos.pet_adicional * N; const seg = E.segunda ? precos.segunda_visita * N : 0;
-      return { N, pv, bruto, desc, extra, seg, total: bruto - desc + extra + seg, porVisita: pv * (1 - (rec.desconto || 0) / 100) };
+    // (v4) cuidado em casa por pet e por hora, ou só passeio (cães). Os horários vêm ao vivo da escala, como num cinema.
+    const P = S.site.planos; const K = P.casa || {}; const PS = P.passeio_hora || {}; const X = P.extras || { itens_nossos: {}, banho: {} };
+    const caes = () => S.pets.filter((p) => p.especie === 'cao');
+    const E = S.ctE || { tipo: 'casa', pets: S.pets.slice(0, K.max_pets || 5).map((p) => p.id), periodo: ((K.periodos || [])[0] || {}).id || 'avulso', horas: Number((K.horas || [1])[0]) || 1,
+      dias: [0, 1, 2, 3, 4, 5, 6], chegadas: [], inicio: null, mes: null, saida: false, itens_cao: 0, itens_gato: 0, banho: false,
+      ph: (PS.horas || [1])[0], pper: [], pdias: [1, 3, 5], psem: (PS.semanas || [1])[0] };
+    if (S.ctRepetir) { Object.assign(E, S.ctRepetir); S.ctRepetir = null; }
+    S.ctE = E; if (!Array.isArray(E.chegadas)) E.chegadas = [];
+    const VD = K.visitas_dia || { min: 2, max: 3, padrao: 2 }; const maxV = Math.max(1, Number(VD.max) || 3); const minV = Math.max(1, Math.min(maxV, Number(VD.min) || 1));
+    const hTxt = (h) => { const [a, b] = String(h || '').split(':'); return b === '00' ? Number(a) + 'h' : Number(a) + 'h' + b; };
+    const mi = (h) => { const [a, b] = String(h).split(':').map(Number); return a * 60 + b; };
+    const sobrepoe = (h) => E.chegadas.some((c) => c !== h && Math.abs(mi(c) - mi(h)) < E.horas * 60);
+    let H = null, O = null, carregando = false, tmO = null, erroO = '';
+    const petsSel = () => S.pets.filter((p) => E.pets.includes(p.id));
+    const especies = () => petsSel().map((p) => p.especie);
+    const grupoDe = (n) => (K.grupos || []).find((g) => Number(g.pets) === n) || null;
+    const per = () => (K.periodos || []).find((p) => p.id === E.periodo) || { dias: 1, nome: 'Só um dia' };
+    const multi = () => E.tipo === 'casa' ? Number(per().dias) > 1 : true;
+    const corpoHor = () => E.tipo === 'casa' ? { plano: 'casa', especies: especies(), horas: E.horas, periodo: E.periodo, dias_semana: multi() ? E.dias : [], inicio: E.inicio }
+      : { plano: 'passeio', especies: ['cao'], horas: E.ph, dias_semana: E.pdias, semanas: E.psem, inicio: E.inicio };
+    const corpoPedido = () => E.tipo === 'casa' ? { plano: 'casa', pets: E.pets, horas: E.horas, periodo: E.periodo, chegada: E.chegadas.slice().sort()[0], chegadas: E.chegadas.slice().sort(), inicio: E.inicio, dias_semana: multi() ? E.dias : [], saida_cao: E.saida, itens_cao: E.itens_cao, itens_gato: E.itens_gato, banho: E.banho }
+      : { plano: 'passeio', pets: E.pets.filter((id) => caes().some((c) => c.id === id)), horas: E.ph, periodos: E.pper, dias_semana: E.pdias, semanas: E.psem, inicio: E.inicio };
+    const pronto = () => E.inicio && petsSel().length && (E.tipo === 'casa' ? E.chegadas.length >= minV : E.pper.length && E.pdias.length && corpoPedido().pets.length);
+    async function buscarHorarios(silencioso) {
+      if (!petsSel().length) { H = null; return desenhar(); }
+      try {
+        const r = await api('POST', S.token ? '/cliente/horarios' : '/publico/horarios', corpoHor()); if (!el.isConnected) return; H = r; H.em = new Date();
+        if (!E.inicio || E.inicio < r.minimo) {
+          // (v4.5) abre no primeiro dia que ainda tem horário livre (à noite, hoje já passou: vai para amanhã)
+          const primeiro = (r.calendario.find((d) => d.status === 'livre' || d.status === 'poucos') || r.calendario[0] || {}).data || r.minimo;
+          E.inicio = primeiro; E.mes = primeiro.slice(0, 7);
+          if (primeiro !== r.inicio) return buscarHorarios(silencioso);
+        }
+        if (!E.mes) E.mes = E.inicio.slice(0, 7);
+        if (r.inicio !== E.inicio) { E.inicio = r.inicio; }
+        if (E.tipo === 'casa' && E.chegadas.length) { const livres = (r.horarios || []).filter((h) => h.livre).map((h) => h.hora); const saiu = E.chegadas.filter((c) => !livres.includes(c));
+          if (saiu.length) { E.chegadas = E.chegadas.filter((c) => livres.includes(c)); if (silencioso) toast(`O horário das ${saiu.join(' e ')} acabou de ser reservado. Escolha outro. 🎟️`, 5000); } }
+        if (E.tipo === 'passeio') { const liv = (r.periodos_dia || []).filter((p) => p.livre).map((p) => p.id); const tirou = E.pper.filter((p) => !liv.includes(p)); E.pper = E.pper.filter((p) => liv.includes(p)); if (tirou.length && silencioso) toast('Uma das saídas acabou de ser reservada. Escolha outra. 🎟️', 5000); }
+      } catch (e) { H = { erro: e.message }; }
+      desenhar(); orcar();
     }
-    function datas(pl, N) { const out = []; if (pl.por_semana) { for (let i = 0; out.length < N && i < 400; i++) { const d = somaDias(E.inicio, i); if (E.dias.includes(new Date(d + 'T12:00:00Z').getUTCDay())) out.push(d); } } else for (let i = 0; i < N; i++) out.push(somaDias(E.inicio, i)); return out; }
+    function orcar() {
+      clearTimeout(tmO); O = null; erroO = ''; if (!pronto()) return pintarResumo();
+      tmO = setTimeout(async () => { carregando = true; pintarResumo();
+        try { O = await api('POST', '/cliente/orcamento', corpoPedido()); erroO = ''; } catch (e) { O = null; erroO = e.message; }
+        carregando = false; if (el.isConnected) pintarResumo(); }, 200);
+    }
+    const STC = { livre: 'livre', poucos: 'poucos', lotado: 'lotado', fechado: 'fechado', folga: 'folga' };
+    function calendario() {
+      const cal = H && H.calendario ? Object.fromEntries(H.calendario.map((d) => [d.data, d])) : {}; const minimo = H ? H.minimo : hojeISO();
+      const [ano, mes] = (E.mes || minimo.slice(0, 7)).split('-').map(Number); const pri = new Date(Date.UTC(ano, mes - 1, 1)); const dm = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+      const ult = H && H.calendario && H.calendario.length ? H.calendario[H.calendario.length - 1].data : minimo;
+      const out = []; for (let i = 0; i < pri.getUTCDay(); i++) out.push('<span></span>');
+      for (let d = 1; d <= dm; d++) { const iso = `${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`; const c = cal[iso]; const st = c ? STC[c.status] : iso < minimo || iso > ult ? 'fora' : '';
+        const off = !c || ['lotado', 'fechado', 'folga'].includes(c.status);
+        out.push(`<button type="button" data-dia="${iso}" class="${st} ${iso === E.inicio ? 'inicio' : ''}" ${off ? 'disabled' : ''} aria-pressed="${iso === E.inicio}" aria-label="${d} de ${MESES[mes - 1]}${c ? ', ' + { livre: 'com horários', poucos: 'poucos horários', lotado: 'lotado', fechado: 'fechado', folga: 'sem atendimento' }[c.status] : ''}">${d}</button>`); }
+      return `<div class="calendario cal-vivo"><div class="cal-cab"><button type="button" data-mes="-1" aria-label="Mês anterior">‹</button><b>${MESES[mes - 1]} ${ano}</b><button type="button" data-mes="1" aria-label="Próximo mês">›</button></div>
+        <div class="cal-grade">${DSEM.map((d) => `<div class="dsem">${d[0]}</div>`).join('')}${out.join('')}</div>
+        <div class="cal-leg"><span><i class="lv"></i>com horários</span><span><i class="pc"></i>últimos horários</span><span><i class="lt"></i>lotado</span></div></div>`;
+    }
+    function horariosCasa() {
+      if (!H) return '<p class="carregando-hor">Carregando os horários…</p>'; if (H.erro) return `<p class="msg erro">${esc(H.erro)}</p>`;
+      const hs = H.horarios || []; if (!hs.length) return '<p style="color:var(--texto2)">Não atendemos neste dia. Escolha outro no calendário.</p>';
+      const ic = { manha: '🌅', tarde: '☀️', noite: '🌙' };
+      return (H.periodos || []).map((p) => { const l = hs.filter((h) => h.periodo === p.id); if (!l.length) return ''; const n = l.filter((h) => h.livre).length;
+        const ord = E.chegadas.slice().sort();
+        return `<div class="per-bloco"><h4>${ic[p.id] || '🕘'} ${esc(p.nome)}${p.de ? ` <span class="per-faixa">${hTxt(p.de)} às ${hTxt(p.ate)}</span>` : ''} <small>${n ? n + ' livre' + (n > 1 ? 's' : '') : 'lotado'}</small></h4><div class="horas-vivo">${l.map((h) => { const sel = E.chegadas.includes(h.hora); const bloq = !sel && h.livre && sobrepoe(h.hora);
+          return `<button type="button" class="hora-bt ${h.livre ? '' : 'ocupado'} ${bloq ? 'junto' : ''}" data-hora="${h.hora}" ${h.livre && !bloq ? '' : 'disabled'} aria-pressed="${sel}" aria-label="${h.hora}${h.livre ? '' : ', ocupado'}">${h.hora}${sel ? `<small>${ord.indexOf(h.hora) >= minV ? 'extra' : ord.indexOf(h.hora) + 1 + 'º horário'}</small>` : ''}</button>`; }).join('')}</div></div>`; }).join('');
+    }
     function desenhar() {
-      if (E.tipo === 'passeio' && !temCao()) E.tipo = 'visitas';
-      const pl = E.tipo === 'passeio' ? PASSEIO() : (planos.find((p) => p.id === E.plano) || planos[0]); const c = calcLocal(pl); const ds = c ? datas(pl, c.N) : [];
-      const rec = E.tipo === 'passeio' ? { nome: pl.pacote.nome, desconto: 0 } : P.recorrencias.find((r) => r.id === E.recorrencia);
-      const petsSel = S.pets.filter((p) => E.pets.includes(p.id)); const esps = [...new Set(petsSel.map((p) => p.especie))];
-      const quem = esps.length ? [quemCuidaVarios(esps)].filter(Boolean) : []; const hor = P.horarios.find((h) => h.id === E.horario) || {};
-      const marc = new Set(ds); const [ano, mes] = E.mes.split('-').map(Number); const primeiro = new Date(Date.UTC(ano, mes - 1, 1)); const diasMes = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
-      const cal = []; for (let i = 0; i < primeiro.getUTCDay(); i++) cal.push('<span></span>');
-      for (let d = 1; d <= diasMes; d++) { const iso = `${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`; cal.push(`<button type="button" data-dia="${iso}" ${iso < min ? 'disabled' : ''} class="${iso === E.inicio ? 'inicio' : marc.has(iso) ? 'marcado' : ''}" aria-label="${d} de ${MESES[mes - 1]}${marc.has(iso) ? ', com visita' : ''}">${d}</button>`); }
-      const cbR = c ? cashbackDe(Math.max(0, c.total - (E.cupomOk ? E.cupomOk.desconto : 0)), pctPlano(pl.id), bonusNivel()) : null;
-      el.innerHTML = `<div class="contratar-grade"><div>
-        <div class="cartao passo-c"><h3>Para quem é o cuidado?</h3><div class="opcoes">${S.pets.map((p) => `<label class="opcao"><input type="checkbox" data-pet="${p.id}" ${E.pets.includes(p.id) ? 'checked' : ''}><span>${p.especie === 'gato' ? '🐱' : '🐶'} ${esc(p.nome)}</span></label>`).join('')}</div>${E.pets.length > 1 ? `<small style="display:block;margin-top:8px;color:var(--texto2)">Mais um pet na mesma casa: + ${brl0(precos.pet_adicional)} por visita.</small>` : ''}</div>
-        ${PS.ativo && temCao() ? `<div class="cartao passo-c"><h3>Que tipo de cuidado?</h3><div class="seg" role="group"><button type="button" data-tipo="visitas" aria-pressed="${E.tipo === 'visitas'}">🏡 Visitas em casa</button><button type="button" data-tipo="passeio" aria-pressed="${E.tipo === 'passeio'}">🦮 Só passeio</button></div>
-          ${E.tipo === 'passeio' ? `<p style="margin:10px 0 0;color:var(--texto2)">${esc(PS.texto || '')} ${petsSel.some((p) => p.especie !== 'cao') ? '<b>Tire os gatos da seleção: o passeio é só para cães.</b>' : ''}</p>` : ''}</div>` : ''}
-        ${quem.length ? `<div class="cartao passo-c"><h3>Quem vai cuidar</h3>${quem.join('')}</div>` : ''}
-        ${E.tipo === 'passeio' ? `<div class="cartao passo-c"><h3>Duração do passeio</h3><div class="seg" role="group">${(PS.duracoes || []).map((d) => `<button type="button" data-dur="${d.min}" aria-pressed="${Number(E.duracao) === Number(d.min)}">${d.min} min · ${brl0(d.preco)}</button>`).join('')}</div>
-          <h3 style="margin:16px 0 10px">Quantos passeios?</h3><div class="planos-esc">${(PS.pacotes || []).map((k) => { const pv = Number(pl.dur.preco) * (1 - Number(k.desconto || 0) / 100); return `<button type="button" class="plano-e" data-pac="${k.id}" aria-pressed="${k.id === E.pacote}"><div class="cor" style="background:var(--mel)"></div><b>${esc(k.nome)}</b><span class="preco">${brl0(pv * k.passeios)}</span><small>${brl(pv)} cada${k.desconto ? ' · -' + k.desconto + '%' : ''}</small>${chipCb(pctPlano('passeio'))}</button>`; }).join('')}</div></div>` : `
-        <div class="cartao passo-c"><h3>Como você quer contratar?</h3><div class="seg" role="group">${P.recorrencias.map((r) => `<button type="button" data-rec="${r.id}" aria-pressed="${r.id === E.recorrencia}">${esc(r.nome)}${r.desconto ? `<em>-${r.desconto}%</em>` : ''}</button>`).join('')}</div></div>
-        <div class="cartao passo-c"><h3>Escolha o plano</h3><div class="planos-esc">${planos.map((p) => { const cc = calcLocal(p); return `<button type="button" class="plano-e" data-plano="${p.id}" aria-pressed="${p.id === E.plano}">${p.destaque ? `<span class="dest">${esc(p.destaque)}</span>` : ''}<div class="cor" style="background:${esc(p.cor)}"></div><b>${esc(p.nome)}</b><small>${esc(p.chamada || '')}</small><span class="preco">${cc ? brl0(cc.total) : '—'}${E.recorrencia === 'avulso' ? '' : '<small>/mês</small>'}</span><small>${cc ? cc.N + (p.por_semana ? ' visitas' + (E.recorrencia === 'avulso' ? ' na semana' : ' no mês') : ' dias seguidos') : ''}</small>${chipCb(pctPlano(p.id))}</button>`; }).join('')}</div>
-          <div class="beneficios"><div><h4>🐶 Para o seu pet</h4><ul>${(pl.itens || []).map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>
-            ${FID() ? `<div><h4>💛 Para você</h4><ul><li><b>${String(pctPlano(pl.id)).replace('.', ',')}% de cashback</b> em patinhas a cada pagamento${bonusNivel() ? ` (+${bonusNivel()}% do seu nível ${esc(S.nivel.atual.nome)})` : ''}</li><li>Use o cashback para pagar parte das compras na lojinha</li><li>Cada pedido pago conta para subir de nível</li></ul></div>` : ''}</div></div>`}
-        <div class="cartao passo-c"><h3>Quando começa?</h3><div class="calendario"><div class="cal-cab"><button type="button" data-mes="-1" aria-label="Mês anterior">‹</button><b>${MESES[mes - 1]} ${ano}</b><button type="button" data-mes="1" aria-label="Próximo mês">›</button></div>
-          <div class="cal-grade">${DSEM.map((d) => `<div class="dsem">${d[0]}</div>`).join('')}${cal.join('')}</div></div>
-          ${pl.por_semana ? `<h3 style="margin:16px 0 8px">Quais dias da semana?</h3><div class="opcoes">${DSEM.map((d, i) => `<label class="opcao"><input type="checkbox" data-dow="${i}" ${E.dias.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>` : ''}</div>
-        <div class="cartao passo-c"><h3>Horário e extras</h3><div class="opcoes">${P.horarios.map((h) => `<label class="opcao"><input type="radio" name="hor" data-hor="${h.id}" ${h.id === E.horario ? 'checked' : ''}><span>${esc(h.nome)} · ${esc(h.faixa)}</span></label>`).join('')}</div>
-          ${E.tipo === 'passeio' ? '' : `<label class="interruptor"><span><b>2ª visita no mesmo dia</b><br><small style="color:var(--texto2)">+ ${brl0(precos.segunda_visita)} por dia</small></span><input type="checkbox" id="segunda" ${E.segunda ? 'checked' : ''}></label>`}</div>
-      </div>
-      <aside class="resumo" aria-live="polite"><small style="letter-spacing:.06em;font-weight:700;color:#D9C7B5">RESUMO</small>
-        ${c ? `<dl><dt>Pets</dt><dd>${esc(S.pets.filter((p) => E.pets.includes(p.id)).map((p) => p.nome).join(', '))}</dd><dt>Plano</dt><dd>${esc(pl.nome)} · ${esc(rec.nome)}</dd>
-          <dt>Começa</dt><dd>${dataBR(E.inicio)}</dd><dt>Horário</dt><dd>${esc(hor.nome || '')}, ${esc(hor.faixa || '')}</dd><dt>${E.tipo === 'passeio' ? 'Passeios' : 'Visitas'}</dt><dd>${c.N} × ${brl(c.pv)}</dd>
-          ${c.desc ? `<dt>Desconto ${esc(rec.nome.toLowerCase())}</dt><dd>- ${brl(c.desc)}</dd>` : ''}${c.extra ? `<dt>Pet a mais</dt><dd>${brl(c.extra)}</dd>` : ''}${c.seg ? `<dt>2ª visita no dia</dt><dd>${brl(c.seg)}</dd>` : ''}
-          ${P.visita_apresentacao_gratis ? '<dt>Visita de apresentação</dt><dd>Grátis</dd>' : ''}</dl>
-          <div class="total"><span>${E.tipo === 'passeio' || E.recorrencia === 'avulso' ? 'Total' : 'Por mês'}</span><b>${brl(c.total)}</b></div>
-          ${E.tipo !== 'passeio' && E.recorrencia === 'semestral' ? `<small style="color:#D9C7B5">6 meses de ${brl(c.total)} · total ${brl(c.total * 6)}</small>` : ''}
-          ${E.cupomOk ? `<dl style="margin:0 0 8px"><dt>Cupom ${esc(E.cupomOk.codigo)}</dt><dd>- ${brl(E.cupomOk.desconto)}</dd></dl><div class="total"><span>Você paga agora</span><b>${brl(Math.max(0, c.total - E.cupomOk.desconto))}</b></div>` : ''}
-          ${cbR && cbR.pts ? `<div class="cb-ganho"><span class="cb-ico">🐾</span><div><b>Você ganha ${cbR.pts} ${esc(FID().nome)}</b><small>${brl(cbR.reais)} de cashback · ${String(cbR.pct).replace('.', ',')}%${bonusNivel() ? ` + ${bonusNivel()}% ${esc(S.nivel.atual.nome)}` : ''}${E.tipo !== 'passeio' && E.recorrencia !== 'avulso' ? ' · todo mês' : ''}</small></div></div>` : ''}
-          <label class="campo" style="margin-top:14px"><span style="color:#D9C7B5">Cupom (opcional)</span><div class="copia"><input type="text" id="cupom" value="${esc(E.cupom || '')}" placeholder="PATA-…" style="text-transform:uppercase"><button class="bt mel pequeno" type="button" id="aplicar-cupom">Aplicar</button></div></label>
-          <label class="campo" style="margin-top:10px"><span style="color:#D9C7B5">Recado para a gente (opcional)</span><textarea id="obs" style="min-height:70px">${esc(E.obs || '')}</textarea></label>
-          <div class="msg erro" id="msg-contratar" role="alert" style="color:#FFB4A8"></div>
-          <button class="bt laranja cheio" id="contratar" style="margin-top:8px">Contratar e pagar com Pix</button>
-          <small style="display:block;margin-top:10px;color:#D9C7B5">Cancelamento grátis até ${P.cancelamento_horas || 48}h antes da primeira visita.</small>` : `<p>${E.tipo === 'passeio' && E.pets.length ? 'O passeio é só para cães: tire os gatos da seleção.' : 'Escolha pelo menos um pet.'}</p>`}
-      </aside></div>
-      ${c ? `<button type="button" class="resumo-flut" id="resumo-flut"><span><small>${esc(pl.nome)}</small><b>${brl(Math.max(0, c.total - (E.cupomOk ? E.cupomOk.desconto : 0)))}</b></span>${cbR && cbR.pts ? `<span class="rf-cb">🐾 +${brl(cbR.reais)}</span>` : ''}<span class="rf-ir">Ver resumo ↓</span></button>` : ''}`;
+      const esps = especies(); const nC = esps.filter((x) => x === 'cao').length, nG = esps.length - nC; const g = grupoDe(esps.length);
+      const tabs = PS.ativo && caes().length ? `<div class="seg tipo-seg" role="group"><button type="button" data-tipo="casa" aria-pressed="${E.tipo === 'casa'}">🏡 ${esc(K.nome || 'Cuidado em casa')}</button><button type="button" data-tipo="passeio" aria-pressed="${E.tipo === 'passeio'}">🦮 Só passeio</button></div>` : '';
+      const vivo = H && H.em ? `<span class="ao-vivo-mini"><i></i>ao vivo · ${H.em.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>` : '';
+      const casa = `
+        <div class="cartao passo-c"><h3>Quais pets ficam com a gente?</h3><div class="opcoes">${S.pets.map((p) => `<label class="opcao"><input type="checkbox" data-pet="${p.id}" ${E.pets.includes(p.id) ? 'checked' : ''}><span>${p.especie === 'gato' ? '🐱' : '🐶'} ${esc(p.nome)}</span></label>`).join('')}</div>
+          ${g ? `<div class="grupo-chip" style="--g:${esc(g.cor || '#FFD45C')}"><b>${esc(g.nome)}</b><span>${esc(g.texto || '')}${Number(g.profissionais) > 1 ? ' · <b>2 profissionais</b>' : ''}</span></div>` : esps.length > (K.max_pets || 5) ? `<div class="alerta suave"><span>Mais de ${K.max_pets || 5} pets? Fale com a gente no WhatsApp que montamos junto.</span><a class="bt pequeno" href="${zap('Olá! Tenho ' + esps.length + ' pets e quero um orçamento.')}" target="_blank" rel="noopener">WhatsApp</a></div>` : ''}
+          <small class="nota-preco">${nC ? `🐶 ${brl0(K.valor_hora.cao)} por hora por cão` : ''}${nC && nG ? ' · ' : ''}${nG ? `🐱 ${brl0(K.valor_hora.gato)} por hora por gato` : ''}. Todos os pets da casa juntos, como família.</small></div>
+        <div class="cartao passo-c"><h3>Por quanto tempo?</h3><div class="seg" role="group">${(K.periodos || []).map((p) => `<button type="button" data-per="${p.id}" aria-pressed="${p.id === E.periodo}">${esc(p.nome)}</button>`).join('')}</div>
+          ${multi() ? `<h4 style="margin:14px 0 8px">Em quais dias da semana?</h4><div class="opcoes">${DSEM.map((d, i) => `<label class="opcao"><input type="checkbox" data-dow="${i}" ${E.dias.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>` : ''}
+          <h4 style="margin:14px 0 8px">Cada visita dura</h4><div class="seg" role="group">${(K.horas || []).map((h) => `<button type="button" data-horas="${h}" aria-pressed="${Number(E.horas) === Number(h)}">${String(h).replace('.', ',')}h</button>`).join('')}</div></div>
+        <div class="cartao passo-c"><div class="h-vivo"><h3>${multi() ? 'Começa quando? E os horários das visitas?' : 'Que dia? E os horários das visitas?'}</h3>${vivo}</div>
+          <p class="sub-c">${minV > 1 ? `Escolha <b>${minV} horários</b> de ${String(E.horas).replace('.', ',')}h` : 'Escolha o horário'}${maxV > minV ? ` (e, se quiser, até ${maxV - minV} extra${maxV - minV > 1 ? 's' : ''}, com valor à parte)` : ''}. ${esc(VD.texto || '')}${multi() ? ' Os horários valem para todos os dias do período.' : ''}</p>
+          ${E.chegadas.length ? `<div class="vis-esc">${E.chegadas.slice().sort().map((c, i) => `<span>${i >= minV ? 'Extra' : i + 1 + 'º horário'} · <b>${c}</b> às ${String(Math.floor((mi(c) + E.horas * 60) / 60)).padStart(2, '0')}:${String((mi(c) + E.horas * 60) % 60).padStart(2, '0')}</span>`).join('')}</div>` : ''}
+          <div class="dia-hora">${calendario()}<div class="horarios-vivo">${E.inicio ? `<h4 class="dia-esc">${new Date(E.inicio + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</h4>` : ''}${horariosCasa()}</div></div></div>
+        <div class="cartao passo-c"><h3>Extras (se quiser)</h3>
+          ${nC && K.saida_cao && K.saida_cao.ativo !== false ? `<label class="interruptor"><span><b>🦮 Saída com o cão</b><br><small style="color:var(--texto2)">${esc(K.saida_cao.texto || 'Passeio no quarteirão durante o cuidado')} · + ${brl0(K.saida_cao.valor)} por cão, por dia</small></span><input type="checkbox" id="saida" ${E.saida ? 'checked' : ''}></label>` : ''}
+          ${X.itens_nossos && X.itens_nossos.ativo !== false ? `<div class="itens-box"><p><b>🧸 Usamos tudo da sua casa:</b> brinquedos, coleira, guia, ração e produtos do seu pet. ${esc(X.itens_nossos.texto || '')}</p>
+            ${nC ? `<div class="passo-n"><span>Itens nossos para cães <small>+ ${brl0(X.itens_nossos.valor_cao)} cada</small></span><div class="n-ctrl"><button type="button" data-n="itens_cao" data-d="-1" aria-label="Menos">−</button><b>${E.itens_cao}</b><button type="button" data-n="itens_cao" data-d="1" aria-label="Mais">+</button></div></div>` : ''}
+            ${nG ? `<div class="passo-n"><span>Itens nossos para gatos <small>+ ${brl0(X.itens_nossos.valor_gato)} cada</small></span><div class="n-ctrl"><button type="button" data-n="itens_gato" data-d="-1" aria-label="Menos">−</button><b>${E.itens_gato}</b><button type="button" data-n="itens_gato" data-d="1" aria-label="Mais">+</button></div></div>` : ''}</div>` : ''}
+          ${X.banho && X.banho.ativo ? `<label class="interruptor"><span><b>🛁 Banho em casa</b><br><small style="color:var(--texto2)">${esc(X.banho.texto || 'Na área externa, com os produtos do seu pet')} · + ${brl0(X.banho.valor)} por pet</small></span><input type="checkbox" id="banho" ${E.banho ? 'checked' : ''}></label>` : ''}</div>`;
+      const pd = H && H.periodos_dia ? H.periodos_dia : (PS.periodos_dia || []).map((p) => ({ ...p, livre: true }));
+      const passeio = `
+        <div class="cartao passo-c"><h3>Quais cães vão passear?</h3><div class="opcoes">${caes().map((p) => `<label class="opcao"><input type="checkbox" data-pet="${p.id}" ${E.pets.includes(p.id) ? 'checked' : ''}><span>🐶 ${esc(p.nome)}</span></label>`).join('')}</div>
+          <small class="nota-preco">${brl0(PS.valor_hora)} por hora de saída, por cão. ${esc(PS.texto || '')}</small></div>
+        <div class="cartao passo-c"><h3>Cada saída dura</h3><div class="seg" role="group">${(PS.horas || [1]).map((h) => `<button type="button" data-ph="${h}" aria-pressed="${Number(E.ph) === Number(h)}">${String(h).replace('.', ',')}h</button>`).join('')}</div>
+          <h4 style="margin:14px 0 8px">Quantas vezes por semana? (escolha os dias)</h4><div class="opcoes">${DSEM.map((d, i) => `<label class="opcao"><input type="checkbox" data-pdow="${i}" ${E.pdias.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>
+          <h4 style="margin:14px 0 8px">Por quantas semanas?</h4><div class="seg" role="group">${(PS.semanas || [1]).map((w) => `<button type="button" data-psem="${w}" aria-pressed="${Number(E.psem) === Number(w)}">${w} semana${w > 1 ? 's' : ''}</button>`).join('')}</div></div>
+        <div class="cartao passo-c"><div class="h-vivo"><h3>Começa quando? Quais saídas do dia?</h3>${vivo}</div><p class="sub-c">De 1 a ${pd.length} saídas por dia. Só aparecem as que estão livres em todas as semanas.</p>
+          <div class="dia-hora">${calendario()}<div class="horarios-vivo"><div class="horas-vivo">${pd.map((p) => `<button type="button" class="hora-bt larga ${p.livre ? '' : 'ocupado'}" data-pper="${p.id}" ${p.livre ? '' : 'disabled'} aria-pressed="${E.pper.includes(p.id)}"><b>${esc(p.nome)}</b><small>${esc(p.hora)}${p.livre ? '' : ' · ocupado'}</small></button>`).join('')}</div></div></div></div>`;
+      el.innerHTML = `<div class="contratar-grade"><div>${tabs}${E.tipo === 'casa' ? casa : passeio}</div><aside class="resumo" aria-live="polite" id="resumo"></aside></div>
+        <button type="button" class="resumo-flut" id="resumo-flut"><span><small id="rf-nome"></small><b id="rf-total">—</b></span><span class="rf-ir">Ver resumo ↓</span></button>`;
+      pintarResumo();
       const aside = el.querySelector('.resumo'); const fl = el.querySelector('#resumo-flut');
       if (aside && fl && 'IntersectionObserver' in window) { if (S.obsResumo) S.obsResumo.disconnect(); S.obsResumo = new IntersectionObserver((es) => fl.classList.toggle('some', es[0].isIntersecting), { threshold: 0.15 }); S.obsResumo.observe(aside); }
     }
-    desenhar();
+    function pintarResumo() {
+      const a = el.querySelector('#resumo'); if (!a) return; const rf = el.querySelector('#rf-total'), rn = el.querySelector('#rf-nome');
+      const falta = !petsSel().length ? 'Escolha pelo menos um pet.' : !E.inicio ? 'Escolha o dia no calendário.' : E.tipo === 'casa' && E.chegadas.length < minV ? (E.chegadas.length ? `Escolha mais ${minV - E.chegadas.length} horário${minV - E.chegadas.length > 1 ? 's' : ''}.` : `Escolha ${minV} horário${minV > 1 ? 's' : ''} livre${minV > 1 ? 's' : ''}.`) : E.tipo === 'passeio' && !corpoPedido().pets.length ? 'Escolha pelo menos um cão.' : E.tipo === 'passeio' && !E.pdias.length ? 'Escolha os dias da semana.' : E.tipo === 'passeio' && !E.pper.length ? 'Escolha pelo menos uma saída do dia.' : '';
+      if (rf) { rf.textContent = O ? brl(O.total) : '—'; rn.textContent = O ? O.plano.nome : falta; }
+      if (falta || (!O && !carregando)) { a.innerHTML = `<small class="rs-tit">RESUMO</small><p style="margin:12px 0 0">${esc(falta || erroO || 'Calculando…')}</p>${erroO ? `<div class="msg erro" style="color:#FFB4A8">${esc(erroO)}</div>` : ''}`; return; }
+      if (!O) { a.innerHTML = '<small class="rs-tit">RESUMO</small><p style="margin:12px 0 0">Calculando…</p>'; return; }
+      const C = O.casa, W = O.passeio; const F = FID(); const cb = F ? cashbackDe(Math.max(0, O.total - (E.cupomOk ? E.cupomOk.desconto : 0)), pctPlano(E.tipo === 'casa' ? 'casa' : 'passeio'), bonusNivel()) : null;
+      const dts = [...new Set(((C || W).agenda || []).map((x) => x.data))];
+      a.innerHTML = `<small class="rs-tit">RESUMO</small>
+        <dl><dt>Plano</dt><dd>${esc(O.plano.nome)}</dd><dt>Pets</dt><dd>${esc(petsSel().filter((p) => E.tipo === 'casa' || p.especie === 'cao').map((p) => p.nome).join(', '))}</dd>
+          ${C ? `<dt>Dias</dt><dd>${dts.length === 1 ? dataBR(dts[0]) : `${dts.length} dias · ${dataBR(dts[0])} a ${dataBR(dts[dts.length - 1])}`}</dd><dt>${(C.visitas_dia || 1) > 1 ? C.visitas_dia + ' horários por dia' : 'Horário'}</dt><dd>${esc((C.faixas || [C.chegada + ' às ' + C.fim]).join(' e '))}</dd>
+            ${C.extras ? `<dt>Horários por dia</dt><dd>${C.incluidas} + ${C.extras} extra${C.extras > 1 ? 's' : ''}</dd>` : ''}${C.grupo.profissionais > 1 ? '<dt>Profissionais</dt><dd>2</dd>' : ''}<dt>Cuidado</dt><dd>${brl(O.total - (C.valor_saida || 0) - (C.valor_itens || 0) - (C.valor_banho || 0))}</dd>
+            ${C.valor_saida ? `<dt>Saída com o cão</dt><dd>${brl(C.valor_saida)}</dd>` : ''}${C.valor_itens ? `<dt>Itens nossos</dt><dd>${brl(C.valor_itens)}</dd>` : ''}${C.valor_banho ? `<dt>Banho</dt><dd>${brl(C.valor_banho)}</dd>` : ''}
+            ${(C.dias_festivos || []).length ? `<dt>🎉 Data festiva</dt><dd>${C.dias_festivos.map((x) => esc(x.nome)).join(', ')}</dd>` : ''}`
+          : `<dt>Saídas</dt><dd>${W.saidas} de ${String(W.horas).replace('.', ',')}h</dd><dt>Dias</dt><dd>${esc((W.dias_semana || []).map((d) => DSEM[d]).join(', '))} · ${W.semanas} sem.</dd><dt>Começa</dt><dd>${dataBR(dts[0])}</dd>
+            ${(W.dias_festivos || []).length ? `<dt>🎉 Data festiva</dt><dd>${W.dias_festivos.length} dia(s)</dd>` : ''}`}</dl>
+        <div class="total"><span>Total</span><b>${brl(O.total)}</b></div>
+        ${E.cupomOk ? `<dl style="margin:8px 0"><dt>Cupom ${esc(E.cupomOk.codigo)}</dt><dd>- ${brl(E.cupomOk.desconto)}</dd></dl><div class="total"><span>Você paga</span><b>${brl(Math.max(0, O.total - E.cupomOk.desconto))}</b></div>` : ''}
+        ${cb && cb.pts ? `<div class="cb-ganho"><span class="cb-ico">🐾</span><div><b>Você ganha ${cb.pts} ${esc(F.nome)}</b><small>Pontos para trocar por desconto na ${esc((S.site.loja || {}).titulo || 'lojinha')}</small></div></div>` : ''}
+        <label class="campo" style="margin-top:14px"><span style="color:#D9C7B5">Cupom (opcional)</span><div class="copia"><input type="text" id="cupom" value="${esc(E.cupom || '')}" placeholder="PATA-…" style="text-transform:uppercase"><button class="bt mel pequeno" type="button" id="aplicar-cupom">Aplicar</button></div></label>
+        <label class="campo" style="margin-top:10px"><span style="color:#D9C7B5">Recado para a gente (opcional)</span><textarea id="obs" style="min-height:70px">${esc(E.obs || '')}</textarea></label>
+        <div class="msg erro" id="msg-contratar" role="alert" style="color:#FFB4A8"></div>
+        <button class="bt laranja cheio" id="contratar" style="margin-top:8px">Enviar pedido</button>
+        <small class="rs-nota">Você não paga nada agora. A gente confere a agenda e confirma; aí chega o Pix e você vê quem vai cuidar. Cancelamento grátis até ${P.cancelamento_horas || 48}h antes.</small>`;
+    }
+    desenhar(); buscarHorarios(false);
+    clearInterval(S.pollHor); S.pollHor = setInterval(() => { if (!el.isConnected) return clearInterval(S.pollHor); if (!document.hidden) buscarHorarios(true); }, 20000);
+    const muda = (recarregarHorarios) => { E.cupomOk = null; if (recarregarHorarios) { H = null; desenhar(); buscarHorarios(false); } else { desenhar(); orcar(); } };
     el.onclick = async (ev) => {
-      const t = ev.target.closest('button,input'); if (!t) return;
+      const t = ev.target.closest('button'); if (!t || t.disabled) return;
       if (t.id === 'resumo-flut') { el.querySelector('.resumo').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-      if (t.dataset.tipo) { E.tipo = t.dataset.tipo; E.cupomOk = null; desenhar(); }
-      else if (t.dataset.dur) { E.duracao = Number(t.dataset.dur); E.cupomOk = null; desenhar(); }
-      else if (t.dataset.pac) { E.pacote = t.dataset.pac; E.cupomOk = null; desenhar(); }
-      else if (t.dataset.rec) { E.recorrencia = t.dataset.rec; E.cupomOk = null; desenhar(); }
-      else if (t.dataset.plano) { E.plano = t.dataset.plano; E.cupomOk = null; desenhar(); }
-      else if (t.dataset.dia) { E.inicio = t.dataset.dia; desenhar(); }
-      else if (t.id === 'aplicar-cupom') { E.cupom = ($('#cupom').value || '').trim(); const m = $('#msg-contratar'); m.textContent = '';
-        const pl = E.tipo === 'passeio' ? PASSEIO() : planos.find((x) => x.id === E.plano); const c = calcLocal(pl); if (!E.cupom) { E.cupomOk = null; return desenhar(); }
-        try { E.cupomOk = await api('POST', '/cliente/cupom', { codigo: E.cupom, onde: 'cuidado', valor: c ? c.total : 0 }); desenhar(); toast('Cupom aplicado! 🎟️'); } catch (e) { E.cupomOk = null; m.textContent = e.message; } }
-      else if (t.dataset.mes) { const [a, m] = E.mes.split('-').map(Number); const d = new Date(Date.UTC(a, m - 1 + Number(t.dataset.mes), 1)); const nv = d.toISOString().slice(0, 7); if (nv >= min.slice(0, 7)) { E.mes = nv; desenhar(); } }
-      else if (t.id === 'contratar') {
-        const m = $('#msg-contratar'); m.textContent = ''; t.disabled = true; t.textContent = 'Registrando…';
-        try { const r = await api('POST', '/cliente/contratar', { pets: E.pets, plano: E.tipo === 'passeio' ? 'passeio' : E.plano, recorrencia: E.tipo === 'passeio' ? 'avulso' : E.recorrencia, duracao: E.duracao, pacote: E.pacote, horario: E.horario, inicio: E.inicio, dias_semana: E.dias, segunda_visita: E.segunda, obs: ($('#obs') || {}).value, cupom: E.cupomOk ? E.cupomOk.codigo : '' });
-          S.ultimoPix = r.pagamento; confete(); location.hash = '#/area/pagar/' + r.pagamento.id; }
-        catch (e) { m.textContent = e.message; t.disabled = false; t.textContent = 'Contratar e pagar com Pix'; }
+      if (t.dataset.tipo) { E.tipo = t.dataset.tipo; if (E.tipo === 'passeio') E.pets = E.pets.filter((id) => caes().some((c) => c.id === id)).concat(E.pets.length ? [] : caes().map((c) => c.id)); if (E.tipo === 'passeio' && !E.pets.length) E.pets = caes().map((c) => c.id); return muda(true); }
+      if (t.dataset.per) { E.periodo = t.dataset.per; return muda(true); }
+      if (t.dataset.horas) { E.horas = Number(t.dataset.horas); E.chegadas = []; return muda(true); }
+      if (t.dataset.ph) { E.ph = Number(t.dataset.ph); return muda(true); }
+      if (t.dataset.psem) { E.psem = Number(t.dataset.psem); return muda(true); }
+      if (t.dataset.dia) { E.inicio = t.dataset.dia; return muda(true); }
+      if (t.dataset.hora) { const h = t.dataset.hora; if (E.chegadas.includes(h)) E.chegadas = E.chegadas.filter((x) => x !== h);
+        else { if (E.chegadas.length >= maxV) { toast(`São no máximo ${maxV} visitas por dia. Toque num horário marcado para trocar.`, 4500); return; } E.chegadas = E.chegadas.concat(h); } return muda(false); }
+      if (t.dataset.pper) { const p = t.dataset.pper; E.pper = E.pper.includes(p) ? E.pper.filter((x) => x !== p) : E.pper.concat(p); return muda(false); }
+      if (t.dataset.n) { const k = t.dataset.n; E[k] = Math.max(0, Math.min(5, (E[k] || 0) + Number(t.dataset.d))); return muda(false); }
+      if (t.dataset.mes) { const [a, m] = (E.mes || hojeISO().slice(0, 7)).split('-').map(Number); const nv = new Date(Date.UTC(a, m - 1 + Number(t.dataset.mes), 1)).toISOString().slice(0, 7);
+        const ult = H && H.calendario && H.calendario.length ? H.calendario[H.calendario.length - 1].data.slice(0, 7) : nv; if (nv >= ((H && H.minimo) || hojeISO()).slice(0, 7) && nv <= ult) { E.mes = nv; desenhar(); } return; }
+      if (t.id === 'aplicar-cupom') { E.cupom = ($('#cupom').value || '').trim(); const m = $('#msg-contratar'); m.textContent = ''; if (!E.cupom || !O) { E.cupomOk = null; return pintarResumo(); }
+        try { E.cupomOk = await api('POST', '/cliente/cupom', { codigo: E.cupom, onde: 'cuidado', valor: O.total }); pintarResumo(); toast('Cupom aplicado! 🎟️'); } catch (e) { E.cupomOk = null; m.textContent = e.message; } return; }
+      if (t.id === 'contratar') {
+        const m = $('#msg-contratar'); m.textContent = ''; t.disabled = true; t.textContent = 'Enviando…';
+        try { await api('POST', '/cliente/contratar', Object.assign(corpoPedido(), { obs: ($('#obs') || {}).value, cupom: E.cupomOk ? E.cupomOk.codigo : '' }));
+          S.ctE = null; clearInterval(S.pollHor); confete(); toast('Pedido enviado! 🐾 A gente confere a agenda e te avisa aqui.', 6000); location.hash = '#/area'; }
+        catch (e) { m.textContent = e.message; t.disabled = false; t.textContent = 'Enviar pedido'; if (/reservad|horário/i.test(e.message)) buscarHorarios(false); }
       }
     };
     el.onchange = (ev) => {
       const t = ev.target;
-      if (t.dataset.pet) { const id = Number(t.dataset.pet); E.pets = t.checked ? E.pets.concat(id) : E.pets.filter((x) => x !== id); desenhar(); }
-      else if (t.dataset.dow) { const d = Number(t.dataset.dow); E.dias = t.checked ? E.dias.concat(d).sort() : E.dias.filter((x) => x !== d); desenhar(); }
-      else if (t.dataset.hor) { E.horario = t.dataset.hor; desenhar(); }
-      else if (t.id === 'segunda') { E.segunda = t.checked; desenhar(); }
-      else if (t.id === 'obs') E.obs = t.value;
+      if (t.dataset.pet) { const id = Number(t.dataset.pet); E.pets = t.checked ? E.pets.concat(id) : E.pets.filter((x) => x !== id); return muda(true); }
+      if (t.dataset.dow) { const d = Number(t.dataset.dow); E.dias = t.checked ? E.dias.concat(d).sort() : E.dias.filter((x) => x !== d); if (!E.dias.length) E.dias = [d]; return muda(true); }
+      if (t.dataset.pdow) { const d = Number(t.dataset.pdow); E.pdias = t.checked ? E.pdias.concat(d).sort() : E.pdias.filter((x) => x !== d); return muda(true); }
+      if (t.id === 'saida') { E.saida = t.checked; return muda(false); }
+      if (t.id === 'banho') { E.banho = t.checked; return muda(false); }
+      if (t.id === 'obs') E.obs = t.value;
     };
   }
 
   // ------------------------------------------------ pagar (Pix)
   async function areaPagar(el, id) {
     const p = S.ultimoPix && String(S.ultimoPix.id) === String(id) ? S.ultimoPix : await api('GET', '/cliente/pagamentos/' + id); S.ultimoPix = null;
-    if (p.status !== 'pendente') { el.innerHTML = `<div class="cartao"><h2>Pagamento #${p.id}</h2><p><span class="st ${p.status}">${ST_PAG[p.status]}</span></p><p>${esc(p.descricao || '')} · <b>${brl(p.valor)}</b></p>${p.status === 'em_analise' ? '<p>Recebemos o seu comprovante. Assim que conferirmos, o cuidado fica confirmado e você recebe um aviso.</p>' : ''}<a class="bt claro" href="#/area/pagamentos">Ver pagamentos</a></div>`; return; }
-    el.innerHTML = `<div class="cartao"><h2>Pague com Pix</h2><p style="margin-top:-6px;color:var(--texto2)">${esc(p.descricao || '')}</p>
-      ${p.configurado ? `<div class="pix-box"><img src="${p.qr}" alt="QR Code do Pix"><div class="grade"><div><small style="color:var(--texto2)">Valor</small><div style="font:700 38px/1 var(--serif)">${brl(p.valor)}</div>${p.favorecido || p.banco ? `<div class="pix-dest">${p.favorecido ? `<span><small>Recebedor</small><b>${esc(p.favorecido)}</b></span>` : ''}${p.banco ? `<span><small>Banco</small><b>${esc(p.banco)}</b></span>` : ''}</div>` : ''}<small style="color:var(--texto2)">O valor certo já vai dentro do QR code.</small></div>
-        <label class="campo"><span>Pix copia e cola</span><div class="copia"><input type="text" readonly value="${esc(p.copia_cola)}" id="copia"><button class="bt" type="button" id="copiar">Copiar</button></div></label>
-        <p style="margin:0;color:var(--texto2);font-size:14px">${esc(p.instrucoes || '')}</p></div></div>`
-      : `<div class="alerta suave">O Pix ainda está sendo configurado. Fale com a gente pela conversa para combinar o pagamento.</div>`}
-      <h3 style="margin-top:22px">Já pagou? Envie o comprovante</h3><p style="margin:4px 0 10px;color:var(--texto2)">Foto ou print da tela do banco. Com ele a gente confirma mais rápido.</p>
-      <label class="bt laranja" style="position:relative">📎 Enviar comprovante<input type="file" accept="image/*,application/pdf" id="comp" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label><div class="msg" id="msg-comp" role="alert"></div></div>`;
-    const cp = $('#copiar'); if (cp) cp.onclick = async () => { const i = $('#copia'); try { await navigator.clipboard.writeText(i.value); } catch (e) { i.select(); document.execCommand('copy'); } toast('Código copiado! Cole no app do seu banco.'); };
-    $('#comp').onchange = async (ev) => { const f = ev.target.files[0]; if (!f) return; const m = $('#msg-comp'); m.className = 'msg'; m.textContent = 'Enviando…';
-      try { const dataUrl = await lerFoto(f); await api('POST', `/cliente/pagamentos/${p.id}/comprovante`, { dataUrl }); toast('Comprovante enviado! ✅'); await carregarEu(); rotear(); } catch (e) { m.className = 'msg erro'; m.textContent = e.message; } ev.target.value = ''; };
+    const parc = p.parcela === 'entrada' ? '<span class="parc">Entrada</span>' : p.parcela === 'restante' ? '<span class="parc">Restante</span>' : '';
+    if (p.status !== 'pendente') { el.innerHTML = `<div class="cartao"><h2>Pagamento #${p.id} ${parc}</h2><p><span class="st ${p.status}">${ST_PAG[p.status]}</span></p><p>${esc(p.descricao || '')} · <b>${brl(p.valor)}</b></p>${p.status === 'em_analise' ? '<p>Recebemos o seu comprovante. Assim que conferirmos, o cuidado fica confirmado e você recebe um aviso.</p>' : ''}
+      ${p.status === 'pago' ? `<button class="bt laranja" data-recibo="${p.id}">🧾 Baixar recibo (PDF)</button> ` : ''}<a class="bt claro" href="#/area/pagamentos">Ver pagamentos</a></div>`; return; }
+    const formas = [p.pix_ligado !== false ? 'pix' : null, p.ted ? 'ted' : null].filter(Boolean); let forma = S.formaPag && formas.includes(S.formaPag) ? S.formaPag : formas[0] || 'pix';
+    const T = p.ted || {};
+    const desenhar = () => {
+      el.innerHTML = `<div class="cartao"><h2>Pagar ${parc}</h2><p style="margin-top:-6px;color:var(--texto2)">${esc(p.descricao || '')}${p.vencimento ? ' · vence em ' + dataBR(p.vencimento) : ''}</p>
+        <div class="valor-pag"><small>Valor</small><b>${brl(p.valor)}</b></div>
+        ${p.texto_pagamento ? `<p class="nota-pag">${esc(p.texto_pagamento)}</p>` : ''}
+        ${formas.length > 1 ? `<div class="seg forma-seg" role="group"><button type="button" data-forma="pix" aria-pressed="${forma === 'pix'}">Pix</button><button type="button" data-forma="ted" aria-pressed="${forma === 'ted'}">Transferência (TED)</button></div>` : ''}
+        ${forma === 'pix' ? (p.configurado ? `<div class="pix-box"><img src="${p.qr}" alt="QR Code do Pix"><div class="grade">${p.favorecido || p.banco ? `<div class="pix-dest">${p.favorecido ? `<span><small>Recebedor</small><b>${esc(p.favorecido)}</b></span>` : ''}${p.banco ? `<span><small>Banco</small><b>${esc(p.banco)}</b></span>` : ''}</div>` : ''}
+            <label class="campo"><span>Pix copia e cola</span><div class="copia"><input type="text" readonly value="${esc(p.copia_cola)}" id="copia"><button class="bt" type="button" id="copiar">Copiar</button></div></label>
+            <p style="margin:0;color:var(--texto2);font-size:14px">${esc(p.instrucoes || '')}</p></div></div>`
+          : `<div class="alerta suave">O Pix ainda está sendo configurado. Fale com a gente pela conversa para combinar o pagamento.</div>`)
+        : `<div class="ted-box">${[['Banco', T.banco], ['Agência', T.agencia], ['Conta', T.conta], ['Tipo', T.tipo], ['Titular', T.titular], [String(T.documento || '').replace(/\D/g, '').length === 14 ? 'CNPJ' : 'CPF', T.documento]].filter((x) => x[1]).map(([k, v]) => `<div class="ted-l"><small>${k}</small><b>${esc(v)}</b><button type="button" class="bt pequeno claro" data-copiar="${esc(v)}">Copiar</button></div>`).join('')}
+            <p style="margin:6px 0 0;color:var(--texto2);font-size:14px">Transfira exatamente <b>${brl(p.valor)}</b> e envie o comprovante abaixo.</p></div>`}
+        <h3 style="margin-top:22px">Já pagou? Envie o comprovante</h3><p style="margin:4px 0 10px;color:var(--texto2)">Foto, print ou PDF do comprovante do banco. Com ele a gente confirma mais rápido.</p>
+        <label class="bt laranja" style="position:relative">📎 Enviar comprovante do ${forma === 'ted' ? 'TED' : 'Pix'}<input type="file" accept="image/*,application/pdf" id="comp" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label><div class="msg" id="msg-comp" role="alert"></div></div>`;
+      const cp = $('#copiar'); if (cp) cp.onclick = async () => { const i = $('#copia'); try { await navigator.clipboard.writeText(i.value); } catch (e) { i.select(); document.execCommand('copy'); } toast('Código copiado! Cole no app do seu banco.'); };
+      $('#comp').onchange = async (ev) => { const f = ev.target.files[0]; if (!f) return; const m = $('#msg-comp'); m.className = 'msg'; m.textContent = 'Enviando…';
+        try { const dataUrl = f.type === 'application/pdf' ? await new Promise((ok, no) => { if (f.size > 6e6) return no(new Error('PDF muito grande (máximo 6 MB).')); const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Não deu para ler o arquivo.')); r.readAsDataURL(f); }) : await lerFoto(f);
+          await api('POST', `/cliente/pagamentos/${p.id}/comprovante`, { dataUrl, forma }); toast('Comprovante enviado! ✅'); await carregarEu(); rotear(); } catch (e) { m.className = 'msg erro'; m.textContent = e.message; } ev.target.value = ''; };
+    };
+    desenhar();
+    el.onclick = async (ev) => { const b = ev.target.closest('button'); if (!b) return;
+      if (b.dataset.forma) { forma = S.formaPag = b.dataset.forma; desenhar(); }
+      if (b.dataset.copiar) { try { await navigator.clipboard.writeText(b.dataset.copiar); } catch (e) { /* sem área de transferência */ } toast('Copiado!'); } };
   }
+  // 🧾 recibo: pede um link curto e abre (baixa) o PDF. Funciona no Android, no iPhone e no computador.
+  async function baixarRecibo(id, bt) {
+    const txt0 = bt ? bt.textContent : ''; if (bt) { bt.disabled = true; bt.textContent = 'Preparando…'; }
+    const janela = /iPhone|iPad|iPod/.test(navigator.userAgent) ? window.open('', '_blank') : null;   // iPhone só abre aba nova se for na hora do toque
+    try {
+      const r = await api('POST', `/cliente/pagamentos/${id}/recibo`); const base = API.startsWith('http') ? API.replace(/\/api$/, '') : location.origin; const url = base + r.url;
+      if (janela) { janela.location = url + '&ver=1'; }
+      else { const a = document.createElement('a'); a.href = url; a.download = `recibo-${String(id).padStart(6, '0')}.pdf`; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+      toast('Recibo pronto! 🧾');
+    } catch (e) { if (janela) janela.close(); toast(e.message, 6000); }
+    finally { if (bt) { bt.disabled = false; bt.textContent = txt0; } }
+  }
+  document.addEventListener('click', (ev) => { const b = ev.target.closest('[data-recibo]'); if (b) { ev.preventDefault(); baixarRecibo(b.dataset.recibo, b); } });
   async function areaPagamentos(el) {
-    const l = await api('GET', '/cliente/pagamentos');
-    el.innerHTML = `<div class="cartao"><h2>Pagamentos</h2>${l.length ? l.map((p) => `<div class="visita"><div class="dia"><small>#</small><b>${p.id}</b></div><div><b>${brl(p.valor)}</b><br><small>${esc(p.descricao || '')}${p.obs && p.status === 'pendente' ? ' · ' + esc(p.obs) : ''}</small>${FID() ? (Number(p.cashback) > 0 ? `<br><small class="cb-linha">🐾 +${p.cashback} ${esc(FID().nome)} (${brl(p.cashback * (FID().valor_patinha || 0.1))}) de cashback</small>` : p.status === 'pendente' && p.plano ? (() => { const cb = cashbackDe(p.valor, pctPlano(p.plano), bonusNivel()); return cb && cb.pts ? `<br><small class="cb-linha">🐾 Rende ${brl(cb.reais)} de cashback quando pagar</small>` : ''; })() : '') : ''}</div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="st ${p.status}">${ST_PAG[p.status]}</span>${p.status === 'pendente' ? `<a class="bt pequeno laranja" href="#/area/pagar/${p.id}">Pagar</a>` : ''}</div></div>`).join('') : '<div class="vazio">Nenhum pagamento ainda.</div>'}</div>`;
+    const l = await api('GET', '/cliente/pagamentos'); const F = FID();
+    const pend = l.filter((p) => p.status === 'pendente' || p.status === 'em_analise'), resto = l.filter((p) => !(p.status === 'pendente' || p.status === 'em_analise'));
+    const cartao = (p) => `<div class="pag-item st-${p.status}"><div class="pag-topo"><div><b class="pag-v">${brl(p.valor)}</b>${p.parcela ? `<span class="parc">${p.parcela === 'entrada' ? 'Entrada' : 'Restante'}</span>` : ''}</div><span class="st ${p.status}">${ST_PAG[p.status]}</span></div>
+      <small class="pag-d">${esc(p.descricao || '')}</small>
+      <small class="pag-d">${p.status === 'pago' ? `Pago em ${dataBR(String(p.pago_em).slice(0, 10))}${p.forma ? ' · ' + (p.forma === 'ted' ? 'TED' : p.forma === 'dinheiro' ? 'Dinheiro' : 'Pix') : ''}` : p.vencimento ? 'Vence em ' + dataBR(String(p.vencimento).slice(0, 10)) : ''}${p.obs && p.status === 'pendente' ? ' · ' + esc(p.obs) : ''}</small>
+      ${F && Number(p.cashback) > 0 ? `<small class="cb-linha">🐾 +${p.cashback} ${esc(F.nome)}</small>` : ''}
+      <div class="pag-bts">${p.status === 'pendente' ? `<a class="bt pequeno laranja" href="#/area/pagar/${p.id}">Pagar</a>` : ''}${p.status === 'pago' ? `<button class="bt pequeno" data-recibo="${p.id}">🧾 Baixar recibo</button>` : ''}</div></div>`;
+    el.innerHTML = `<div class="cartao"><h2>Pagamentos</h2>${l.length ? `${pend.length ? `<h3 class="pag-h">Para pagar</h3>${pend.map(cartao).join('')}` : ''}${resto.length ? `<h3 class="pag-h">Histórico e recibos</h3>${resto.map(cartao).join('')}` : ''}` : '<div class="vazio">Nenhum pagamento ainda.</div>'}</div>`;
   }
+  // 📷 diário: fotos e vídeos de cada visita, ao vivo
+  async function areaDiario(el) {
+    const desenhar = async (silencioso) => {
+      const j = await api('GET', '/cliente/diario'); if (!el.isConnected) return;
+      const assin = JSON.stringify(j.registros.map((r) => [r.id, r.midias.length, r.texto])); if (silencioso && assin === el._assin) return; const novo = silencioso && el._assin && assin !== el._assin; el._assin = assin;
+      const DS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+      const dia = (d) => { const x = new Date(d + 'T12:00:00'); const hj = hojeISO(); return d === hj ? 'Hoje' : `${DS[x.getDay()]}, ${dataBR(d).slice(0, 5)}`; };
+      S.diarioMidias = j.registros.flatMap((r) => r.midias.map((m) => ({ ...m, quando: dia(r.data) + (r.hora ? ' · ' + r.hora : '') })));
+      el.innerHTML = `<div class="cartao"><div class="h-vivo"><h2>Diário do pet</h2><span class="ao-vivo-mini"><i></i>ao vivo</span></div>
+        <p style="color:var(--texto2);margin-top:-4px">Fotos e vídeos ficam aqui por ${j.dias} dias. Baixe os que quiser guardar 💛</p>
+        ${j.registros.length ? j.registros.map((r) => `<div class="reg-dia"><div class="reg-cab"><b>${dia(r.data)}${r.hora ? ' · ' + esc(r.hora) : ''}</b><small>${r.por ? 'por ' + esc(r.por) + ' · ' : ''}disponível até ${dataBR(String(r.expira_em).slice(0, 10)).slice(0, 5)}</small></div>
+          ${r.texto ? `<p class="reg-txt">${esc(r.texto)}</p>` : ''}
+          <div class="reg-midias">${r.midias.map((m) => `<button type="button" class="reg-m ${m.tipo}" data-midia="${m.id}" aria-label="${m.tipo === 'video' ? 'Ver vídeo' : 'Ver foto'}"><img src="${img(m.tipo === 'video' ? m.capa_id || m.arquivo_id : m.arquivo_id)}" alt="" loading="lazy">${m.tipo === 'video' ? `<span class="rm-play">▶${m.duracao ? ' ' + Math.floor(m.duracao / 60) + ':' + String(Math.round(m.duracao % 60)).padStart(2, '0') : ''}</span>` : ''}</button>`).join('')}</div></div>`).join('')
+          : `<div class="vazio">${Ilustra.gato}<p>Ainda não chegaram fotos. Depois de cada visita, elas aparecem aqui na hora.</p></div>`}</div>`;
+      if (novo) toast('Chegaram fotos novas! 📸', 5000);
+    };
+    await desenhar(false);
+    const tm = setInterval(() => { if (!el.isConnected) return clearInterval(tm); if (!document.hidden) desenhar(true).catch(() => {}); }, 20000);
+    el.onclick = (ev) => { const b = ev.target.closest('[data-midia]'); if (b) verMidia(Number(b.dataset.midia)); };
+  }
+  function verMidia(id) {
+    const L = S.diarioMidias || []; let i = Math.max(0, L.findIndex((m) => m.id === id));
+    const f = modal('<div class="visor" id="visor"></div>', 'modal-visor');
+    const mostrar = () => { const m = L[i]; const v = f.querySelector('#visor'); const nome = `pet-${m.quando.replace(/[^0-9a-zA-Z]+/g, '-')}-${m.id}.${m.tipo === 'video' ? 'mp4' : 'jpg'}`;
+      v.innerHTML = `<div class="visor-m">${m.tipo === 'video' ? `<video src="${img(m.arquivo_id)}" controls playsinline autoplay preload="metadata" poster="${m.capa_id ? img(m.capa_id) : ''}"></video>` : `<img src="${img(m.arquivo_id)}" alt="Foto do pet">`}</div>
+        <div class="visor-bar"><button type="button" class="bt claro pequeno" data-v="-1" ${i ? '' : 'disabled'} aria-label="Anterior">‹</button><small>${esc(m.quando)} · ${i + 1}/${L.length}</small>
+          <button type="button" class="bt laranja pequeno" data-baixar="${esc(nome)}">⬇ Baixar</button><button type="button" class="bt claro pequeno" data-v="1" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Próxima">›</button></div>`; };
+    mostrar();
+    f.addEventListener('click', async (ev) => { const b = ev.target.closest('button'); if (!b) return;
+      if (b.dataset.v) { i = Math.max(0, Math.min(L.length - 1, i + Number(b.dataset.v))); mostrar(); }
+      if (b.dataset.baixar) { const m = L[i]; b.disabled = true; b.textContent = 'Baixando…';
+        try { const r = await fetch(img(m.arquivo_id)); if (!r.ok) throw new Error('Não deu para baixar agora. Tente de novo.'); const blob = await r.blob();
+          const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = b.dataset.baixar; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); toast('Salvo no seu aparelho ✅'); }
+        catch (e) { toast(e.message, 5000); } finally { b.disabled = false; b.textContent = '⬇ Baixar'; } } });
+    let x0 = null; f.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    f.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60 && !e.target.closest('video')) { const n = i + (dx < 0 ? 1 : -1); if (n >= 0 && n < L.length) { i = n; mostrar(); } } }, { passive: true });
+  }
+  // 🟢 visita acontecendo agora: quem está, desde quando e a rotina marcada ao vivo (sem notificação a cada item)
+  // (v4.7) 🔁 pedir de novo: o mesmo cuidado (pets, horas, horários, extras), só escolher a data
+  function repetirPedido(c) {
+    const d = c.detalhe || {}; const C = d.casa; if (!C) return;
+    const K = (S.site.planos || {}).casa || {}; const ids = (c.pets || []).filter((id) => S.pets.some((p) => p.id === id));
+    S.ctE = null;
+    S.ctRepetir = { tipo: 'casa', pets: ids.length ? ids : S.pets.map((p) => p.id), horas: Number(C.horas) || 1, chegadas: (C.chegadas || [C.chegada]).filter(Boolean),
+      periodo: (K.periodos || []).some((x) => x.id === c.recorrencia) ? c.recorrencia : ((K.periodos || [])[0] || {}).id || 'avulso',
+      dias: Array.isArray(c.dias_semana) && c.dias_semana.length ? c.dias_semana : [0, 1, 2, 3, 4, 5, 6], saida: !!C.saida_cao, itens_cao: Number(C.itens_cao) || 0, itens_gato: Number(C.itens_gato) || 0, banho: !!C.banho, inicio: null, mes: null };
+    toast('Mesmo cuidado de antes 🐾 Agora é só escolher a data.', 5000); location.hash = '#/area/contratar';
+  }
+  // (v4.7) 📲 instalar o site como app (Android: um toque; iPhone: explica o caminho)
+  let pedidoInstalar = null;
+  addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); pedidoInstalar = ev; const c = document.querySelector('.instalar-card'); if (c) c.classList.remove('escondido'); });
+  function cartaoInstalar() {
+    let fechado = false; try { fechado = localStorage.getItem('pet_instalar_fechado') === '1'; } catch (e) { /* ok */ }
+    if (instalado() || fechado) return '';
+    const ios = ehIphone(); if (!ios && !('onbeforeinstallprompt' in window) && !pedidoInstalar) return '';
+    return `<div class="cartao instalar-card ${ios || pedidoInstalar ? '' : 'escondido'}"><span class="ic-app">${logoDe(S.site.site.marca)}</span><div><b>Tenha a ${esc(S.site.site.marca.nome || 'Toca')} na tela do celular</b><small>${ios ? 'No Safari: toque em Compartilhar ⬆️ e depois em "Adicionar à Tela de Início".' : 'Abre num toque, como um app, e recebe os avisos de chegada e saída.'}</small></div>
+      ${ios ? '' : '<button class="bt laranja pequeno" data-instalar>Instalar</button>'}<button class="fechar-x" data-instalar-fechar aria-label="Fechar">✕</button></div>`;
+  }
+  async function instalarApp(bt) {
+    if (!pedidoInstalar) { toast('No menu do navegador (⋮), toque em "Instalar app" ou "Adicionar à tela inicial".', 7000); return; }
+    bt.disabled = true; pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice.catch(() => ({})); pedidoInstalar = null;
+    if (r.outcome === 'accepted') { toast('Instalado! 🎉'); const c = document.querySelector('.instalar-card'); if (c) c.remove(); } else bt.disabled = false;
+  }
+  async function ligarAgora(el, nomes) {
+    const box = el.querySelector('#agora-box'); if (!box) return;
+    const FS = { chegada: '🚪 Ao chegar', durante: '🐾 Durante', saida: '👋 Antes de sair' };
+    const hora = (t) => (t ? new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+    const desenhar = async () => {
+      let j; try { j = await api('GET', '/cliente/agora'); } catch (e) { return; } if (!box.isConnected) return;
+      const a = j.agora;
+      // (v4.7) ⭐ avaliar a última visita (aparece uma vez; não some enquanto a pessoa escreve)
+      const av = el.querySelector('#avaliar-box');
+      if (av && j.avaliar && !av.dataset.feito) { av.dataset.feito = '1'; const x = j.avaliar;
+        av.innerHTML = `<div class="cartao avaliar-card"><b>Como foi a visita${x.cuidador ? ' com ' + esc(x.cuidador) : ''}${x.data === hojeISO() ? ' hoje' : ' de ontem'}?</b><div class="estrelas-voto" data-visita="${x.id}">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-nota="${n}" aria-label="${n} estrela${n > 1 ? 's' : ''}">★</button>`).join('')}</div>
+          <div class="av-mais escondido"><textarea maxlength="600" rows="2" placeholder="Quer contar algo? (opcional)"></textarea><button type="button" class="bt laranja pequeno" data-av-enviar>Enviar avaliação</button></div></div>`; }
+      if (!a) {
+        const p = j.proxima;
+        if (!p || (p.status === 'hoje' && p.faltam_min > 240)) { box.innerHTML = ''; return; }
+        const quem = esc(p.cuidador || 'Nossa equipe');
+        const chega = p.eta_min ? new Date(Date.now() + p.eta_min * 60000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+        const corpo = p.status === 'a_caminho' ? `<b>${quem} está a caminho 🚗</b><small>Chega em ~${p.eta_min} min (por volta de ${chega}) · visita às ${esc(p.inicio)}</small><div class="ac-trilha" aria-hidden="true"><i style="--p:${Math.max(8, Math.min(92, 100 - p.eta_min * 2))}%"></i><span>🏠</span></div>`
+          : p.status === 'chegando' ? `<b>${quem} está chegando 🐾</b><small>Já está pertinho da sua casa · visita às ${esc(p.inicio)}</small>`
+            : p.status === 'em_outra' ? `<b>${quem} vem depois de outra visita</b><small>Termina lá às ${esc(p.livre_as)} e vem para cá · visita às ${esc(p.inicio)}</small>`
+              : `<b>Hoje às ${esc(p.inicio)}${p.cuidador ? ' com ' + quem : ''}</b><small>Faltam ${p.faltam_min >= 60 ? Math.floor(p.faltam_min / 60) + 'h' + String(p.faltam_min % 60).padStart(2, '0') : p.faltam_min + ' min'}. Você recebe um aviso quando chegarmos.</small>`;
+        box.innerHTML = `<div class="cartao a-caminho st-${p.status}"><div class="ac-ava">${p.cuidador_foto ? `<img src="${imgPub(p.cuidador_foto)}" alt="">` : Ilustra.pata}</div><div class="ac-txt">${corpo}</div></div>`;
+        return;
+      }
+      const pct = a.total ? Math.round(a.feitos / a.total * 100) : 0;
+      box.innerHTML = `<div class="cartao agora-card"><div class="ag-topo"><span class="ao-vivo-mini"><i></i>agora</span><b>${esc(a.cuidador || 'Nossa equipe')} está com ${esc(nomes || 'o seu pet')}</b><small>desde ${hora(a.entrada)} · até ${esc(a.termino)}</small></div>
+        ${a.rotina && a.rotina.length ? `<div class="rot-topo"><b>Rotina ${a.feitos}/${a.total}</b><div class="rot-barra"><i style="width:${pct}%"></i></div></div>
+          ${['chegada', 'durante', 'saida'].map((f) => { const l = a.rotina.filter((x) => x.fase === f); return l.length ? `<div class="rot-fase"><small>${FS[f]}</small>${l.map((x) => `<div class="rot-item ${x.ok ? 'ok' : ''}"><span class="rot-chk">${x.ok ? '✓' : ''}</span><span>${esc(x.t)}</span>${x.ok && x.em ? `<time>${hora(x.em)}</time>` : ''}</div>`).join('')}</div>` : ''; }).join('')}` : '<p style="margin:6px 0 0;color:var(--texto2)">O relatório chega quando a visita terminar.</p>'}</div>`;
+    };
+    await desenhar();
+    const tm = setInterval(() => { if (!box.isConnected) return clearInterval(tm); if (!document.hidden) desenhar(); }, 15000);
+  }
+  // 🔔 avisos no celular/computador (Web Push): chegou, saiu, fotos novas, pagamento…
+  const pushPossivel = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const ehIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const instalado = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  async function inscricaoAtual() { try { if (!pushPossivel()) return null; const r = await navigator.serviceWorker.getRegistration(); return r ? await r.pushManager.getSubscription() : null; } catch (e) { return null; } }
+  function chaveBytes(b64) { const p = '='.repeat((4 - (b64.length % 4)) % 4); const s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...s].map((c) => c.charCodeAt(0))); }
+  async function ativarAvisos(bt) {
+    if (!pushPossivel()) { toast(ehIphone() && !instalado() ? 'No iPhone: toque em Compartilhar › "Adicionar à Tela de Início", abra o site por esse ícone e ative os avisos.' : 'Este navegador não recebe avisos. Use o Chrome, o Edge ou o Safari atualizado.', 9000); return false; }
+    if (bt) { bt.disabled = true; bt.textContent = 'Ativando…'; }
+    try {
+      const perm = await Notification.requestPermission(); if (perm !== 'granted') throw new Error('Os avisos ficaram bloqueados. Libere as notificações deste site nas configurações do navegador.');
+      const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+      const { chave } = await api('GET', '/publico/push-chave');
+      let sub = await reg.pushManager.getSubscription(); if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveBytes(chave) });
+      await api('POST', '/cliente/push', { inscricao: sub.toJSON() }); await api('POST', '/cliente/push/teste').catch(() => {});
+      toast('Avisos ligados! 🔔 Você vai saber quando chegarmos e sairmos.', 6000); return true;
+    } catch (e) { toast(e.message || 'Não deu para ligar os avisos agora.', 8000); return false; }
+    finally { if (bt) { bt.disabled = false; bt.textContent = '🔔 Ativar avisos'; } }
+  }
+  async function desligarAvisos() { const s = await inscricaoAtual(); if (s) { await api('POST', '/cliente/push/sair', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe().catch(() => {}); } toast('Avisos desligados neste aparelho.'); }
+  document.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-avisos]'); if (!b) return; ev.preventDefault();
+    if (b.dataset.avisos === 'ligar') { if (await ativarAvisos(b)) { const c = b.closest('.cartao-avisos'); if (c) c.remove(); } } else { await desligarAvisos(); rotear(); } });
+  async function cartaoAvisos(el) {
+    const ref = el.querySelector('.alerta, .cartao'); if (!ref || el.querySelector('.cartao-avisos')) return;
+    if (await inscricaoAtual()) return;
+    try { if (localStorage.getItem('pet_avisos_fechado') === '1') return; } catch (e) { /* sem armazenamento */ }
+    const d = document.createElement('div'); d.className = 'cartao cartao-avisos';
+    d.innerHTML = `<div><b>🔔 Saiba na hora quando chegamos e saímos</b><small>${ehIphone() && !instalado() ? 'No iPhone: Compartilhar › "Adicionar à Tela de Início", abra pelo ícone e ative.' : 'Aviso no celular ou no computador: ponto de entrada e saída, fotos novas e pagamentos.'}</small></div>
+      <div class="ca-bts"><button class="bt laranja pequeno" data-avisos="ligar">🔔 Ativar avisos</button><button class="bt claro pequeno" id="ca-fechar" aria-label="Agora não">Agora não</button></div>`;
+    ref.before(d); d.querySelector('#ca-fechar').onclick = () => { try { localStorage.setItem('pet_avisos_fechado', '1'); } catch (e) { /* ok */ } d.remove(); };
+  }
+  // conferir recibo pelo QR
+  async function telaRecibo(app, codigo) {
+    app.innerHTML = carregando();
+    let r = { valido: false }; try { r = await api('GET', '/publico/recibo/' + encodeURIComponent(codigo || '')); } catch (e) { /* inválido */ }
+    app.innerHTML = `<div class="area"><div class="cartao recibo-ok" style="max-width:520px;margin:30px auto;text-align:center">${r.valido ? `<div style="font-size:54px">✅</div><h1 style="font-size:30px">Recibo verdadeiro</h1>
+      <p>Recibo nº <b>${esc(r.numero)}</b> · <b>${brl(r.valor)}</b><br>Pago em ${dataBR(String(r.pago_em).slice(0, 10))} por ${esc(r.cliente)}</p>` : `<div style="font-size:54px">⚠️</div><h1 style="font-size:30px">Recibo não encontrado</h1><p>Confira o código. Se a dúvida continuar, fale com a gente.</p>`}
+      <p style="color:var(--texto2);font-size:13px">Código ${esc(codigo || '')}</p><a class="bt claro" href="#/">Ir para o site</a></div></div>`;
+  }
+
 
   // ------------------------------------------------ visitas e relatórios
   async function areaVisitas(el) {
@@ -713,7 +982,7 @@
         <button data-cat="" aria-pressed="${!LJ.cat}">Tudo</button>${cats.map((c) => `<button data-cat="${esc(c)}" aria-pressed="${LJ.cat === c}">${esc(c)}</button>`).join('')}</div>
       <div id="lj-lista"></div>
       <div class="loja-garantias"><div>🐾<b>${L.entrega.na_visita ? 'Entrega na próxima visita' : 'Entrega no seu endereço'}</b><small>${L.entrega.na_visita ? 'Sem custo, junto com o cuidado' : (L.entrega.taxa ? 'Taxa de ' + brl(L.entrega.taxa) : 'Grátis')}</small></div>
-        <div>💠<b>Pix na hora</b><small>Pagamento simples e seguro</small></div>${C ? `<div>🎁<b>Cashback em patinhas</b><small>Use em compras futuras</small></div>` : ''}<div>💛<b>Escolhido por quem cuida</b><small>Produtos que usamos com os nossos</small></div></div></div>
+        <div>💠<b>Pix na hora</b><small>Pagamento simples e seguro</small></div>${C ? `<div>🎁<b>Patinhas em toda compra</b><small>Viram desconto nas próximas</small></div>` : ''}<div>💛<b>Escolhido por quem cuida</b><small>Produtos que usamos com os nossos</small></div></div></div>
       <button type="button" class="barra-carrinho" id="barra-carrinho" data-gaveta hidden><b></b><span class="v"></span><span>Ver carrinho →</span></button>`;
     const lista = () => {
       const q = LJ.q.trim().toLowerCase();
@@ -744,7 +1013,7 @@
       <div class="pm-inf"><small>${esc(p.categoria || '')}${p.especie ? ' · ' + espTxt[p.especie] : ''}</small><h2>${esc(p.nome)}</h2>
         <div class="pm-preco"><b>${brl(p.preco)}</b>${p.preco_de ? `<s>${brl(p.preco_de)}</s><span class="pc-off">-${off}%</span>` : ''}</div>
         ${cb && cb.pts ? `<div class="pm-cb">🐾 Você ganha <b>${brl(cb.reais)}</b> de volta em patinhas</div>` : ''}
-        ${C && C.uso_max_pct ? `<div class="pm-cb suave">${p.aceita_cashback === false ? 'Este produto não pode ser pago com cashback.' : `Dá para pagar até ${C.uso_max_pct}% com o seu cashback.`}</div>` : ''}
+        ${C && C.uso_max_pct ? `<div class="pm-cb suave">${p.aceita_cashback === false ? 'Este produto não aceita desconto com patinhas.' : `Dá para pagar até ${C.uso_max_pct}% com o seu cashback.`}</div>` : ''}
         ${p.descricao ? `<p class="pm-desc">${esc(p.descricao)}</p>` : ''}${p.estoque != null && p.estoque > 0 && p.estoque <= 5 ? `<p class="pm-ult">Só ${p.estoque} em estoque</p>` : ''}
         ${esgot ? '<p><b>Esgotado</b></p>' : `<div class="pm-comprar"><div class="qtd"><button type="button" data-q="-1" aria-label="Menos">−</button><span id="gp-q">1</span><button type="button" data-q="1" aria-label="Mais">+</button></div><button class="bt laranja" style="flex:1" id="gp-add">Adicionar ao carrinho</button></div>`}
         <button class="pm-fav ${FAVS.includes(p.id) ? 'on' : ''}" type="button" id="gp-fav">♥ ${FAVS.includes(p.id) ? 'Nos favoritos' : 'Favoritar'}</button></div></div>`, 'largo');
@@ -792,13 +1061,13 @@
       const podeUsar = cb && cb.saldo_reais >= (C ? Number(C.uso_minimo_reais || 0) : 0) && cb.max > 0;
       el.innerHTML = `<div class="area entra"><div class="loja-topo"><div><small class="passo-txt">Carrinho → Pagamento</small><h1>Finalizar compra</h1></div><a class="bt claro pequeno" href="#/loja">← Continuar comprando</a></div>
         ${S.carrinho.length ? `<div class="contratar-grade"><div><div class="cartao">${S.carrinho.map((x) => { const p = prods[x.id]; const f = (p.fotos || [])[0];
-          return `<div class="carrinho-linha"><div class="f">${f ? `<img src="${imgPub(f)}" alt="">` : Ilustra.pata}</div><div><b>${esc(p.nome)}</b><br><small style="color:var(--texto2)">${brl(p.preco)} cada${p.aceita_cashback === false ? ' · não aceita cashback' : ''}</small><div style="margin-top:6px"><div class="qtd"><button data-mq="-1" data-id="${p.id}" aria-label="Menos">−</button><span>${x.qtd}</span><button data-mq="1" data-id="${p.id}" aria-label="Mais">+</button></div></div></div><b>${brl(Number(p.preco) * x.qtd)}</b></div>`; }).join('')}</div>
+          return `<div class="carrinho-linha"><div class="f">${f ? `<img src="${imgPub(f)}" alt="">` : Ilustra.pata}</div><div><b>${esc(p.nome)}</b><br><small style="color:var(--texto2)">${brl(p.preco)} cada${p.aceita_cashback === false ? ' · não aceita patinhas' : ''}</small><div style="margin-top:6px"><div class="qtd"><button data-mq="-1" data-id="${p.id}" aria-label="Menos">−</button><span>${x.qtd}</span><button data-mq="1" data-id="${p.id}" aria-label="Mais">+</button></div></div></div><b>${brl(Number(p.preco) * x.qtd)}</b></div>`; }).join('')}</div>
           <div class="cartao"><h3>Entrega</h3><div class="opcoes">${[['na_visita', L.entrega.na_visita, '🐾 Na próxima visita (grátis)'], ['endereco', L.entrega.endereco, `No meu endereço${L.entrega.taxa ? ' (+ ' + brl(L.entrega.taxa) + ')' : ''}`]].filter((x) => x[1]).map(([k, , n]) => `<label class="opcao"><input type="radio" name="entrega" value="${k}" ${k === entrega ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>
             <label class="campo" style="margin-top:12px"><span>Recado (opcional)</span><textarea id="obs-loja" style="min-height:60px"></textarea></label></div></div>
           <aside class="resumo"><small style="letter-spacing:.06em;font-weight:700;color:#D9C7B5">SEU PEDIDO</small>
-            ${S.token && C ? `<div class="usar-cb ${podeUsar ? '' : 'off'}"><label class="interruptor"><span><b>🐾 Usar meu cashback</b><br><small>${cb ? `Saldo ${brl(cb.saldo_reais)}${podeUsar ? ` · até ${brl(cb.max)} neste pedido (${C.uso_max_pct}%)` : C.uso_minimo_reais && cb.saldo_reais < C.uso_minimo_reais ? ` · use a partir de ${brl(C.uso_minimo_reais)}` : ''}` : ''}</small></span><input type="checkbox" id="usar-cb" ${usarCb ? 'checked' : ''} ${podeUsar ? '' : 'disabled'}></label></div>` : ''}
+            ${S.token && C ? `<div class="usar-cb ${podeUsar ? '' : 'off'}"><label class="interruptor"><span><b>🐾 Usar minhas patinhas</b><br><small>${cb ? `Saldo ${brl(cb.saldo_reais)}${podeUsar ? ` · até ${brl(cb.max)} neste pedido (${C.uso_max_pct}%)` : C.uso_minimo_reais && cb.saldo_reais < C.uso_minimo_reais ? ` · use a partir de ${brl(C.uso_minimo_reais)}` : ''}` : ''}</small></span><input type="checkbox" id="usar-cb" ${usarCb ? 'checked' : ''} ${podeUsar ? '' : 'disabled'}></label></div>` : ''}
             <label class="campo" style="margin-top:12px"><span style="color:#D9C7B5">Cupom</span><div class="copia"><input type="text" id="cup" value="${esc(cupom)}" placeholder="CÓDIGO" style="text-transform:uppercase"><button class="bt mel pequeno" type="button" id="cup-ok">Aplicar</button></div></label>
-            <dl><dt>Produtos</dt><dd>${brl(resumo ? resumo.subtotal : sub)}</dd>${resumo && resumo.desconto ? `<dt>Cupom</dt><dd>- ${brl(resumo.desconto)}</dd>` : ''}${cb && cb.usado ? `<dt>Cashback usado</dt><dd>- ${brl(cb.usado)}</dd>` : ''}${resumo && resumo.taxa ? `<dt>Entrega</dt><dd>${brl(resumo.taxa)}</dd>` : ''}</dl>
+            <dl><dt>Produtos</dt><dd>${brl(resumo ? resumo.subtotal : sub)}</dd>${resumo && resumo.desconto ? `<dt>Cupom</dt><dd>- ${brl(resumo.desconto)}</dd>` : ''}${cb && cb.usado ? `<dt>Patinhas usadas</dt><dd>- ${brl(cb.usado)}</dd>` : ''}${resumo && resumo.taxa ? `<dt>Entrega</dt><dd>${brl(resumo.taxa)}</dd>` : ''}</dl>
             <div class="total"><span>Você paga</span><b>${brl(resumo ? resumo.total : sub)}</b></div>
             ${cb && cb.ganha ? `<div class="cb-ganho"><span class="cb-ico">🐾</span><div><b>Você ganha ${cb.ganha} ${esc(C.nome)}</b><small>${brl(cb.ganha * (C.valor_patinha || 0.1))} de volta${cb.nivel ? ' · nível ' + esc(cb.nivel) : ''}</small></div></div>` : ''}
             <div class="msg erro" id="msg-loja" style="color:#FFB4A8">${esc(erroMsg)}</div>
@@ -831,19 +1100,19 @@
   async function areaPatinhas(el) {
     const j = await api('GET', '/cliente/patinhas'); S.fidCli = j; S.nivel = j.nivel; S.nivelEm = Date.now(); const R = j.regras || {};
     const link = location.origin + location.pathname + '#/criar?ind=' + encodeURIComponent(j.codigo || '');
-    const planos = (S.site.planos.planos || []).filter((p) => p.ativo !== false).map((p) => [p.nome, (R.cashback_planos || {})[p.id] || 0]).concat((S.site.planos.passeio || {}).ativo ? [[(S.site.planos.passeio.nome || 'Só passeio'), (R.cashback_planos || {}).passeio || 0]] : []);
+    const planos = [[(S.site.planos.casa || {}).nome || 'Cuidado em casa', (R.cashback_planos || {}).casa || 0]].concat((S.site.planos.passeio_hora || {}).ativo ? [[(S.site.planos.passeio_hora.nome || 'Só passeio'), (R.cashback_planos || {}).passeio || 0]] : []);
     const at = (j.nivel || {}).atual || {};
     el.innerHTML = cartaoFidelidade(j, false) + `
-      <div class="cb-passos"><div class="cartao"><span class="cbp-n">1</span><h3>Ganhe</h3><p>Todo pagamento confirmado devolve patinhas. 1 ${esc(j.nome.replace(/s$/, ''))} = ${brl(R.valor_patinha || 0.1)}.</p>
+      <div class="cb-passos"><div class="cartao"><span class="cbp-n">1</span><h3>Ganhe</h3><p>Todo pagamento confirmado rende patinhas. Elas viram desconto na lojinha (100 = ${brl((R.valor_patinha || 0.02) * 100)}), nunca dinheiro de volta.</p>
           <div class="cb-tabela">${planos.map(([n, pct]) => `<div><span>${esc(n)}</span><b>${String(pct).replace('.', ',')}%</b></div>`).join('')}${R.cashback_loja ? `<div><span>${esc((S.site.loja || {}).titulo || 'Lojinha')}</span><b>${String(R.cashback_loja).replace('.', ',')}%</b></div>` : ''}</div></div>
         <div class="cartao"><span class="cbp-n">2</span><h3>Suba de nível</h3><p>Conta cada pedido pago nos últimos 12 meses (cuidado ou lojinha).</p>
-          <div class="niveis-lista">${(R.niveis || []).map((n) => `<div class="nv-linha ${n.id === at.id ? 'atual' : ''}" style="--nv:${esc(n.cor || '#C98B5B')}"><i></i><div><b>${esc(n.nome)}</b><small>${n.pedidos ? n.pedidos + '+ pedidos' : 'Ao criar a conta'}${n.bonus ? ` · +${n.bonus}% de cashback` : ''}</small>${n.beneficio ? `<small>${esc(n.beneficio)}</small>` : ''}</div>${n.id === at.id ? '<span>Você</span>' : ''}</div>`).join('')}</div></div>
-        <div class="cartao"><span class="cbp-n">3</span><h3>Use na ${esc((S.site.loja || {}).titulo || 'lojinha')}</h3><p>No carrinho, ligue "Usar meu cashback". Ele paga até <b>${R.uso_max_pct || 0}%</b> do pedido; o resto vai no Pix.${R.uso_minimo_reais ? ` Use a partir de ${brl(R.uso_minimo_reais)} de saldo.` : ''}</p>${S.site.loja && S.site.loja.visivel ? '<a class="bt laranja" href="#/loja">Ver produtos</a>' : '<small>A lojinha abre em breve.</small>'}</div></div>
-      <div class="pts-topo"><div class="cartao"><h3>Indique e ganhe</h3><p style="margin:6px 0 10px;color:var(--texto2)">Quando o seu amigo fizer o primeiro pagamento, vocês dois ganham ${R.bonus_indicacao} ${esc(j.nome)} (${brl((R.bonus_indicacao || 0) * (R.valor_patinha || 0.1))}). Você já indicou ${j.indicados}.</p><div class="codigo">${esc(j.codigo || '')}</div>
+          <div class="niveis-lista">${(R.niveis || []).map((n) => `<div class="nv-linha ${n.id === at.id ? 'atual' : ''}" style="--nv:${esc(n.cor || '#C98B5B')}"><i></i><div><b>${esc(n.nome)}</b><small>${n.pedidos ? n.pedidos + '+ pedidos' : 'Ao criar a conta'}${n.bonus ? ` · +${n.bonus}% de patinhas` : ''}</small>${n.beneficio ? `<small>${esc(n.beneficio)}</small>` : ''}</div>${n.id === at.id ? '<span>Você</span>' : ''}</div>`).join('')}</div></div>
+        <div class="cartao"><span class="cbp-n">3</span><h3>Use na ${esc((S.site.loja || {}).titulo || 'lojinha')}</h3><p>No carrinho, ligue "Usar minhas patinhas". Elas dão desconto de até <b>${R.uso_max_pct || 0}%</b> do pedido; o resto vai no Pix.${R.uso_minimo_reais ? ` Use a partir de ${brl(R.uso_minimo_reais)} de saldo.` : ''}</p>${S.site.loja && S.site.loja.visivel ? '<a class="bt laranja" href="#/loja">Ver produtos</a>' : '<small>A lojinha abre em breve.</small>'}</div></div>
+      <div class="pts-topo"><div class="cartao"><h3>Indique e ganhe</h3><p style="margin:6px 0 10px;color:var(--texto2)">Quando o seu amigo fizer o primeiro pagamento, vocês dois ganham ${R.bonus_indicacao} ${esc(j.nome)}. Você já indicou ${j.indicados}.</p><div class="codigo">${esc(j.codigo || '')}</div>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="bt pequeno" id="copiar-ind">Copiar link</button>${navigator.share ? '<button class="bt pequeno claro" id="partilhar">Compartilhar</button>' : ''}<a class="bt pequeno claro" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Conheça a ' + (S.site.site.marca.nome || '') + ', pet sitter que cuida do meu pet em casa! Crie sua conta pelo meu link: ' + link)}">WhatsApp</a></div></div>
         <div class="cartao"><h3>Presentes</h3><ul style="margin:8px 0 0;padding-left:20px;line-height:1.9"><li><b>${R.bonus_aniversario}</b> ${esc(j.nome)} no aniversário do seu pet 🎂</li>${Number(R.por_visita) ? `<li><b>${R.por_visita}</b> a cada visita feita</li>` : ''}<li>Você já ganhou <b>${j.ganho_total}</b> ${esc(j.nome)} no total</li></ul></div></div>
       ${j.cupons.length ? `<div class="cartao"><h3>Meus cupons</h3>${j.cupons.map((c) => `<div class="cupom-card"><div><b style="font-family:ui-monospace,monospace;font-size:18px">${esc(c.codigo)}</b><br><small style="color:var(--texto2)">${c.tipo === 'percentual' ? c.valor + '%' : brl(c.valor)} de desconto${c.validade ? ' · até ' + dataBR(c.validade) : ''}${c.usos_max != null && c.usos >= c.usos_max ? ' · usado' : ''}</small></div><button class="bt pequeno claro" data-copiar="${esc(c.codigo)}">Copiar</button></div>`).join('')}</div>` : ''}
-      <div class="cartao"><h3>Extrato</h3>${j.historico.length ? j.historico.map((h) => `<div class="vacina"><span>${esc(h.motivo)}<br><small style="color:var(--texto2)">${new Date(h.criado_em).toLocaleDateString('pt-BR')}</small></span><b style="color:${h.pontos > 0 ? 'var(--verde)' : 'var(--vermelho)'}">${h.pontos > 0 ? '+' : ''}${h.pontos}</b></div>`).join('') : '<p style="color:var(--texto2);margin:0">O cashback aparece aqui depois do primeiro pagamento confirmado.</p>'}</div>`;
+      <div class="cartao"><h3>Extrato</h3>${j.historico.length ? j.historico.map((h) => `<div class="vacina"><span>${esc(h.motivo)}<br><small style="color:var(--texto2)">${new Date(h.criado_em).toLocaleDateString('pt-BR')}</small></span><b style="color:${h.pontos > 0 ? 'var(--verde)' : 'var(--vermelho)'}">${h.pontos > 0 ? '+' : ''}${h.pontos}</b></div>`).join('') : '<p style="color:var(--texto2);margin:0">As patinhas aparecem aqui depois do primeiro pagamento confirmado.</p>'}</div>`;
     $$('.contar', el).forEach(contar); setTimeout(() => $$('[data-largura]', el).forEach((i) => { i.style.width = i.dataset.largura + '%'; }), 80);
     const copiar = async (t) => { try { await navigator.clipboard.writeText(t); toast('Copiado!'); } catch (e) { prompt('Copie:', t); } };
     $('#copiar-ind').onclick = () => copiar(link);
@@ -863,7 +1132,7 @@
       <div class="cartao" style="text-align:center;margin-top:18px"><h2>Vamos cuidar do seu pet?</h2><p style="color:var(--texto2)">Crie a conta, cadastre o pet e escolha os dias. A primeira visita de apresentação é por nossa conta.</p><a class="bt laranja" href="${S.token ? '#/area/contratar' : '#/criar'}">Começar</a></div></div>`;
   }
   function telaTermos() { return `<div class="area"><div class="cartao"><h1 style="font-size:34px;margin-bottom:12px">Termos e privacidade</h1><p style="white-space:pre-wrap">${esc(S.site.site.termos)}</p><a class="bt claro" href="#/">Voltar</a></div></div>`; }
-  function modal(html, cls) { const f = document.createElement('div'); f.className = 'modal-fundo'; f.innerHTML = `<div class="modal ${cls || ''}" role="dialog" aria-modal="true"><button class="fechar" aria-label="Fechar">✕</button>${html}</div>`; document.body.appendChild(f); f.onclick = (ev) => { if (ev.target === f || ev.target.closest('.fechar')) f.remove(); }; }
+  function modal(html, cls) { const f = document.createElement('div'); f.className = 'modal-fundo'; f.innerHTML = `<div class="modal ${cls || ''}" role="dialog" aria-modal="true"><button class="fechar" aria-label="Fechar">✕</button>${html}</div>`; document.body.appendChild(f); f.onclick = (ev) => { if (ev.target === f || ev.target.closest('.fechar')) f.remove(); }; return f; }
 
   // ------------------------------------------------ rotas
   async function rotear() {
@@ -872,6 +1141,7 @@
     if (S.site.geral.manutencao) { app.innerHTML = `<div class="manutencao">${Ilustra.gato}<h1>Voltamos já</h1><p>${esc(S.site.geral.mensagem_manutencao)}</p></div>`; return; }
     if (!partes.length) { app.innerHTML = `<div class="entra">${telaInicio()}</div>`; ligarInicio(); window.scrollTo(0, 0); return; }
     if (partes[0] === 'termos') { app.innerHTML = telaTermos(); return; }
+    if (partes[0] === 'recibo') { await telaRecibo(app, partes[1]); window.scrollTo(0, 0); return; }
     if (partes[0] === 'quem-somos') { app.innerHTML = telaQuemSomos(); window.scrollTo(0, 0); return; }
     if (partes[0] === 'loja') { app.innerHTML = carregando(); try { await telaLoja(app, partes[1]); } catch (e) { erroNa(app, e); } window.scrollTo(0, 0); return; }
     if (partes[0] === 'entrar' || partes[0] === 'criar') { if (S.token) { location.hash = '#/area'; return; } app.innerHTML = telaEntrar(partes[0]); ligarEntrar(partes[0]); window.scrollTo(0, 0); return; }
@@ -881,7 +1151,7 @@
       app.innerHTML = moldura(aba, carregando());
       try {
         await carregarEu(); app.innerHTML = moldura(aba, carregando()); const el = $('#area-corpo');
-        const mapa = { '': areaInicio, patinhas: areaPatinhas, pets: areaPets, contratar: areaContratar, visitas: areaVisitas, relatorios: areaRelatorios, pagamentos: areaPagamentos, conversa: areaConversa, dados: (e) => areaDados(e, /novo=1/.test(qs || '')), avisos: areaAvisos };
+        const mapa = { '': areaInicio, patinhas: areaPatinhas, pets: areaPets, contratar: areaContratar, diario: areaDiario, visitas: areaVisitas, relatorios: areaRelatorios, pagamentos: areaPagamentos, conversa: areaConversa, dados: async (e) => { await areaDados(e, /novo=1/.test(qs || '')); const on = !!(await inscricaoAtual()); e.insertAdjacentHTML('beforeend', `<div class="cartao"><h2>🔔 Avisos neste aparelho</h2><p style="color:var(--texto2)">${on ? 'Ligados: você recebe aqui quando batemos o ponto de entrada e de saída, fotos novas e pagamentos.' : 'Desligados. Ligue para saber na hora quando chegamos e saímos.'}</p><button class="bt ${on ? 'claro' : 'laranja'}" data-avisos="${on ? 'desligar' : 'ligar'}">${on ? 'Desligar neste aparelho' : '🔔 Ativar avisos'}</button></div>`); }, avisos: areaAvisos };
         if (sub === 'pet') await areaPet(el, partes[2]); else if (sub === 'pagar') await areaPagar(el, partes[2]); else await (mapa[sub] || areaInicio)(el);
       } catch (e) { const el = $('#area-corpo'); if (el) erroNa(el, e); }
       return;

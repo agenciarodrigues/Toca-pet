@@ -4,9 +4,11 @@
   "private": true,
   "description": "App (APK) do painel administrador da pet sitter",
   "dependencies": {
+    "@capacitor-community/background-geolocation": "1.3.2",
     "@capacitor/android": "6.2.1",
     "@capacitor/app": "6.0.3",
-    "@capacitor/core": "6.2.1"
+    "@capacitor/core": "6.2.1",
+    "@capacitor/local-notifications": "6.1.2"
   },
   "devDependencies": {
     "@capacitor/cli": "6.2.1"

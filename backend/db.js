@@ -160,6 +160,57 @@ CREATE INDEX IF NOT EXISTS patinhas_cliente ON patinhas (cliente_id);
 ALTER TABLE loja_pedidos ADD COLUMN IF NOT EXISTS cashback_usado NUMERIC(10,2) NOT NULL DEFAULT 0;
 ALTER TABLE loja_pedidos ADD COLUMN IF NOT EXISTS patinhas_usadas INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE loja_produtos ADD COLUMN IF NOT EXISTS aceita_cashback BOOLEAN NOT NULL DEFAULT TRUE;
+-- v4: cuidado por hora, dois profissionais, perfis sem login, lojinha com fornecedor
+ALTER TABLE contratos ADD COLUMN IF NOT EXISTS cuidador2_id INTEGER;
+ALTER TABLE pagamentos ADD COLUMN IF NOT EXISTS forma TEXT;
+ALTER TABLE pagamentos ADD COLUMN IF NOT EXISTS parcela TEXT;
+ALTER TABLE pagamentos ADD COLUMN IF NOT EXISTS lembrado_em TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS diario (id SERIAL PRIMARY KEY, cliente_id INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE, visita_id INTEGER, equipe_id INTEGER,
+  data DATE NOT NULL, hora TEXT, texto TEXT, status TEXT NOT NULL DEFAULT 'rascunho', publicado_em TIMESTAMPTZ, expira_em TIMESTAMPTZ, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW());
+CREATE INDEX IF NOT EXISTS diario_cliente ON diario (cliente_id, data);
+CREATE TABLE IF NOT EXISTS diario_midias (id SERIAL PRIMARY KEY, diario_id INTEGER NOT NULL REFERENCES diario(id) ON DELETE CASCADE, tipo TEXT NOT NULL, arquivo_id INTEGER, capa_id INTEGER,
+  status TEXT NOT NULL DEFAULT 'pronto', duracao REAL, largura INTEGER, altura INTEGER, tamanho INTEGER, ordem INTEGER NOT NULL DEFAULT 0, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW());
+CREATE INDEX IF NOT EXISTS diario_midias_d ON diario_midias (diario_id);
+ALTER TABLE visitas ADD COLUMN IF NOT EXISTS ponto_obs TEXT;
+ALTER TABLE visitas ADD COLUMN IF NOT EXISTS rotina JSONB;
+ALTER TABLE visitas ADD COLUMN IF NOT EXISTS rotina_avisada BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE visitas ADD COLUMN IF NOT EXISTS checkin_dist_m INTEGER;
+ALTER TABLE visitas ADD COLUMN IF NOT EXISTS checkout_dist_m INTEGER;
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS rotina_extra JSONB NOT NULL DEFAULT '[]';
+CREATE TABLE IF NOT EXISTS push_inscricoes (id SERIAL PRIMARY KEY, cliente_id INTEGER REFERENCES clientes(id) ON DELETE CASCADE, equipe_id INTEGER, endpoint TEXT NOT NULL UNIQUE, chaves JSONB NOT NULL, aparelho TEXT, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW());
+CREATE TABLE IF NOT EXISTS escala_bloqueios (id SERIAL PRIMARY KEY, cuidador_id INTEGER, data DATE NOT NULL, de TEXT, ate TEXT, motivo TEXT, criado_em TIMESTAMPTZ DEFAULT NOW());
+CREATE INDEX IF NOT EXISTS escala_bloqueios_data ON escala_bloqueios (data);
+ALTER TABLE contratos ADD COLUMN IF NOT EXISTS analisado_em TIMESTAMPTZ;
+ALTER TABLE contratos ADD COLUMN IF NOT EXISTS motivo_recusa TEXT;
+ALTER TABLE visitas ADD COLUMN IF NOT EXISTS cuidador2_id INTEGER;
+ALTER TABLE visitas ADD COLUMN IF NOT EXISTS duracao_min INTEGER;
+ALTER TABLE equipe ADD COLUMN IF NOT EXISTS so_perfil BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE loja_produtos ADD COLUMN IF NOT EXISTS fornecedor TEXT;
+ALTER TABLE loja_produtos ADD COLUMN IF NOT EXISTS fornecedor_link TEXT;
+ALTER TABLE loja_produtos ADD COLUMN IF NOT EXISTS custo NUMERIC(10,2);
+ALTER TABLE loja_produtos ADD COLUMN IF NOT EXISTS frete_custo NUMERIC(10,2);
+ALTER TABLE loja_produtos ADD COLUMN IF NOT EXISTS prazo_dias INTEGER;
+ALTER TABLE loja_pedidos ADD COLUMN IF NOT EXISTS fornecedor_status TEXT;
+ALTER TABLE loja_pedidos ADD COLUMN IF NOT EXISTS fornecedor_rastreio TEXT;
+ALTER TABLE loja_pedidos ADD COLUMN IF NOT EXISTS custo_total NUMERIC(10,2);
+-- (v4.5) bairros que o administrador acrescenta, marcados no mapa (ponto + raio + outros nomes)
+ALTER TABLE bairros ADD COLUMN IF NOT EXISTS raio_m INTEGER;
+ALTER TABLE bairros ADD COLUMN IF NOT EXISTS apelidos TEXT;
+ALTER TABLE bairros ADD COLUMN IF NOT EXISTS proprio BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE bairros ADD COLUMN IF NOT EXISTS atualizado_em TIMESTAMPTZ;
+-- (v4.6) PIN do perfil principal (TuTu): a Karina entra no perfil dela; para voltar ao do TuTu, só com o PIN
+ALTER TABLE equipe ADD COLUMN IF NOT EXISTS pin_hash TEXT;
+-- (v4.7) ponte com o Grupo Rodrigues Freelancers: pedir freelancer de lá; ele usa só o app da Rodrigues
+ALTER TABLE equipe ADD COLUMN IF NOT EXISTS origem TEXT;
+ALTER TABLE equipe ADD COLUMN IF NOT EXISTS rodrigues_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS equipe_rodrigues ON equipe (rodrigues_id) WHERE rodrigues_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS ponte_solicitacoes (
+  id SERIAL PRIMARY KEY, contrato_id INTEGER, cliente_id INTEGER, visitas JSONB NOT NULL DEFAULT '[]', areas JSONB NOT NULL DEFAULT '[]',
+  valor_hora NUMERIC(10,2), sexo TEXT, observacoes TEXT, status TEXT NOT NULL DEFAULT 'na_fila', rodrigues_pedido_id TEXT, freelancer JSONB,
+  equipe_id INTEGER, tentativas INTEGER NOT NULL DEFAULT 0, ultimo_erro TEXT, visto BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_por INTEGER, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(), atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS ponte_eventos (id TEXT PRIMARY KEY, tipo TEXT, solicitacao_id INTEGER, recebido_em TIMESTAMPTZ NOT NULL DEFAULT NOW());
 `;
 
 async function preparar() {

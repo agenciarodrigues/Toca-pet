@@ -9,7 +9,7 @@ module.exports = function (c) {
   const authC = autenticar('cliente'), authE = autenticar('equipe');
   const r2 = (n) => Math.round(Number(n) * 100) / 100;
   const hoje = () => Precos.iso(new Date(Date.now() - 3 * 3600000));
-  const notificar = (cliente_id, titulo, texto, link) => db.run('INSERT INTO notificacoes (cliente_id, titulo, texto, link) VALUES (?,?,?,?)', [cliente_id, titulo, texto || null, link || null]).catch(() => {});
+  const notificar = (cliente_id, titulo, texto, link) => c.avisar(cliente_id, titulo, texto, link);
   const codigo = (pref) => pref + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
 
   // ------------------------------------------------ patinhas
@@ -58,11 +58,11 @@ module.exports = function (c) {
     if (p.pedido_id) {
       await db.run("UPDATE loja_pedidos SET status='pago', atualizado_em=NOW() WHERE id=? AND status='aguardando_pagamento'", [p.pedido_id]);
       const cb = calcCashback(F, p.valor, F.cashback_loja, nv.atual.bonus); const extra = Math.floor(Number(p.valor) * Number(F.por_real_loja || 0));
-      await darPatinhas(p.cliente_id, cb.patinhas + extra, `Cashback da lojinha (pedido #${p.pedido_id})${nv.atual.bonus ? ` · ${nv.atual.nome} +${nv.atual.bonus}%` : ''}`, 'pedido:' + p.pedido_id);
+      await darPatinhas(p.cliente_id, cb.patinhas + extra, `Patinhas da compra na lojinha (pedido #${p.pedido_id})${nv.atual.bonus ? ` · bônus ${nv.atual.nome}` : ''}`, 'pedido:' + p.pedido_id);
     } else if (p.contrato_id && Number(p.valor) > 0) {
       const ct = await db.get('SELECT plano FROM contratos WHERE id=?', [p.contrato_id]);
       const cb = calcCashback(F, p.valor, (F.cashback_planos || {})[ct ? ct.plano : ''] || 0, nv.atual.bonus);
-      if (cb.patinhas) await darPatinhas(p.cliente_id, cb.patinhas, `Cashback ${cb.pct}% do cuidado${nv.atual.bonus ? ` · ${nv.atual.nome} +${nv.atual.bonus}%` : ''} (R$ ${cb.valor.toFixed(2).replace('.', ',')})`, 'pag:' + p.id);
+      if (cb.patinhas) await darPatinhas(p.cliente_id, cb.patinhas, `Patinhas do cuidado${nv.atual.bonus ? ` · bônus ${nv.atual.nome}` : ''}`, 'pag:' + p.id);
     }
     const cli = await db.get('SELECT id, nome, indicado_por FROM clientes WHERE id=?', [p.cliente_id]);
     if (cli && cli.indicado_por) {
@@ -146,7 +146,7 @@ module.exports = function (c) {
   // ================================================= LOJINHA — cliente / público
   app.get('/api/publico/loja', h(async (req, res) => {
     const L = await cfg('loja'); if (!L.visivel) return res.json({ visivel: false });
-    const produtos = await db.all('SELECT id, nome, descricao, preco, preco_de, categoria, especie, fotos, estoque, destaque, selo, aceita_cashback, vendidos, criado_em FROM loja_produtos WHERE ativo ORDER BY destaque DESC, ordem, id DESC');
+    const produtos = await db.all('SELECT id, nome, descricao, preco, preco_de, categoria, especie, fotos, estoque, destaque, selo, aceita_cashback, vendidos, criado_em, prazo_dias FROM loja_produtos WHERE ativo ORDER BY destaque DESC, ordem, id DESC');
     const F = await cfg('fidelidade');
     res.json({ visivel: true, vendas_abertas: L.vendas_abertas !== false, aviso_fechada: L.aviso_fechada, titulo: L.titulo, subtitulo: L.subtitulo, banner: L.banner, categorias: L.categorias,
       entrega: { na_visita: !!L.entrega_na_visita, retirar: false, endereco: !!L.entrega_endereco, taxa: Number(L.taxa_entrega || 0) }, pedido_minimo: Number(L.pedido_minimo || 0), produtos, cashback: F.ativa ? publicoFid(F) : null });
@@ -159,7 +159,7 @@ module.exports = function (c) {
     if (itensIn.reduce((s, x) => s + x.qtd, 0) > Number(L.max_itens || 20)) throw erro(400, `Máximo de ${L.max_itens || 20} itens por pedido.`);
     const prods = await db.all('SELECT * FROM loja_produtos WHERE id = ANY(?::int[]) AND ativo', [itensIn.map((x) => x.id)]);
     const itens = itensIn.map((x) => { const p = prods.find((y) => y.id === x.id); if (!p) throw erro(400, 'Um produto do carrinho saiu da lojinha. Atualize o carrinho.');
-      if (p.estoque != null && p.estoque < x.qtd) throw erro(400, `${p.nome}: só ${p.estoque} em estoque.`); return { id: p.id, nome: p.nome, preco: Number(p.preco), qtd: x.qtd, foto: (p.fotos || [])[0] || null, cb: p.aceita_cashback !== false }; });
+      if (p.estoque != null && p.estoque < x.qtd) throw erro(400, `${p.nome}: só ${p.estoque} em estoque.`); return { id: p.id, nome: p.nome, preco: Number(p.preco), qtd: x.qtd, foto: (p.fotos || [])[0] || null, cb: p.aceita_cashback !== false, custo: p.custo == null ? null : Number(p.custo) + Number(p.frete_custo || 0) }; });
     const subtotal = r2(itens.reduce((s, x) => s + x.preco * x.qtd, 0));
     if (subtotal < Number(L.pedido_minimo || 0)) throw erro(400, `Pedido mínimo: R$ ${Number(L.pedido_minimo).toFixed(2).replace('.', ',')}.`);
     const entregas = { na_visita: !!L.entrega_na_visita, endereco: !!L.entrega_endereco }; // sem retirada: não há endereço de loja nem de casa
@@ -186,10 +186,12 @@ module.exports = function (c) {
       for (const it of m.itens) { const u = await t.run('UPDATE loja_produtos SET estoque = CASE WHEN estoque IS NULL THEN NULL ELSE estoque - ? END, vendidos = vendidos + ? WHERE id=? AND (estoque IS NULL OR estoque >= ?)', [it.qtd, it.qtd, it.id, it.qtd]);
         if (!u.rowCount) throw erro(409, `${it.nome} acabou agora. Atualize o carrinho.`); }
       if (m.cashback.patinhas) { await t.run('SELECT id FROM clientes WHERE id=? FOR UPDATE', [req.usuario.id]);
-        const s2 = Number((await t.get('SELECT COALESCE(SUM(pontos),0) AS s FROM patinhas WHERE cliente_id=?', [req.usuario.id])).s); if (s2 < m.cashback.patinhas) throw erro(409, 'Seu saldo de cashback mudou. Atualize o carrinho.'); }
-      const ped = await t.get('INSERT INTO loja_pedidos (cliente_id, itens, subtotal, desconto, taxa, total, cupom, entrega, obs, status, cashback_usado, patinhas_usadas) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *',
-        [req.usuario.id, JSON.stringify(m.itens.map(({ cb, ...x }) => x)), m.subtotal, m.desconto, m.taxa, m.total, m.cupom ? m.cupom.codigo : null, m.entrega, txt((req.body || {}).obs, 400), m.total > 0 ? 'aguardando_pagamento' : 'pago', m.cashback.usado, m.cashback.patinhas]);
-      if (m.cashback.patinhas) await t.run('INSERT INTO patinhas (cliente_id, pontos, motivo, ref) VALUES (?,?,?,?)', [req.usuario.id, -m.cashback.patinhas, `Usou R$ ${m.cashback.usado.toFixed(2).replace('.', ',')} de cashback no pedido #${ped.id}`, 'usa:' + ped.id]);
+        const s2 = Number((await t.get('SELECT COALESCE(SUM(pontos),0) AS s FROM patinhas WHERE cliente_id=?', [req.usuario.id])).s); if (s2 < m.cashback.patinhas) throw erro(409, 'Seu saldo de patinhas mudou. Atualize o carrinho.'); }
+      // (v4) custo do fornecedor fica só no painel (o cliente nunca vê): serve para mostrar o lucro de cada pedido
+      const custo = m.itens.some((x) => x.custo != null) ? Math.round(m.itens.reduce((a, x) => a + (x.custo || 0) * x.qtd, 0) * 100) / 100 : null;
+      const ped = await t.get('INSERT INTO loja_pedidos (cliente_id, itens, subtotal, desconto, taxa, total, cupom, entrega, obs, status, cashback_usado, patinhas_usadas, custo_total, fornecedor_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *',
+        [req.usuario.id, JSON.stringify(m.itens.map(({ cb, custo: _c, ...x }) => x)), m.subtotal, m.desconto, m.taxa, m.total, m.cupom ? m.cupom.codigo : null, m.entrega, txt((req.body || {}).obs, 400), m.total > 0 ? 'aguardando_pagamento' : 'pago', m.cashback.usado, m.cashback.patinhas, custo, null]);
+      if (m.cashback.patinhas) await t.run('INSERT INTO patinhas (cliente_id, pontos, motivo, ref) VALUES (?,?,?,?)', [req.usuario.id, -m.cashback.patinhas, `Usou ${m.cashback.patinhas} patinhas de desconto no pedido #${ped.id} da lojinha`, 'usa:' + ped.id]);
       if (m.cupom) await c.usarCupom(t, m.cupom.id);
       const pg = await t.get("INSERT INTO pagamentos (cliente_id, descricao, valor, pedido_id, cupom, desconto, status, pago_em) VALUES (?,?,?,?,?,?,?,?) RETURNING *",
         [req.usuario.id, `Lojinha · pedido #${ped.id} · ${m.itens.reduce((s, x) => s + x.qtd, 0)} item(ns)`, m.total, ped.id, m.cupom ? m.cupom.codigo : null, m.desconto, m.total > 0 ? 'pendente' : 'pago', m.total > 0 ? null : new Date()]);
@@ -244,12 +246,24 @@ module.exports = function (c) {
   }));
 
   // ================================================= PAINEL — lojinha
+  function fornecedorDoLink(u) {
+    const h2 = (/^https?:\/\/([^/]+)/i.exec(u || '') || [])[1] || ''; if (!h2) return 'proprio';
+    if (/shopee/i.test(h2)) return 'shopee'; if (/mercadoli[vb]re|mlb|mercadolivre/i.test(h2)) return 'mercadolivre'; if (/amazon|amzn/i.test(h2)) return 'amazon';
+    if (/aliexpress/i.test(h2)) return 'aliexpress'; if (/magazineluiza|magalu/i.test(h2)) return 'magalu'; if (/shein/i.test(h2)) return 'shein'; if (/temu/i.test(h2)) return 'temu'; return 'outro';
+  }
   app.get('/api/admin/loja/produtos', authE, h(async (req, res) => res.json(await db.all('SELECT * FROM loja_produtos ORDER BY ativo DESC, destaque DESC, ordem, id DESC'))));
   function limparProduto(b) {
     const num = (x) => (x === '' || x == null ? null : Number(String(x).replace(/\./g, '').replace(',', '.')));
     const o = { nome: txt(b.nome, 90), descricao: txt(b.descricao, 1200), preco: num(b.preco), preco_de: num(b.preco_de), categoria: txt(b.categoria, 40),
       especie: ['cao', 'gato', 'ambos'].includes(b.especie) ? b.especie : 'ambos', fotos: JSON.stringify((Array.isArray(b.fotos) ? b.fotos : []).map(Number).filter(Boolean).slice(0, 6)),
       estoque: b.estoque === '' || b.estoque == null ? null : Math.max(0, Math.round(Number(b.estoque) || 0)), ativo: b.ativo !== false, destaque: !!b.destaque, selo: txt(b.selo, 24), ordem: Math.round(Number(b.ordem) || 0), aceita_cashback: b.aceita_cashback !== false };
+    // (v4) produto de fornecedor (Shopee, Mercado Livre, Amazon…): link, custo, frete e prazo. Você compra lá quando o cliente paga aqui.
+    const link = String(b.fornecedor_link || '').trim();
+    if (link && !/^https:\/\/[^\s<>"']+$/i.test(link)) throw erro(400, 'Link do fornecedor: cole o endereço completo, começando com https://');
+    o.fornecedor_link = link || null;
+    o.fornecedor = ['shopee', 'mercadolivre', 'amazon', 'aliexpress', 'magalu', 'shein', 'temu', 'outro', 'proprio'].includes(b.fornecedor) ? b.fornecedor : fornecedorDoLink(link);
+    o.custo = num(b.custo); o.frete_custo = num(b.frete_custo); if (o.custo != null && !(o.custo >= 0)) throw erro(400, 'Custo inválido.'); if (o.frete_custo != null && !(o.frete_custo >= 0)) throw erro(400, 'Frete inválido.');
+    o.prazo_dias = b.prazo_dias === '' || b.prazo_dias == null ? null : Math.max(0, Math.min(90, Math.round(Number(b.prazo_dias) || 0)));
     if (!o.nome) throw erro(400, 'Escreva o nome do produto.'); if (!(o.preco >= 0)) throw erro(400, 'Preço inválido.');
     if (o.preco_de != null && !(o.preco_de > o.preco)) o.preco_de = null;
     return o;
@@ -265,13 +279,25 @@ module.exports = function (c) {
   }));
   app.get('/api/admin/loja/pedidos', authE, h(async (req, res) => {
     const st = String(req.query.status || ''); const p = []; let onde = '1=1'; if (st) { onde = 'p.status=?'; p.push(st); }
-    res.json(await db.all(`SELECT p.*, c.nome AS cliente, c.foto AS cliente_foto, c.telefone, c.bairro, (SELECT id FROM pagamentos g WHERE g.pedido_id=p.id ORDER BY id DESC LIMIT 1) AS pagamento_id,
+    const l = await db.all(`SELECT p.*, c.nome AS cliente, c.foto AS cliente_foto, c.telefone, c.bairro, (SELECT id FROM pagamentos g WHERE g.pedido_id=p.id ORDER BY id DESC LIMIT 1) AS pagamento_id,
       (SELECT status FROM pagamentos g WHERE g.pedido_id=p.id ORDER BY id DESC LIMIT 1) AS pagamento_status, (SELECT comprovante FROM pagamentos g WHERE g.pedido_id=p.id ORDER BY id DESC LIMIT 1) AS comprovante
-      FROM loja_pedidos p JOIN clientes c ON c.id=p.cliente_id WHERE ${onde} ORDER BY CASE p.status WHEN 'pago' THEN 0 WHEN 'separando' THEN 1 WHEN 'aguardando_pagamento' THEN 2 ELSE 3 END, p.id DESC LIMIT 300`, p));
+      FROM loja_pedidos p JOIN clientes c ON c.id=p.cliente_id WHERE ${onde} ORDER BY CASE p.status WHEN 'pago' THEN 0 WHEN 'separando' THEN 1 WHEN 'aguardando_pagamento' THEN 2 ELSE 3 END, p.id DESC LIMIT 300`, p);
+    // (v4) cada item com o link do fornecedor, para comprar lá com um toque
+    const ids = [...new Set(l.flatMap((x) => (x.itens || []).map((i) => Number(i.id))))];
+    const F = ids.length ? Object.fromEntries((await db.all('SELECT id, fornecedor, fornecedor_link, prazo_dias FROM loja_produtos WHERE id = ANY(?::int[])', [ids])).map((x) => [x.id, x])) : {};
+    res.json(l.map((x) => ({ ...x, itens: (x.itens || []).map((i) => ({ ...i, fornecedor: (F[i.id] || {}).fornecedor || null, fornecedor_link: (F[i.id] || {}).fornecedor_link || null })),
+      lucro: x.custo_total == null ? null : Math.round((Number(x.total) + Number(x.cashback_usado || 0) - Number(x.taxa || 0) - Number(x.custo_total)) * 100) / 100,
+      precisa_comprar: (x.itens || []).some((i) => (F[i.id] || {}).fornecedor_link) })));
   }));
   app.put('/api/admin/loja/pedidos/:id', authE, h(async (req, res) => {
     const ped = await db.get('SELECT * FROM loja_pedidos WHERE id=?', [Number(req.params.id)]); if (!ped) throw erro(404, 'Pedido não encontrado.');
     const st = (req.body || {}).status; const OK = ['aguardando_pagamento', 'pago', 'separando', 'entregue', 'cancelado'];
+    // (v4) compra no fornecedor: a comprar → comprado (com rastreio) → chegou
+    if ('fornecedor_status' in (req.body || {}) || 'fornecedor_rastreio' in (req.body || {})) {
+      const fs = (req.body || {}).fornecedor_status; if (fs != null && !['comprar', 'comprado', 'chegou'].includes(fs)) throw erro(400, 'Situação da compra inválida.');
+      await db.run('UPDATE loja_pedidos SET fornecedor_status=COALESCE(?, fornecedor_status), fornecedor_rastreio=COALESCE(?, fornecedor_rastreio), atualizado_em=NOW() WHERE id=?', [fs || null, (req.body || {}).fornecedor_rastreio != null ? txt(req.body.fornecedor_rastreio, 80) : null, ped.id]);
+      await auditar(req, 'Compra no fornecedor do pedido #' + ped.id, fs || 'rastreio'); if (!st) return res.json({ ok: true });
+    }
     if (!OK.includes(st)) throw erro(400, 'Situação inválida.');
     if (st === 'cancelado') { const pg = await db.get('SELECT * FROM pagamentos WHERE pedido_id=? ORDER BY id DESC LIMIT 1', [ped.id]); if (pg && pg.status !== 'pago') await db.run("UPDATE pagamentos SET status='cancelado' WHERE id=?", [pg.id]); await c.aoCancelarPagamento({ pedido_id: ped.id }); }
     else await db.run('UPDATE loja_pedidos SET status=?, atualizado_em=NOW() WHERE id=?', [st, ped.id]);
@@ -283,7 +309,9 @@ module.exports = function (c) {
     res.json(await db.get(`SELECT (SELECT COUNT(*) FROM loja_pedidos WHERE status IN ('pago','separando'))::int AS para_separar,
       (SELECT COUNT(*) FROM loja_pedidos WHERE status='aguardando_pagamento')::int AS aguardando,
       (SELECT COALESCE(SUM(total),0) FROM loja_pedidos WHERE status IN ('pago','separando','entregue') AND date_trunc('month', criado_em)=date_trunc('month', NOW()))::float AS vendido_mes,
-      (SELECT COUNT(*) FROM loja_produtos WHERE ativo)::int AS produtos, (SELECT COUNT(*) FROM loja_produtos WHERE ativo AND estoque IS NOT NULL AND estoque <= 2)::int AS estoque_baixo`));
+      (SELECT COUNT(*) FROM loja_produtos WHERE ativo)::int AS produtos, (SELECT COUNT(*) FROM loja_produtos WHERE ativo AND estoque IS NOT NULL AND estoque <= 2)::int AS estoque_baixo,
+      (SELECT COALESCE(SUM(total + cashback_usado - taxa - custo_total),0) FROM loja_pedidos WHERE custo_total IS NOT NULL AND status IN ('pago','separando','entregue') AND date_trunc('month', criado_em)=date_trunc('month', NOW()))::float AS lucro_mes,
+      (SELECT COUNT(*) FROM loja_pedidos p WHERE status IN ('pago','separando') AND COALESCE(fornecedor_status,'comprar')='comprar' AND EXISTS (SELECT 1 FROM loja_produtos x WHERE x.fornecedor_link IS NOT NULL AND p.itens @> jsonb_build_array(jsonb_build_object('id', x.id))))::int AS comprar_fornecedor`));
   }));
   // cupons
   app.get('/api/admin/cupons', authE, h(async (req, res) => res.json(await db.all("SELECT k.*, k.validade::text AS validade, c.nome AS cliente FROM loja_cupons k LEFT JOIN clientes c ON c.id=k.cliente_id ORDER BY k.ativo DESC, k.id DESC LIMIT 300"))));

@@ -2,11 +2,11 @@
 'use strict';
 module.exports = function (c) {
   const { app, db, h, erro, so, txt, cifrar, decifrar, senhaProvisoria, validarCPF, telefoneBR, emailOk, auditar, cfg, salvarCfg, assinar,
-    autenticar, somenteDono, travaLogin, esquecerSessao, guardarArquivo, localizarCliente, bairroAtendido, cobrancaPix, criarCiclo, Precos, Pix, Bairros, bcrypt } = c;
+    autenticar, somenteDono, somenteAdminMapa, semLocalEquipe, travaLogin, esquecerSessao, guardarArquivo, localizarCliente, bairroAtendido, recarregarBairros, geocodificar, cobrancaPix, criarCiclo, Precos, Pix, Bairros, bcrypt } = c;
   const auth = autenticar('equipe');
   const hoje = () => Precos.iso(new Date(Date.now() - 3 * 3600000));   // dia de São Paulo
-  const notificar = (cliente_id, titulo, texto, link) => db.run('INSERT INTO notificacoes (cliente_id, titulo, texto, link) VALUES (?,?,?,?)', [cliente_id, titulo, texto || null, link || null]).catch(() => {});
-  const EQUIPE_CAMPOS = 'id, nome, email, telefone, papel, especialidade, foto, cor, bio, bio_caes, bio_gatos, frase, ativo, em_servico, lat, lng, local_em, ultimo_acesso, criado_em, (senha_prov IS NOT NULL) AS senha_provisoria';
+  const notificar = (cliente_id, titulo, texto, link) => c.avisar(cliente_id, titulo, texto, link);
+  const EQUIPE_CAMPOS = 'id, nome, email, telefone, papel, especialidade, foto, cor, bio, bio_caes, bio_gatos, frase, ativo, em_servico, lat, lng, local_em, ultimo_acesso, criado_em, (senha_prov IS NOT NULL) AS senha_provisoria, so_perfil';
 
   // ------------------------------------------------ entrar
   app.post('/api/admin/entrar', h(async (req, res) => {
@@ -21,7 +21,39 @@ module.exports = function (c) {
   }));
   app.get('/api/admin/eu', auth, h(async (req, res) => {
     await db.run('UPDATE equipe SET ultimo_acesso=NOW() WHERE id=?', [req.usuario.id]);
-    res.json(await db.get(`SELECT ${EQUIPE_CAMPOS} FROM equipe WHERE id=?`, [req.usuario.id]));
+    const eu = await db.get(`SELECT ${EQUIPE_CAMPOS}, (pin_hash IS NOT NULL) AS pin_definido FROM equipe WHERE id=?`, [req.usuario.id]);
+    if (req.usuario.papel === 'perfil') { const d = await db.get('SELECT id, nome, (pin_hash IS NOT NULL) AS pin FROM equipe WHERE id=?', [req.usuario.dono_id]); Object.assign(eu, { perfil_restrito: true, dono_id: d.id, dono_nome: d.nome, pin_definido: !!d.pin }); delete eu.email; }
+    res.json(eu);
+  }));
+  // (v4.6) perfis no mesmo login: TuTu (principal, decide tudo) e Karina (só o trabalho dela).
+  // Entrar no perfil da Karina gera um acesso só dela; voltar ao do TuTu pede o PIN (se ele cadastrou).
+  const PIN_OK = /^\d{4,8}$/;
+  app.post('/api/admin/perfil/entrar', auth, h(async (req, res) => {
+    const b = req.body || {}; const donoId = req.usuario.papel === 'perfil' ? req.usuario.dono_id : req.usuario.id;
+    const dono = await db.get('SELECT id, nome, papel, sessao, pin_hash FROM equipe WHERE id=?', [donoId]);
+    if (!dono || !['dono', 'cuidador'].includes(dono.papel)) throw erro(403, 'Sem perfis neste acesso.');
+    const alvo = String(b.perfil || '');
+    if (alvo === 'principal' || Number(alvo) === dono.id) {
+      if ((req.usuario.papel === 'perfil' || b.pin != null) && dono.pin_hash) {   // voltar do perfil da Karina, ou escolher "TuTu" logo depois de entrar
+        const trava = travaLogin('pin:' + dono.id);
+        if (!PIN_OK.test(String(b.pin || '')) || !(await bcrypt.compare(String(b.pin), dono.pin_hash))) { trava.falhou(); await auditar(req, 'Errou o PIN do perfil principal', null); throw erro(403, 'PIN errado.'); }   // 403 (não 401): errar o PIN não derruba a conta do celular
+        trava.ok();
+      }
+      await auditar(req, 'Entrou no perfil principal', dono.nome);
+      return res.json({ token: assinar({ t: 'equipe', id: dono.id, s: dono.sessao, nome: dono.nome }), perfil: dono.id });
+    }
+    const k = await db.get('SELECT id, nome FROM equipe WHERE id=? AND ativo AND so_perfil', [Number(alvo) || 0]);
+    if (!k) throw erro(404, 'Perfil não encontrado.');
+    await auditar(req, 'Entrou no perfil', k.nome);
+    res.json({ token: assinar({ t: 'equipe', id: dono.id, s: dono.sessao, nome: dono.nome, pf: k.id }), perfil: k.id });
+  }));
+  app.put('/api/admin/perfil/pin', auth, somenteDono, h(async (req, res) => {
+    const b = req.body || {}; const u = await db.get('SELECT pin_hash, senha_hash FROM equipe WHERE id=?', [req.usuario.id]);
+    if (u.pin_hash && !(await bcrypt.compare(String(b.atual || ''), u.pin_hash)) && !(await bcrypt.compare(String(b.atual || ''), u.senha_hash))) throw erro(400, 'Confirme com o PIN atual (ou a senha do painel).');
+    if (b.pin === '' || b.pin == null) { await db.run('UPDATE equipe SET pin_hash=NULL WHERE id=?', [req.usuario.id]); await auditar(req, 'Tirou o PIN do perfil principal', null); return res.json({ ok: true, pin_definido: false }); }
+    if (!PIN_OK.test(String(b.pin))) throw erro(400, 'O PIN tem de 4 a 8 números.');
+    await db.run('UPDATE equipe SET pin_hash=? WHERE id=?', [await bcrypt.hash(String(b.pin), 10), req.usuario.id]);
+    await auditar(req, 'Cadastrou o PIN do perfil principal', null); res.json({ ok: true, pin_definido: true });
   }));
   app.put('/api/admin/senha', auth, h(async (req, res) => {
     const b = req.body || {}; const u = await db.get('SELECT senha_hash FROM equipe WHERE id=?', [req.usuario.id]);
@@ -41,8 +73,23 @@ module.exports = function (c) {
       (SELECT COUNT(*) FROM contratos WHERE status='aguardando_pagamento') AS aguardando,
       (SELECT COUNT(*) FROM avaliacoes WHERE NOT publicar AND criado_em > NOW() - INTERVAL '30 days') AS avaliacoes,
       (SELECT COUNT(*) FROM visitas WHERE data=? AND status IN ('agendada','em_andamento')) AS visitas_hoje,
-      (SELECT COUNT(*) FROM loja_pedidos WHERE status IN ('pago','separando')) AS loja`, [hoje()]);
-    res.json(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Number(v)])));
+      (SELECT COUNT(*) FROM loja_pedidos WHERE status IN ('pago','separando')) AS loja,
+      (SELECT COUNT(*) FROM contratos WHERE status='em_analise') AS pedidos,
+      (SELECT COUNT(*) FROM ponte_solicitacoes WHERE NOT visto) AS rodrigues`, [hoje()]);
+    // (v4) pedidos esperando em cada perfil (a bolinha no avatar do perfil)
+    const por = await db.all("SELECT x.id, COUNT(*)::int AS n FROM contratos k, LATERAL (VALUES (k.cuidador_id), (k.cuidador2_id)) AS x(id) WHERE k.status='em_analise' AND x.id IS NOT NULL GROUP BY x.id");
+    const hojePor = await db.all("SELECT x.id, COUNT(*)::int AS n FROM visitas v, LATERAL (VALUES (v.cuidador_id), (v.cuidador2_id)) AS x(id) WHERE v.data=? AND v.status IN ('agendada','em_andamento') AND x.id IS NOT NULL GROUP BY x.id", [hoje()]);
+    // (v4.6) só o administrador: quem tem visita hoje, já está na janela de 2h e não está mandando a localização
+    let alertaLocal = [];
+    if (req.usuario.papel === 'dono' && c.janelasHoje) {
+      const J = await c.janelasHoje(); const ids = Object.keys(J.por).map(Number);
+      if (ids.length) {
+        const eq = await db.all("SELECT id, nome, papel, local_em, em_servico FROM equipe WHERE ativo AND papel<>'dono' AND id = ANY(?::int[])", [ids]);
+        alertaLocal = eq.filter((e) => { const x = J.por[e.id]; const desde = J.agora.min - x.desde_min; const min = e.local_em ? (Date.now() - new Date(e.local_em)) / 60000 : null; return x.ativa && desde >= 10 && (min == null || min > 15); })
+          .map((e) => ({ id: e.id, nome: e.nome, inicio: J.por[e.id].inicio, cliente: J.por[e.id].cliente, desde: J.por[e.id].desde, visita_id: J.por[e.id].visita_id }));
+      }
+    }
+    res.json({ ...Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Number(v)])), alerta_local: alertaLocal, pedidos_por: Object.fromEntries(por.map((x) => [x.id, x.n])), hoje_por: Object.fromEntries(hojePor.map((x) => [x.id, x.n])) });
   }));
 
   app.get('/api/admin/painel', auth, h(async (req, res) => {
@@ -64,10 +111,10 @@ module.exports = function (c) {
       espera: await n('SELECT COUNT(*) AS n FROM lista_espera WHERE NOT atendido'),
       acessos_7d: await n("SELECT COALESCE(SUM(visitas),0) AS n FROM acessos_site WHERE dia > CURRENT_DATE - 7")
     };
-    const hojeLista = await db.all(`SELECT v.id, v.horario, v.status, v.tipo, c.id AS cliente_id, c.nome AS cliente, c.bairro, c.foto AS cliente_foto, e.nome AS cuidador, e.cor AS cuidador_cor,
+    const hojeLista = await db.all(`SELECT v.id, v.horario, v.status, v.tipo, v.duracao_min, v.cuidador_id, v.cuidador2_id, c.id AS cliente_id, c.nome AS cliente, c.bairro, c.foto AS cliente_foto, e.nome AS cuidador, e.cor AS cuidador_cor, e2.nome AS cuidador2,
         (SELECT json_agg(json_build_object('nome', p.nome, 'especie', p.especie, 'foto', p.foto)) FROM pets p WHERE p.cliente_id=c.id AND p.ativo) AS pets
-      FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e ON e.id=v.cuidador_id WHERE v.data=? AND v.status<>'cancelada'
-      ORDER BY CASE v.horario WHEN 'manha' THEN 1 WHEN 'tarde' THEN 2 ELSE 3 END, v.id`, [d]);
+      FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e ON e.id=v.cuidador_id LEFT JOIN equipe e2 ON e2.id=v.cuidador2_id WHERE v.data=? AND v.status<>'cancelada'
+      ORDER BY CASE v.horario WHEN 'manha' THEN '08:00' WHEN 'tarde' THEN '13:00' WHEN 'noite' THEN '18:00' ELSE v.horario END, v.id`, [d]);
     const receita = await db.all(`SELECT to_char(m, 'YYYY-MM') AS mes, COALESCE((SELECT SUM(valor) FROM pagamentos p WHERE p.status='pago' AND date_trunc('month', p.pago_em)=m), 0)::float AS valor
       FROM generate_series(date_trunc('month', CURRENT_DATE) - INTERVAL '5 months', date_trunc('month', CURRENT_DATE), INTERVAL '1 month') AS m ORDER BY m`);
     const acessos = await db.all(`SELECT to_char(d, 'YYYY-MM-DD') AS dia, COALESCE((SELECT visitas FROM acessos_site a WHERE a.dia=d::date), 0) AS n
@@ -103,7 +150,7 @@ module.exports = function (c) {
     const id = Number(req.params.id);
     const cli = await db.get('SELECT id, nome, email, telefone, cpf, rg, cep, rua, numero, complemento, bairro, cidade, uf, lat, lng, como_entrar, observacoes, nota_interna, foto, status, emergencia_nome, emergencia_tel, codigo_indicacao, indicado_por, (SELECT nome FROM clientes x WHERE x.id=clientes.indicado_por) AS indicado_por_nome, aceite_termos_em, ultimo_acesso, criado_em, (senha_prov IS NOT NULL) AS senha_provisoria FROM clientes WHERE id=?', [id]);
     if (!cli) throw erro(404, 'Cliente não encontrado.');
-    const area = cli.bairro ? await bairroAtendido(cli.bairro) : { distrito: null, atendido: null };
+    const area = cli.bairro || cli.lat != null ? await bairroAtendido(cli.bairro, cli.lat, cli.lng) : { distrito: null, atendido: null };
     const [pets, contratos, visitas, pagamentos, avaliacoes] = await Promise.all([
       db.all('SELECT * FROM pets WHERE cliente_id=? ORDER BY ativo DESC, id', [id]),
       db.all('SELECT * FROM contratos WHERE cliente_id=? ORDER BY id DESC', [id]),
@@ -170,6 +217,94 @@ module.exports = function (c) {
   app.post('/api/admin/clientes/:id/pets', auth, h(async (req, res) => { const r = await salvarPetAdmin(req, null, Number(req.params.id)); await auditar(req, 'Cadastrou um pet pelo painel', r.nome); res.json(r); }));
 
   // ------------------------------------------------ contratos
+  // ------------------------------------------------ (v4) pedidos em análise (caem no perfil certo)
+  const NOMES_EQ = async () => Object.fromEntries((await db.all('SELECT id, nome, cor, foto FROM equipe')).map((e) => [e.id, e]));
+  app.get('/api/admin/pedidos', auth, h(async (req, res) => {
+    const perfil = Number(req.query.perfil) || null; const st = ['em_analise', 'recusado'].includes(req.query.status) ? req.query.status : 'em_analise';
+    const l = await db.all(`SELECT k.*, k.inicio::text AS inicio, c.nome AS cliente, c.foto AS cliente_foto, c.telefone, c.bairro, c.rua, c.numero, c.como_entrar,
+        (SELECT json_agg(json_build_object('id', p.id, 'nome', p.nome, 'especie', p.especie, 'foto', p.foto, 'mordeu', p.mordeu, 'remedios', p.remedios) ORDER BY p.id) FROM pets p WHERE p.id IN (SELECT jsonb_array_elements_text(k.pets)::int)) AS pets_info
+      FROM contratos k JOIN clientes c ON c.id=k.cliente_id WHERE k.status=? ${perfil ? 'AND (k.cuidador_id=? OR k.cuidador2_id=?)' : ''} ORDER BY k.inicio, k.id LIMIT 200`, perfil ? [st, perfil, perfil] : [st]);
+    const eq = await NOMES_EQ();
+    // conflitos: o responsável já tem visita nesse dia e horário?
+    for (const k of l) {
+      const ag = ((k.detalhe || {}).casa || (k.detalhe || {}).passeio || {}).agenda || [];
+      const ids = [k.cuidador_id, k.cuidador2_id].filter(Boolean);
+      k.conflitos = ids.length && ag.length ? (await db.all(`SELECT v.data::text AS data, v.horario, e.nome FROM visitas v JOIN equipe e ON e.id IN (v.cuidador_id, v.cuidador2_id)
+        WHERE v.status IN ('agendada','em_andamento') AND e.id = ANY(?::int[]) AND v.data = ANY(?::date[]) LIMIT 10`, [ids, [...new Set(ag.map((a) => a.data))]])) : [];
+      k.responsaveis = ids.map((id) => eq[id]).filter(Boolean);
+      k.sugestao = (((k.detalhe || {}).sugestao) || []).map((id) => eq[id]).filter(Boolean);
+    }
+    res.json(l);
+  }));
+  async function pedidoAberto(id) { const k = await db.get('SELECT * FROM contratos WHERE id=?', [Number(id)]); if (!k) throw erro(404, 'Pedido não encontrado.'); if (k.status !== 'em_analise') throw erro(400, 'Este pedido já foi respondido.'); return k; }
+  async function idsEquipe(b) {
+    const ids = [b.cuidador_id, b.cuidador2_id].map((x) => (x ? Number(x) : null));
+    if (!ids[0]) throw erro(400, 'Escolha quem vai cuidar.');
+    if (ids[1] === ids[0]) ids[1] = null;
+    const ok = await db.all('SELECT id FROM equipe WHERE ativo AND id = ANY(?::int[])', [ids.filter(Boolean)]);
+    if (ok.length !== ids.filter(Boolean).length) throw erro(400, 'Escolha alguém ativo da equipe.');
+    return ids;
+  }
+  // (v4.1) escala: o dia de cada perfil em fatias de horário; um toque fecha ou abre (o site atualiza na hora)
+  const DIA = /^\d{4}-\d{2}-\d{2}$/, HHR = /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/;
+  const idPerfil = async (x) => { if (x == null || x === '' || x === 'todos') return null; const e = await db.get('SELECT id FROM equipe WHERE id=? AND ativo', [Number(x)]); if (!e) throw erro(400, 'Perfil não encontrado.'); return e.id; };
+  app.get('/api/admin/escala/dia', auth, h(async (req, res) => {
+    if (!DIA.test(req.query.data || '')) throw erro(400, 'Data inválida.'); res.json(await c.Escala.diaPainel(await idPerfil(req.query.perfil), req.query.data));
+  }));
+  app.get('/api/admin/escala/mes', auth, h(async (req, res) => {
+    const de = DIA.test(req.query.de || '') ? req.query.de : hoje(); const id = await idPerfil(req.query.perfil);
+    const ate = Precos.somaDias(de, 41); const occ = await c.Escala.ocupacao(de, ate); const E = await c.Escala.conf(); const out = [];
+    for (let i = 0; i < 42; i++) { const d = Precos.somaDias(de, i); const l = id ? [...((occ.todos || {})[d] || []), ...((occ[String(id)] || {})[d] || [])] : Object.values(occ).flatMap((o) => o[d] || []);
+      out.push({ data: d, trabalha: !!(E.dias[new Date(d + 'T12:00:00Z').getUTCDay()] || {}).ativo, visitas: new Set(l.filter((o) => o.rotulo === 'visita').map((o) => o.visita_id)).size,
+        pedidos: new Set(l.filter((o) => o.rotulo === 'pedido').map((o) => o.pedido_id)).size, fechado: l.some((o) => o.rotulo === 'fechado' && o.dia_todo), horas_fechadas: l.filter((o) => o.rotulo === 'fechado' && !o.dia_todo).length }); }
+    res.json(out);
+  }));
+  app.post('/api/admin/escala/fechar', auth, h(async (req, res) => {
+    const b = req.body || {}; if (!DIA.test(b.data || '')) throw erro(400, 'Data inválida.'); const id = await idPerfil(b.perfil);
+    if (b.dia_todo) { await db.run('DELETE FROM escala_bloqueios WHERE data=? AND cuidador_id IS NOT DISTINCT FROM ?', [b.data, id]);
+      await db.run('INSERT INTO escala_bloqueios (cuidador_id, data, motivo) VALUES (?,?,?)', [id, b.data, txt(b.motivo, 120)]); }
+    else { if (!HHR.test(b.de || '') || !HHR.test(b.ate || '') || b.de >= b.ate) throw erro(400, 'Horário inválido.');
+      await db.run('INSERT INTO escala_bloqueios (cuidador_id, data, de, ate, motivo) VALUES (?,?,?,?,?)', [id, b.data, b.de, b.ate, txt(b.motivo, 120)]); }
+    await auditar(req, 'Fechou na escala', `${b.data.split('-').reverse().join('/')} ${b.dia_todo ? 'dia todo' : b.de + '–' + b.ate}`); res.json({ ok: true });
+  }));
+  app.post('/api/admin/escala/abrir', auth, h(async (req, res) => {
+    const b = req.body || {}; if (!DIA.test(b.data || '')) throw erro(400, 'Data inválida.'); const id = await idPerfil(b.perfil);
+    if (b.bloqueio_id) await db.run('DELETE FROM escala_bloqueios WHERE id=?', [Number(b.bloqueio_id)]);
+    else if (b.dia_todo) await db.run('DELETE FROM escala_bloqueios WHERE data=? AND cuidador_id IS NOT DISTINCT FROM ?', [b.data, id]);
+    else if (HHR.test(b.de || '') && HHR.test(b.ate || '')) await db.run('DELETE FROM escala_bloqueios WHERE data=? AND cuidador_id IS NOT DISTINCT FROM ? AND de < ? AND ate > ?', [b.data, id, b.ate, b.de]);
+    await auditar(req, 'Abriu na escala', b.data.split('-').reverse().join('/')); res.json({ ok: true });
+  }));
+  app.put('/api/admin/pedidos/:id/responsavel', auth, h(async (req, res) => {
+    const k = await pedidoAberto(req.params.id); const [a, b2] = await idsEquipe(req.body || {});
+    await db.run("UPDATE contratos SET cuidador_id=?, cuidador2_id=?, detalhe=jsonb_set(COALESCE(detalhe,'{}'::jsonb), '{decidido}', 'true') WHERE id=?", [a, b2, k.id]);
+    const eq = await NOMES_EQ(); await auditar(req, 'Passou o pedido #' + k.id, [a, b2].filter(Boolean).map((x) => (eq[x] || {}).nome).join(' + ')); res.json({ ok: true });
+  }));
+  app.post('/api/admin/pedidos/:id/aceitar', auth, h(async (req, res) => {
+    const k = await pedidoAberto(req.params.id); const b = req.body || {}; const [a, b2] = await idsEquipe({ cuidador_id: b.cuidador_id || k.cuidador_id, cuidador2_id: 'cuidador2_id' in b ? b.cuidador2_id : k.cuidador2_id });
+    const r = await db.tx(async (t) => {
+      const ct = await t.get("UPDATE contratos SET cuidador_id=?, cuidador2_id=?, status='aguardando_pagamento', analisado_em=NOW(), atualizado_em=NOW() WHERE id=? AND status='em_analise' RETURNING *", [a, b2, k.id]);
+      if (!ct) throw erro(400, 'Este pedido já foi respondido.');
+      const ciclo = await criarCiclo(t, ct, String(ct.inicio).slice(0, 10));
+      const cup = (ct.detalhe || {}).cupom;
+      if (cup && c.validarCupom) { try { const v = await c.validarCupom(cup, ct.cliente_id, 'cuidado', Number(ct.valor_total)); await t.run('UPDATE pagamentos SET valor=GREATEST(0, valor - ?), cupom=?, desconto=? WHERE id=?', [v.desconto, v.cupom.codigo, v.desconto, ciclo.restante_id || ciclo.pagamento_id]); await c.usarCupom(t, v.cupom.id); } catch (e) { /* cupom venceu no meio do caminho: segue sem */ } }
+      return { ct, pagamento_id: ciclo.pagamento_id, restante_id: ciclo.restante_id || null, entrada: ciclo.entrada, restante_vence: ciclo.restante_vence };
+    });
+    const eq = await NOMES_EQ(); const quem = [a, b2].filter(Boolean).map((x) => (eq[x] || {}).nome).filter(Boolean).join(' e ');
+    const br = (v) => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+    notificar(k.cliente_id, 'Pedido aceito! 🎉', r.restante_id ? `Quem vai cuidar: ${quem}. Pague a entrada de ${br(r.entrada)} para confirmar; o restante vence em ${String(r.restante_vence).split('-').reverse().join('/')}.` : `Quem vai cuidar: ${quem}. Pague pelo Pix ou TED para confirmar.`, '#/area/pagar/' + r.pagamento_id);
+    await auditar(req, 'Aceitou o pedido #' + k.id, quem);
+    // (v4.7) "pedir freelancer na Rodrigues" junto com o aceite: vai para as visitas deste pedido
+    let rodrigues = null;
+    if (b.rodrigues && c.Ponte && req.usuario.papel === 'dono') { try { const s = await c.Ponte.criar(req, { contrato_id: k.id, ...b.rodrigues }); const s2 = await c.Ponte.enviar(s.id); rodrigues = { id: s2.id, status: s2.status, ligada: c.Ponte.ligada() }; } catch (e) { rodrigues = { erro: e.message }; } }
+    res.json({ ok: true, pagamento_id: r.pagamento_id, rodrigues });
+  }));
+  app.post('/api/admin/pedidos/:id/recusar', auth, h(async (req, res) => {
+    const k = await pedidoAberto(req.params.id); const motivo = txt((req.body || {}).motivo, 300) || 'Não temos agenda para esses dias.';
+    await db.run("UPDATE contratos SET status='recusado', motivo_recusa=?, analisado_em=NOW(), atualizado_em=NOW() WHERE id=?", [motivo, k.id]);
+    notificar(k.cliente_id, 'Não conseguimos atender esse pedido', motivo + ' Fale com a gente pela conversa para achar outro dia.', '#/area/conversa');
+    await auditar(req, 'Recusou o pedido #' + k.id, motivo); res.json({ ok: true });
+  }));
+
   app.get('/api/admin/contratos', auth, h(async (req, res) => {
     const st = String(req.query.status || ''); const p = []; let onde = '1=1'; if (st) { onde = 'k.status=?'; p.push(st); }
     res.json(await db.all(`SELECT k.*, k.inicio::text AS inicio, c.nome AS cliente, c.foto AS cliente_foto, c.bairro, e.nome AS cuidador,
@@ -184,6 +319,7 @@ module.exports = function (c) {
     const ST = ['aguardando_pagamento', 'ativo', 'pausado', 'concluido', 'cancelado'];
     await db.tx(async (t) => {
       if ('cuidador_id' in b) { const cid = b.cuidador_id ? Number(b.cuidador_id) : null; await t.run('UPDATE contratos SET cuidador_id=? WHERE id=?', [cid, id]); await t.run("UPDATE visitas SET cuidador_id=? WHERE contrato_id=? AND status='agendada' AND data>=?", [cid, id, hoje()]); }
+      if ('cuidador2_id' in b) { const cid = b.cuidador2_id ? Number(b.cuidador2_id) : null; await t.run('UPDATE contratos SET cuidador2_id=? WHERE id=?', [cid, id]); await t.run("UPDATE visitas SET cuidador2_id=? WHERE contrato_id=? AND status='agendada' AND data>=?", [cid, id, hoje()]); }
       if ('obs' in b) await t.run('UPDATE contratos SET obs=? WHERE id=?', [txt(b.obs, 800), id]);
       if (b.status && ST.includes(b.status) && b.status !== k.status) {
         await t.run('UPDATE contratos SET status=?, atualizado_em=NOW() WHERE id=?', [b.status, id]);
@@ -223,19 +359,19 @@ module.exports = function (c) {
   // ------------------------------------------------ agenda / visitas
   app.get('/api/admin/visitas', auth, h(async (req, res) => {
     const de = /^\d{4}-\d{2}-\d{2}$/.test(req.query.de || '') ? req.query.de : hoje(); const ate = /^\d{4}-\d{2}-\d{2}$/.test(req.query.ate || '') ? req.query.ate : Precos.somaDias(de, 6);
-    const p = [de, ate]; let extra = ''; if (req.query.cuidador) { extra = ' AND v.cuidador_id=?'; p.push(Number(req.query.cuidador)); }
-    res.json(await db.all(`SELECT v.*, v.data::text AS data, c.nome AS cliente, c.foto AS cliente_foto, c.bairro, c.rua, c.numero, c.lat, c.lng, c.como_entrar, c.telefone,
-        e.nome AS cuidador, e.cor AS cuidador_cor,
+    const p = [de, ate]; let extra = ''; if (req.query.cuidador) { extra = ' AND (v.cuidador_id=? OR v.cuidador2_id=?)'; p.push(Number(req.query.cuidador), Number(req.query.cuidador)); }
+    res.json(semLocalEquipe(req, await db.all(`SELECT v.*, v.data::text AS data, c.nome AS cliente, c.foto AS cliente_foto, c.bairro, c.rua, c.numero, c.lat, c.lng, c.como_entrar, c.telefone,
+        e.nome AS cuidador, e.cor AS cuidador_cor, e2.nome AS cuidador2, e2.cor AS cuidador2_cor,
         (SELECT json_agg(json_build_object('id', p.id, 'nome', p.nome, 'especie', p.especie, 'foto', p.foto)) FROM pets p WHERE p.cliente_id=c.id AND p.ativo) AS pets
-      FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e ON e.id=v.cuidador_id
-      WHERE v.data BETWEEN ? AND ? ${extra} ORDER BY v.data, CASE v.horario WHEN 'manha' THEN 1 WHEN 'tarde' THEN 2 ELSE 3 END, v.id`, p));
+      FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e ON e.id=v.cuidador_id LEFT JOIN equipe e2 ON e2.id=v.cuidador2_id
+      WHERE v.data BETWEEN ? AND ? ${extra} ORDER BY v.data, CASE v.horario WHEN 'manha' THEN '08:00' WHEN 'tarde' THEN '13:00' WHEN 'noite' THEN '18:00' ELSE v.horario END, v.id`, p)));
   }));
   app.get('/api/admin/visitas/:id', auth, h(async (req, res) => {
     const v = await db.get(`SELECT v.*, v.data::text AS data, c.nome AS cliente, c.foto AS cliente_foto, c.telefone, c.rua, c.numero, c.complemento, c.bairro, c.lat, c.lng, c.como_entrar, c.observacoes, e.nome AS cuidador
       FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e ON e.id=v.cuidador_id WHERE v.id=?`, [Number(req.params.id)]);
     if (!v) throw erro(404, 'Visita não encontrada.');
     const pets = await db.all('SELECT * FROM pets WHERE cliente_id=? AND ativo', [v.cliente_id]);
-    res.json({ ...v, pets });
+    res.json(semLocalEquipe(req, { ...v, pets }));
   }));
   app.post('/api/admin/visitas', auth, h(async (req, res) => {
     const b = req.body || {}; const cli = await db.get('SELECT id, nome FROM clientes WHERE id=?', [Number(b.cliente_id)]); if (!cli) throw erro(400, 'Escolha o cliente.');
@@ -270,9 +406,17 @@ module.exports = function (c) {
   }));
   app.post('/api/admin/visitas/:id/checkout', auth, h(async (req, res) => {
     const id = Number(req.params.id), b = req.body || {}; const v = await db.get('SELECT * FROM visitas WHERE id=?', [id]); if (!v) throw erro(404, 'Visita não encontrada.');
+    // (v4.3) ponto: a saída respeita o fim do horário (ou registra o motivo)
+    if (v.status !== 'feita') { const PC = Object.assign({ saida_antes_min: 5 }, (await cfg('ponto')) || {}); const LEG = { manha: ['08:00', 60], tarde: ['13:00', 60], noite: ['18:00', 60] };
+      const [h0, d0] = LEG[v.horario] || [v.horario, 60]; const mm = /^(\d\d):(\d\d)$/.exec(h0 || ''); const sp = new Date(Date.now() - 3 * 3600e3);
+      if (mm && String(v.data instanceof Date ? v.data.toISOString() : v.data).slice(0, 10) === sp.toISOString().slice(0, 10)) {
+        const falta = Number(mm[1]) * 60 + Number(mm[2]) + (Number(v.duracao_min) || d0) - (sp.getUTCHours() * 60 + sp.getUTCMinutes());
+        if (falta > Number(PC.saida_antes_min) && !b.forcar) throw erro(409, `Ainda faltam ${falta} min para o fim do horário. Cumpra o horário ou informe o motivo da saída antecipada.`);
+        if (falta > Number(PC.saida_antes_min)) await db.run('UPDATE visitas SET ponto_obs=? WHERE id=?', [`Saiu ${falta} min antes: ${txt(b.motivo, 200) || 'sem motivo'}`, id]); } }
     const fotos = (Array.isArray(b.fotos) ? b.fotos : []).map(Number).filter(Boolean).slice(0, 12);
     if (fotos.length) await db.run("UPDATE arquivos SET dono_tipo='cliente', dono_id=? WHERE id = ANY(?::int[])", [v.cliente_id, fotos]);   // o cliente passa a ver as fotos
-    const tarefas = (Array.isArray(b.tarefas) ? b.tarefas : []).slice(0, 20).map((x) => ({ t: String(x.t || '').slice(0, 60), ok: !!x.ok })).filter((x) => x.t);
+    let tarefas = (Array.isArray(b.tarefas) ? b.tarefas : []).slice(0, 20).map((x) => ({ t: String(x.t || '').slice(0, 60), ok: !!x.ok })).filter((x) => x.t);
+    if (Array.isArray(v.rotina) && v.rotina.length) tarefas = v.rotina.map((x) => ({ t: String(x.t || '').slice(0, 80), ok: !!x.ok }));   // (v4.4) rotina ao vivo
     await db.run(`UPDATE visitas SET status='feita', checkout_em=NOW(), checkout_lat=?, checkout_lng=?, checkin_em=COALESCE(checkin_em, NOW()), relatorio=?, comeu=?, passeio_min=?, humor=?, recado=?, fotos=?, tarefas=?,
       cuidador_id=COALESCE(cuidador_id, ?) WHERE id=?`, [num(b.lat), num(b.lng), txt(b.relatorio, 2000), txt(b.comeu, 100), b.passeio_min ? Math.min(600, Number(b.passeio_min) || 0) : null, txt(b.humor, 60), txt(b.recado, 1000), JSON.stringify(fotos), JSON.stringify(tarefas), req.usuario.id, id]);
     if (v.status !== 'feita') await c.aoConcluirVisita(v).catch(() => {});
@@ -290,7 +434,8 @@ module.exports = function (c) {
   app.post('/api/admin/pagamentos/:id/confirmar', auth, h(async (req, res) => {
     const p = await db.get('SELECT * FROM pagamentos WHERE id=?', [Number(req.params.id)]); if (!p) throw erro(404, 'Pagamento não encontrado.');
     if (p.status === 'pago') return res.json({ ok: true });
-    await db.run("UPDATE pagamentos SET status='pago', pago_em=NOW() WHERE id=?", [p.id]);
+    const forma = ['pix', 'ted', 'dinheiro'].includes((req.body || {}).forma) ? req.body.forma : (p.forma || 'pix');
+    await db.run("UPDATE pagamentos SET status='pago', pago_em=NOW(), forma=? WHERE id=?", [forma, p.id]);
     if (p.contrato_id) await db.run("UPDATE contratos SET status='ativo', atualizado_em=NOW() WHERE id=? AND status='aguardando_pagamento'", [p.contrato_id]);
     notificar(p.cliente_id, 'Pagamento confirmado ✅', `Recebemos R$ ${Number(p.valor).toFixed(2).replace('.', ',')}. Obrigado!`, p.pedido_id ? '#/loja/pedidos' : '#/area/pagamentos');
     await c.aoPagar(p).catch((e) => console.error('aoPagar', e.message));
@@ -367,10 +512,12 @@ module.exports = function (c) {
 
   // ------------------------------------------------ configurações e site (tudo editável)
   app.get('/api/admin/config', auth, h(async (req, res) => {
-    res.json({ site: await cfg('site'), planos: await cfg('planos'), geral: await cfg('geral'), pix: await cfg('pix'), loja: await cfg('loja'), fidelidade: await cfg('fidelidade'), tarefas: await cfg('tarefas') });
+    const R = await c.Distribuicao.regras();
+    res.json({ site: await cfg('site'), planos: await cfg('planos'), geral: await cfg('geral'), pix: await cfg('pix'), loja: await cfg('loja'), fidelidade: await cfg('fidelidade'), tarefas: await cfg('tarefas'), escala: await c.Escala.conf(), pagamento: await cfg('pagamento'),
+      distribuicao: { caes: R.caes, gatos: R.gatos, misto: R.misto, dupla: R.dupla, decide: ((await cfg('distribuicao')) || {}).decide === 'auto' ? 'auto' : 'tutu' }, feriados: [...Precos.feriados(new Date().getFullYear()), ...Precos.feriados(new Date().getFullYear() + 1)] });
   }));
   app.put('/api/admin/config/:chave', auth, h(async (req, res) => {
-    const k = req.params.chave; if (!['site', 'planos', 'geral', 'pix', 'loja', 'fidelidade', 'tarefas'].includes(k)) throw erro(404, 'Configuração não encontrada.');
+    const k = req.params.chave; if (!['site', 'planos', 'geral', 'pix', 'loja', 'fidelidade', 'tarefas', 'distribuicao', 'escala', 'pagamento'].includes(k)) throw erro(404, 'Configuração não encontrada.');
     let v = req.body || {};
     if (k === 'pix' && v.chave) {
       const d = so(v.chave); if ((v.tipo === 'cpf' && !validarCPF(d))) throw erro(400, 'CPF da chave Pix inválido.');
@@ -379,16 +526,55 @@ module.exports = function (c) {
     if (k === 'planos') {
       const P = v.precos || {}; for (const x of ['visita_cao', 'visita_gato', 'segunda_visita', 'pet_adicional']) if (!(Number(P[x]) >= 0)) throw erro(400, 'Preço inválido: ' + x);
       if (!Array.isArray(v.planos) || !v.planos.length) throw erro(400, 'Deixe pelo menos um plano.');
+      // (v4) cuidado em casa, passeio por hora, extras e datas festivas
+      const num = (x, nome, max) => { if (!(Number(x) >= 0 && Number(x) <= (max || 100000))) throw erro(400, 'Valor inválido: ' + nome); return Number(x); };
+      if (v.casa) { const K = v.casa; K.valor_hora = { cao: num((K.valor_hora || {}).cao, 'hora do cão'), gato: num((K.valor_hora || {}).gato, 'hora do gato') };
+        K.valor_hora_festivo = { cao: num((K.valor_hora_festivo || {}).cao, 'hora festiva do cão'), gato: num((K.valor_hora_festivo || {}).gato, 'hora festiva do gato') };
+        if (K.saida_cao) K.saida_cao.valor = num(K.saida_cao.valor, 'saída do cão');
+        K.horas = [...new Set((K.horas || []).map(Number).filter((x) => x >= 1 && x <= 24))].sort((a, b) => a - b); if (!K.horas.length) throw erro(400, 'Cuidado em casa: deixe pelo menos uma opção de horas.');
+        K.periodos = (K.periodos || []).filter((x) => x && x.id && Number(x.dias) >= 1 && Number(x.dias) <= 90).map((x) => ({ id: String(x.id).slice(0, 20), nome: txt(x.nome, 30) || x.id, dias: Math.round(Number(x.dias)) })); if (!K.periodos.length) throw erro(400, 'Cuidado em casa: deixe pelo menos um período.');
+        K.grupos = (K.grupos || []).filter((g) => Number(g.pets) >= 1).map((g) => ({ ...g, pets: Math.round(Number(g.pets)), nome: txt(g.nome, 40) || ('Plano ' + g.pets), profissionais: Number(g.profissionais) >= 2 ? 2 : 1, texto: txt(g.texto, 140) })); if (!K.grupos.length) throw erro(400, 'Deixe pelo menos um plano por quantidade de pets.');
+        K.max_pets = Math.max(1, Math.min(10, Math.round(Number(K.max_pets) || 5)));
+        const VD = K.visitas_dia || {}; const mx = Math.max(1, Math.min(6, Math.round(Number(VD.max) || 3))); K.visitas_dia = { min: Math.max(1, Math.min(mx, Math.round(Number(VD.min) || 2))), max: mx, padrao: Math.max(1, Math.min(6, Math.round(Number(VD.padrao) || 2))), texto: txt(VD.texto, 240) }; }
+      if (v.passeio_hora) { const S = v.passeio_hora; S.valor_hora = num(S.valor_hora, 'hora do passeio'); S.valor_hora_festivo = num(S.valor_hora_festivo ?? S.valor_hora, 'hora festiva do passeio');
+        S.horas = [...new Set((S.horas || []).map(Number).filter((x) => x >= 0.5 && x <= 6))]; if (S.ativo && !S.horas.length) throw erro(400, 'Passeio: deixe pelo menos uma duração.');
+        S.semanas = [...new Set((S.semanas || []).map(Number).filter((x) => x >= 1 && x <= 12))].sort((a, b) => a - b); if (S.ativo && !S.semanas.length) throw erro(400, 'Passeio: deixe pelo menos uma opção de semanas.'); }
+      if (v.extras) { const I = v.extras.itens_nossos || {}; I.valor_cao = num(I.valor_cao, 'item do cão'); I.valor_gato = num(I.valor_gato, 'item do gato'); const BA = v.extras.banho || {}; BA.valor = num(BA.valor || 0, 'banho'); if (BA.ativo && !(BA.valor > 0)) throw erro(400, 'Banho: coloque o valor antes de ligar.'); }
+      if (v.festivas) { const D = /^\d{4}-\d{2}-\d{2}$/; v.festivas.extras = (v.festivas.extras || []).filter((x) => D.test(x.de || '')).map((x) => ({ de: x.de, ate: D.test(x.ate || '') && x.ate >= x.de ? x.ate : x.de, nome: txt(x.nome, 40) || 'Data festiva' })).slice(0, 60);
+        v.festivas.ignorar = (v.festivas.ignorar || []).filter((x) => D.test(x)).slice(0, 60); }
       if (v.passeio) { if (v.passeio.ativo && (!(v.passeio.duracoes || []).length || !(v.passeio.pacotes || []).length)) throw erro(400, 'Passeio: deixe pelo menos uma duração e um pacote (ou desligue o passeio).'); for (const d of v.passeio.duracoes || []) if (!(Number(d.min) > 0 && Number(d.preco) >= 0)) throw erro(400, 'Passeio: duração ou preço inválido.'); for (const x of v.passeio.pacotes || []) if (!(Number(x.passeios) > 0)) throw erro(400, 'Passeio: pacote inválido.'); }
       for (const p of v.planos) { if (!p.id || !p.nome) throw erro(400, 'Todo plano precisa de nome.'); if (!(Number(p.visitas) > 0)) throw erro(400, `Plano ${p.nome}: número de visitas inválido.`); if (!(Number(p.desconto) >= 0 && Number(p.desconto) < 90)) throw erro(400, `Plano ${p.nome}: desconto inválido.`); }
     }
     if (JSON.stringify(v).length > 200000) throw erro(400, 'Conteúdo grande demais.');
+    if (k === 'pagamento') {
+      const T = v.ted || {}; const SN = v.sinal || {}; const R = v.recibo || {}; const F = v.formas || {};
+      const ted = { banco: txt(T.banco, 60), agencia: txt(T.agencia, 12), conta: txt(T.conta, 24), tipo: txt(T.tipo, 30) || 'Conta corrente', titular: txt(T.titular, 80), documento: txt(T.documento, 20) };
+      if (F.ted && !(ted.banco && ted.agencia && ted.conta && ted.titular)) throw erro(400, 'Para aceitar TED, preencha banco, agência, conta e titular.');
+      const pct = Math.round(Number(SN.pct)); if (SN.ativo && !(pct >= 10 && pct <= 90)) throw erro(400, 'Entrada: escolha de 10% a 90%.');
+      if (!F.pix && !F.ted) throw erro(400, 'Deixe pelo menos uma forma de pagamento (Pix ou TED).');
+      v = { texto: txt(v.texto, 200), formas: { pix: !!F.pix, ted: !!F.ted }, ted,
+        sinal: { ativo: !!SN.ativo, a_partir_dias: Math.max(2, Math.min(60, Math.round(Number(SN.a_partir_dias) || 5))), pct: SN.ativo ? pct : (pct >= 10 && pct <= 90 ? pct : 50), restante: ['inicio', 'meio', 'fim'].includes(SN.restante) ? SN.restante : 'meio' },
+        recibo: { emissor: txt(R.emissor, 80), documento: txt(R.documento, 20), endereco: txt(R.endereco, 120), cidade: txt(R.cidade, 60) || 'São Paulo', assinatura: txt(R.assinatura, 60), mensagem: txt(R.mensagem, 120) } };
+    }
+    if (k === 'escala') {
+      const HH = /^([01]\d|2[0-3]):[0-5]\d$/; const dias = {};
+      for (let i = 0; i < 7; i++) { const d = (v.dias || {})[i] || {}; const de = HH.test(d.de || '') ? d.de : '07:00', ate = HH.test(d.ate || '') || d.ate === '24:00' ? d.ate : '22:00';
+        if (d.ativo && de >= ate) throw erro(400, `${['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][i]}: o fim precisa ser depois do começo.`); dias[i] = { ativo: !!d.ativo, de, ate }; }
+      const per = (Array.isArray(v.periodos) && v.periodos.length ? v.periodos : c.Escala.PADRAO.periodos).slice(0, 4).map((p, i) => ({ id: String(p.id || 'p' + i).replace(/[^a-z0-9_-]/gi, '').slice(0, 16) || 'p' + i, nome: txt(p.nome, 20) || 'Período', de: HH.test(p.de || '') ? p.de : '00:00', ate: HH.test(p.ate || '') || p.ate === '24:00' ? p.ate : '24:00' }));
+      for (const p of per) if (p.de >= (p.ate === '24:00' ? '24:00' : p.ate)) throw erro(400, `Período ${p.nome}: o fim precisa ser depois do começo.`);
+      const n = (x, a, b, d) => { const y = Number(x); return y >= a && y <= b ? y : d; };
+      const DS = v.deslocamento || {}; const nn = (x, a, b, d) => { const y = Number(x); return isFinite(y) && y >= a && y <= b ? y : d; };
+      const desl = { ativo: DS.ativo !== false, velocidade_kmh: nn(DS.velocidade_kmh, 5, 60, 18), fator_ruas: nn(DS.fator_ruas, 1, 2.5, 1.4), folga_min: nn(DS.folga_min, 0, 60, 10), mesmo_distrito_min: nn(DS.mesmo_distrito_min, 0, 120, 15), mesma_zona_min: nn(DS.mesma_zona_min, 0, 180, 35), outra_zona_min: nn(DS.outra_zona_min, 0, 240, 60) };
+      v = { deslocamento: desl, dias, periodos: per, passo_min: [15, 30, 60, 90, 120].includes(Number(v.passo_min)) ? Number(v.passo_min) : 60, intervalo_min: n(v.intervalo_min, 0, 180, 30), antecedencia_horas: n(v.antecedencia_horas, 0, 72, 3), dias_a_frente: n(v.dias_a_frente, 7, 62, 60) };
+    }
+    if (k === 'distribuicao') { const ids = (await db.all('SELECT id FROM equipe WHERE ativo')).map((x) => x.id); const ok = (x) => (ids.includes(Number(x)) ? Number(x) : null);
+      v = { caes: ok(v.caes), gatos: ok(v.gatos), misto: ok(v.misto), dupla: (Array.isArray(v.dupla) ? v.dupla : []).map(ok).filter(Boolean).slice(0, 2), decide: v.decide === 'auto' ? 'auto' : 'tutu' }; }
     if (k === 'fidelidade') {
       for (const x of ['por_visita', 'por_real_loja', 'resgate_pontos', 'resgate_valor', 'bonus_indicacao', 'bonus_aniversario', 'validade_cupom_dias', 'cashback_loja', 'uso_max_pct', 'uso_minimo_reais']) if (v[x] != null && !(Number(v[x]) >= 0)) throw erro(400, 'Número inválido: ' + x);
       if (v.valor_patinha != null && !(Number(v.valor_patinha) >= 0.01 && Number(v.valor_patinha) <= 10)) throw erro(400, 'Valor da patinha: entre R$ 0,01 e R$ 10.');
-      if (Number(v.uso_max_pct) > 50) throw erro(400, 'O cashback pode pagar no máximo 50% do pedido (para a lojinha sempre ter lucro).');
-      if (Number(v.cashback_loja) > 20) throw erro(400, 'Cashback da lojinha: no máximo 20%.');
-      for (const [pl, pct] of Object.entries(v.cashback_planos || {})) if (!(Number(pct) >= 0 && Number(pct) <= 20)) throw erro(400, `Cashback do plano ${pl}: de 0% a 20%.`);
+      if (Number(v.uso_max_pct) > 50) throw erro(400, 'As patinhas podem cobrir no máximo 50% do pedido (para a lojinha sempre ter lucro).');
+      if (Number(v.cashback_loja) > 20) throw erro(400, 'Patinhas da lojinha: no máximo 20%.');
+      for (const [pl, pct] of Object.entries(v.cashback_planos || {})) if (!(Number(pct) >= 0 && Number(pct) <= 20)) throw erro(400, `Patinhas do plano ${pl}: de 0% a 20%.`);
       if (v.niveis != null) { if (!Array.isArray(v.niveis) || !v.niveis.length || v.niveis.length > 8) throw erro(400, 'Deixe de 1 a 8 níveis.');
         v.niveis = v.niveis.map((n, i) => ({ id: String(n.id || 'n' + i).replace(/[^a-z0-9_-]/gi, '').slice(0, 20) || 'n' + i, nome: txt(n.nome, 24) || 'Nível ' + (i + 1), pedidos: Math.max(0, Math.round(Number(n.pedidos) || 0)), bonus: Math.max(0, Math.min(200, Number(n.bonus) || 0)), cor: /^#[0-9a-f]{6}$/i.test(n.cor || '') ? n.cor : '#C98B5B', beneficio: txt(n.beneficio, 120) || '' }))
           .sort((a, b) => a.pedidos - b.pedidos); v.niveis[0].pedidos = 0; }
@@ -396,17 +582,17 @@ module.exports = function (c) {
     if (k === 'geral' && v.site_url != null) { v.site_url = String(v.site_url).trim(); if (v.site_url && !/^https:\/\/[^\s<>"']+$/i.test(v.site_url)) throw erro(400, 'Endereço do site: comece com https:// (ex.: https://toca-pet.pages.dev).'); }
     if (k === 'loja') { if (!(Number(v.taxa_entrega || 0) >= 0) || !(Number(v.pedido_minimo || 0) >= 0)) throw erro(400, 'Valor inválido.'); v.retirar = false; if (!v.entrega_na_visita && !v.entrega_endereco) throw erro(400, 'Deixe pelo menos um jeito de entrega ligado.'); }
     await salvarCfg(k, v);
-    await auditar(req, 'Editou: ' + { site: 'conteúdo do site', planos: 'planos e preços', geral: 'configurações gerais', pix: 'Pix', loja: 'lojinha', fidelidade: 'patinhas', tarefas: 'checklist da visita' }[k], k === 'loja' ? (v.visivel ? 'lojinha ligada no site' : 'lojinha desligada do site') : null);
+    await auditar(req, 'Editou: ' + { site: 'conteúdo do site', planos: 'planos e preços', geral: 'configurações gerais', pix: 'Pix', loja: 'lojinha', fidelidade: 'patinhas', tarefas: 'checklist da visita', escala: 'escala de horários', distribuicao: 'distribuição dos pedidos' }[k], k === 'loja' ? (v.visivel ? 'lojinha ligada no site' : 'lojinha desligada do site') : null);
     res.json(await cfg(k));
   }));
 
   // ------------------------------------------------ bairros atendidos
   app.get('/api/admin/bairros', auth, h(async (req, res) => {
-    const l = await db.all('SELECT * FROM bairros ORDER BY zona, nome');
-    const cli = await db.all("SELECT bairro FROM clientes WHERE bairro IS NOT NULL");
-    const conta = {}; for (const x of cli) { const d = Bairros.distritoDe(x.bairro); if (d) conta[d] = (conta[d] || 0) + 1; }
+    const l = await db.all('SELECT nome, zona, ativo, lat, lng, raio_m, apelidos, proprio FROM bairros ORDER BY zona, nome');
+    const cli = await db.all("SELECT bairro, lat, lng FROM clientes WHERE bairro IS NOT NULL OR lat IS NOT NULL");
+    const conta = {}; for (const x of cli) { const d = Bairros.distritoDe(x.bairro) || Bairros.porPonto(x.lat, x.lng); if (d) conta[d] = (conta[d] || 0) + 1; }
     const esp = await db.all('SELECT bairro FROM lista_espera WHERE NOT atendido'); const espera = {}; for (const x of esp) { const d = Bairros.distritoDe(x.bairro); if (d) espera[d] = (espera[d] || 0) + 1; }
-    res.json(l.map((b) => ({ ...b, clientes: conta[b.nome] || 0, espera: espera[b.nome] || 0 })));
+    res.json(l.map((b) => ({ ...b, raio_m: b.raio_m || 1500, clientes: conta[b.nome] || 0, espera: espera[b.nome] || 0 })));
   }));
   app.put('/api/admin/bairros', auth, h(async (req, res) => {
     const b = req.body || {}; const nomes = (Array.isArray(b.nomes) ? b.nomes : [b.nome]).filter(Boolean).map(String);
@@ -414,18 +600,72 @@ module.exports = function (c) {
     await db.run('UPDATE bairros SET ativo=? WHERE nome = ANY(?::text[])', [!!b.ativo, nomes]);
     await auditar(req, (b.ativo ? 'Ligou' : 'Desligou') + ' bairro', nomes.join(', ')); res.json({ ok: true });
   }));
+  // (v4.5) acrescentar / editar bairros marcando no mapa (ponto + raio + outros nomes que vêm no CEP)
+  const nomeBairro = (x) => String(x == null ? '' : x).replace(/[<>"]/g, '').replace(/\s+/g, ' ').trim();
+  const zonaOk = (x) => { const z = nomeBairro(x).slice(0, 40); if (z.length < 2) throw erro(400, 'Escolha a zona (ex.: Zona Sul).'); return z; };
+  const pontoOk = (b, obrigatorio) => {
+    if (b.lat == null || b.lat === '' || b.lng == null || b.lng === '') { if (obrigatorio) throw erro(400, 'Toque no mapa para marcar onde fica o bairro.'); return null; }
+    const lat = Number(b.lat), lng = Number(b.lng);
+    if (!isFinite(lat) || !isFinite(lng) || lat < -25.5 || lat > -22 || lng < -48.5 || lng > -44.5) throw erro(400, 'O ponto ficou fora da região de São Paulo. Marque de novo no mapa.');
+    return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+  };
+  const raioOk = (x) => Math.min(5000, Math.max(300, Math.round(Number(x) || 1500)));
+  const apelidosOk = (x) => Bairros.listaApelidos(Array.isArray(x) ? x.join(',') : x).map((a) => nomeBairro(a).slice(0, 60)).filter(Boolean).join(', ') || null;
+  const jaExiste = async (nome, menos) => { const t = Bairros.tirar(nome); const l = await db.all('SELECT nome FROM bairros'); return l.find((b) => Bairros.tirar(b.nome) === t && b.nome !== menos); };
+  app.get('/api/admin/bairros/procurar', auth, h(async (req, res) => {
+    const q = nomeBairro(req.query.q).slice(0, 120); if (q.length < 3) throw erro(400, 'Escreva o nome do bairro.');
+    const p = await geocodificar(/s[aã]o paulo|\bsp\b/i.test(q) ? q + ', Brasil' : q + ', São Paulo, SP, Brasil');
+    if (!p) throw erro(404, 'Não achei no mapa. Arraste o mapa e toque no lugar certo.');
+    res.json(p);
+  }));
+  app.post('/api/admin/bairros/novo', auth, h(async (req, res) => {
+    const b = req.body || {}; const nome = nomeBairro(b.nome).slice(0, 60);
+    if (nome.length < 2) throw erro(400, 'Escreva o nome do bairro.');
+    if (await jaExiste(nome)) throw erro(409, `"${nome}" já está na lista. Use o botão 📍 dele para marcar no mapa.`);
+    const zona = zonaOk(b.zona); const p = pontoOk(b, true);
+    await db.run('INSERT INTO bairros (nome, zona, ativo, lat, lng, raio_m, apelidos, proprio, atualizado_em) VALUES (?,?,?,?,?,?,?,TRUE,NOW())',
+      [nome, zona, b.ativo !== false, p.lat, p.lng, raioOk(b.raio_m), apelidosOk(b.apelidos)]);
+    await recarregarBairros(); await auditar(req, 'Acrescentou bairro', `${nome} (${zona})`);
+    res.json({ ok: true, nome });
+  }));
+  app.put('/api/admin/bairros/item', auth, h(async (req, res) => {
+    const b = req.body || {}; const atual = await db.get('SELECT * FROM bairros WHERE nome=?', [String(b.nome || '')]);
+    if (!atual) throw erro(404, 'Bairro não encontrado.');
+    const o = { raio_m: raioOk(b.raio_m), apelidos: apelidosOk(b.apelidos) };
+    const p = pontoOk(b, atual.proprio); o.lat = p ? p.lat : null; o.lng = p ? p.lng : null;
+    if (atual.proprio) {
+      o.zona = zonaOk(b.zona || atual.zona);
+      const novo = nomeBairro(b.novo_nome || atual.nome).slice(0, 60); if (novo.length < 2) throw erro(400, 'Escreva o nome do bairro.');
+      if (novo !== atual.nome && (await jaExiste(novo, atual.nome))) throw erro(409, `"${novo}" já está na lista.`);
+      o.nome = novo;
+    }
+    if ('ativo' in b) o.ativo = !!b.ativo;
+    const campos = Object.keys(o);
+    await db.run(`UPDATE bairros SET ${campos.map((k) => k + '=?').join(', ')}, atualizado_em=NOW() WHERE nome=?`, [...campos.map((k) => o[k]), atual.nome]);
+    await recarregarBairros(); await auditar(req, 'Editou bairro no mapa', o.nome && o.nome !== atual.nome ? `${atual.nome} → ${o.nome}` : atual.nome);
+    res.json({ ok: true, nome: o.nome || atual.nome });
+  }));
+  app.delete('/api/admin/bairros/item', auth, h(async (req, res) => {
+    const nome = String(req.query.nome || ''); const atual = await db.get('SELECT nome, proprio FROM bairros WHERE nome=?', [nome]);
+    if (!atual) throw erro(404, 'Bairro não encontrado.');
+    if (!atual.proprio) throw erro(400, 'Os distritos de São Paulo não podem ser apagados: é só desligar.');
+    await db.run('DELETE FROM bairros WHERE nome=? AND proprio', [nome]);
+    await recarregarBairros(); await auditar(req, 'Apagou bairro acrescentado', nome); res.json({ ok: true });
+  }));
 
   // ------------------------------------------------ equipe
-  app.get('/api/admin/equipe', auth, h(async (req, res) => res.json(await db.all(`SELECT ${EQUIPE_CAMPOS} FROM equipe ORDER BY ativo DESC, CASE papel WHEN 'dono' THEN 0 ELSE 1 END, id`))));
+  app.get('/api/admin/equipe', auth, h(async (req, res) => res.json(semLocalEquipe(req, await db.all(`SELECT ${EQUIPE_CAMPOS} FROM equipe ORDER BY ativo DESC, CASE papel WHEN 'dono' THEN 0 ELSE 1 END, id`)))));
   app.post('/api/admin/equipe', auth, somenteDono, h(async (req, res) => {
-    const b = req.body || {}; const nome = txt(b.nome, 80), email = String(b.email || '').trim().toLowerCase();
+    const b = req.body || {}; const nome = txt(b.nome, 80); const soPerfil = !!b.so_perfil;
+    // (v4) perfil sem login: fica dentro do mesmo painel (troca com um toque), não precisa de e-mail nem senha
+    const email = soPerfil ? `perfil-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@perfil.local` : String(b.email || '').trim().toLowerCase();
     if (!nome) throw erro(400, 'Escreva o nome.'); if (!emailOk(email)) throw erro(400, 'E-mail inválido (é o login no painel).');
     if (await db.get('SELECT id FROM equipe WHERE lower(email)=?', [email])) throw erro(409, 'Já existe alguém da equipe com este e-mail.');
     const senha = senhaProvisoria() + senhaProvisoria().slice(-2);
-    const r = await db.get('INSERT INTO equipe (nome, email, telefone, senha_hash, senha_prov, papel, especialidade, cor, bio, bio_caes, bio_gatos, frase) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
-      [nome, email, telefoneBR(b.telefone), await bcrypt.hash(senha, 10), cifrar(senha), b.papel === 'dono' ? 'dono' : 'cuidador', ['caes', 'gatos', 'ambos'].includes(b.especialidade) ? b.especialidade : 'ambos', /^#[0-9a-f]{6}$/i.test(b.cor || '') ? b.cor : '#8E7CC3',
-        txt(b.bio, 600), txt(b.bio_caes, 600), txt(b.bio_gatos, 600), txt(b.frase, 160)]);
-    await auditar(req, 'Cadastrou alguém na equipe', nome); res.json({ id: r.id, senha });
+    const r = await db.get('INSERT INTO equipe (nome, email, telefone, senha_hash, senha_prov, papel, especialidade, cor, bio, bio_caes, bio_gatos, frase, so_perfil) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
+      [nome, email, telefoneBR(b.telefone), await bcrypt.hash(senha, 10), soPerfil ? null : cifrar(senha), ['dono', 'freelancer'].includes(b.papel) ? b.papel : 'cuidador', ['caes', 'gatos', 'ambos'].includes(b.especialidade) ? b.especialidade : 'ambos', /^#[0-9a-f]{6}$/i.test(b.cor || '') ? b.cor : '#8E7CC3',
+        txt(b.bio, 600), txt(b.bio_caes, 600), txt(b.bio_gatos, 600), txt(b.frase, 160), soPerfil]);
+    await auditar(req, soPerfil ? 'Criou um perfil' : 'Cadastrou alguém na equipe', nome); res.json(soPerfil ? { id: r.id } : { id: r.id, senha });
   }));
   app.put('/api/admin/equipe/:id', auth, h(async (req, res) => {
     const id = Number(req.params.id), b = req.body || {};
@@ -435,7 +675,7 @@ module.exports = function (c) {
     if ('bio' in b) o.bio = txt(b.bio, 600); if ('bio_caes' in b) o.bio_caes = txt(b.bio_caes, 600); if ('bio_gatos' in b) o.bio_gatos = txt(b.bio_gatos, 600); if ('frase' in b) o.frase = txt(b.frase, 160); if ('foto' in b) o.foto = b.foto ? Number(b.foto) : null;
     if ('cor' in b && /^#[0-9a-f]{6}$/i.test(b.cor)) o.cor = b.cor;
     if ('especialidade' in b && ['caes', 'gatos', 'ambos'].includes(b.especialidade)) o.especialidade = b.especialidade;
-    if (req.usuario.papel === 'dono' && id !== req.usuario.id) { if ('papel' in b) o.papel = b.papel === 'dono' ? 'dono' : 'cuidador'; if ('ativo' in b) o.ativo = !!b.ativo; }
+    if (req.usuario.papel === 'dono' && id !== req.usuario.id) { if ('papel' in b) o.papel = ['dono', 'freelancer'].includes(b.papel) ? b.papel : 'cuidador'; if ('ativo' in b) o.ativo = !!b.ativo; }
     if ('email' in b && req.usuario.papel === 'dono') { const e = String(b.email || '').trim().toLowerCase(); if (!emailOk(e)) throw erro(400, 'E-mail inválido.'); if (await db.get('SELECT id FROM equipe WHERE lower(email)=? AND id<>?', [e, id])) throw erro(409, 'E-mail já usado.'); o.email = e; }
     for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k];
     const ks = Object.keys(o); if (ks.length) await db.run(`UPDATE equipe SET ${ks.map((k) => k + '=?').join(', ')} WHERE id=?`, [...ks.map((k) => o[k]), id]);
@@ -475,11 +715,14 @@ module.exports = function (c) {
   // ------------------------------------------------ mapa ao vivo
   app.post('/api/admin/localizacao', auth, h(async (req, res) => {
     const b = req.body || {}; const lat = Number(b.lat), lng = Number(b.lng);
-    if ('em_servico' in b) await db.run('UPDATE equipe SET em_servico=? WHERE id=?', [!!b.em_servico, req.usuario.id]);
-    if (isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) await db.run('UPDATE equipe SET lat=?, lng=?, local_em=NOW() WHERE id=?', [lat, lng, req.usuario.id]);
+    // (v4.5) perfil sem login (ex.: Karina no mesmo login): o celular dela manda a posição para o perfil dela, não para o do Tutu
+    let quem = req.usuario.id;
+    if (b.perfil && Number(b.perfil) !== quem && ['dono', 'cuidador'].includes(req.usuario.papel)) { const p = await db.get('SELECT id FROM equipe WHERE id=? AND so_perfil AND ativo', [Number(b.perfil) || 0]); if (p) quem = p.id; }
+    if ('em_servico' in b) await db.run('UPDATE equipe SET em_servico=? WHERE id=?', [!!b.em_servico, quem]);
+    if (b.lat != null && b.lng != null && isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0)) await db.run('UPDATE equipe SET lat=?, lng=?, local_em=NOW() WHERE id=?', [lat, lng, quem]);
     res.json({ ok: true });
   }));
-  app.get('/api/admin/mapa', auth, h(async (req, res) => {
+  app.get('/api/admin/mapa', auth, somenteAdminMapa, h(async (req, res) => {
     const clientes = await db.all(`SELECT c.id, c.nome, c.foto, c.bairro, c.rua, c.numero, c.lat, c.lng, c.status,
         (SELECT json_agg(json_build_object('nome', p.nome, 'especie', p.especie)) FROM pets p WHERE p.cliente_id=c.id AND p.ativo) AS pets,
         EXISTS (SELECT 1 FROM contratos k WHERE k.cliente_id=c.id AND k.status='ativo') AS ativo
@@ -489,7 +732,7 @@ module.exports = function (c) {
     const visitas = await db.all("SELECT v.id, v.cliente_id, v.horario, v.status, v.cuidador_id FROM visitas v WHERE v.data=? AND v.status<>'cancelada'", [hoje()]);
     res.json({ clientes, equipe, visitas, sem_ponto: semPonto });
   }));
-  app.post('/api/admin/mapa/localizar-todos', auth, h(async (req, res) => {
+  app.post('/api/admin/mapa/localizar-todos', auth, somenteAdminMapa, h(async (req, res) => {
     const l = await db.all('SELECT id FROM clientes WHERE lat IS NULL AND rua IS NOT NULL LIMIT 15');
     let n = 0; for (const x of l) { await localizarCliente(x.id); const r = await db.get('SELECT lat FROM clientes WHERE id=?', [x.id]); if (r.lat != null) n++; await new Promise((ok) => setTimeout(ok, 1100)); }
     res.json({ tentados: l.length, achados: n });

@@ -1,7 +1,7 @@
 // Textos e opções que vêm prontos no site. TUDO aqui pode ser trocado pelo painel (aba Editar o site).
 'use strict';
 const SITE = {
-  letreiro: { ativo: true, itens: ['🐾 Cashback em patinhas em todo cuidado e compra', '🛍️ Lojinha nova: mimos escolhidos a dedo', '🎁 Indique um amigo e ganhe R$ 10 em patinhas', '📸 Relatório com foto em toda visita'] },
+  letreiro: { ativo: true, itens: ['🐾 Ganhe patinhas em todo cuidado e troque por desconto na lojinha', '🛍️ Lojinha nova: mimos escolhidos a dedo', '🎁 Indique um amigo e ganhe patinhas', '📸 Relatório com foto em todo cuidado'] },
   marca: {
     nome: 'Toca', slogan: 'Pet sitting de alto padrão · São Paulo', logo_animada: true, estilo_logo: 'dupla',
     cor_principal: '#FF8A3D', cor_escura: '#2B1B12', cor_fundo: '#FFF7EC', cor_destaque: '#FFD45C', logo: null
@@ -44,14 +44,17 @@ const SITE = {
       { titulo: 'Lista de presença do pet', texto: 'Cada visita marcada no calendário dele.' }
     ]
   },
-  planos_chamada: { titulo: 'Do Básico ao Elite.', texto: 'Contrate só desta vez, todo mês ou por 6 meses com desconto. O valor aparece na hora, quando você monta o cuidado.' },
+  planos_chamada: { titulo: 'Todos os pets da casa, como família.', texto: 'O valor é por pet e por hora. Do Individual ao Grande Família, com dois profissionais a partir de 4 pets. O preço aparece na hora, quando você monta o cuidado.' },
   depoimentos_titulo: 'Quem já deixou o pet com a gente',
   faq: [
     { pergunta: 'Como funciona a chave da casa?', resposta: 'Combinamos tudo na visita de apresentação: chave entregue em mãos, portaria ou fechadura com senha. Você escolhe.' },
     { pergunta: 'O que acontece em cada visita?', resposta: 'Comida e água frescas, limpeza (caixinha ou xixi), passeio ou brincadeira, carinho e um relatório com foto no seu celular.' },
     { pergunta: 'E se o meu pet precisar de veterinário?', resposta: 'A gente avisa você na hora e segue o que estiver no perfil do pet: veterinário de confiança e o limite de gasto que você deixou.' },
-    { pergunta: 'Vocês fazem só passeio?', resposta: 'Fazemos! Para cães, tem o Só passeio de 30 ou 60 minutos, avulso ou em pacote. É um valor à parte das visitas.' },
-    { pergunta: 'Vocês dão banho?', resposta: 'Não. O nosso trabalho é o cuidado em casa: comida, água, limpeza, passeio, brincadeira, remédio e companhia.' },
+    { pergunta: 'Vocês fazem só passeio?', resposta: 'Fazemos! Para cães, tem a aba Só passeio: valor por hora de saída, de 1 a 4 saídas por dia, quantas vezes por semana você quiser. É à parte do cuidado em casa.' },
+    { pergunta: 'Vocês dão banho?', resposta: 'Banho de pet shop, não. O nosso trabalho é o cuidado em casa: comida, água, limpeza, passeio, brincadeira, remédio e companhia.' },
+    { pergunta: 'Como funciona o preço?', resposta: 'É por pet e por hora. Todos os pets da casa entram juntos, como família: 2 pets é o Plano Irmãos, 3 o Amigos, 4 o Família e 5 o Grande Família (a partir de 4 pets vão dois profissionais). Em feriados e datas festivas o valor por hora é diferente, e o site já mostra na conta.' },
+    { pergunta: 'Vocês levam brinquedos e coleira?', resposta: 'A gente usa tudo o que é do seu pet: brinquedos, coleira, caminha e produtos. É mais seguro para a saúde dele. Se você quiser que a gente leve os nossos, é cobrado por item.' },
+    { pergunta: 'Quem vai cuidar do meu pet?', resposta: 'Assim que você faz o pedido, a gente confere a agenda e confirma. Aí aparece no site quem vai até a sua casa, com foto.' },
     { pergunta: 'Posso cancelar?', resposta: 'Pode. O cancelamento é grátis até 48 horas antes da primeira visita.' }
   ],
   contato: { whatsapp: '', instagram: '', email: '', cidade: 'São Paulo · SP', rodape: 'Cuidado com cães e gatos na casa deles.' },
@@ -82,12 +85,14 @@ const LOJA = {
 // Cashback em patinhas. Referência de mercado: lojas pet devolvem de 2% a 5% (ex.: nível Ouro da Petz com 5%) e programas de milhas dão
 // bônus de 25% / 50% / 100% por categoria (Prata / Ouro / Diamante). Aqui: % por plano + bônus por nível, e o cashback só ajuda a pagar
 // (teto por pedido), nunca paga o produto inteiro.
+// (v4) Patinhas são PONTOS: nunca viram dinheiro de volta. Só dão desconto na lojinha (com teto por pedido).
+// Padrão: 1 patinha a cada R$ 1 pago (cashback_planos = 2% com patinha valendo R$ 0,02 de desconto na lojinha).
 const FIDELIDADE = {
-  ativa: true, nome: 'Patinhas', valor_patinha: 0.1,
-  cashback_planos: { basico: 1, conforto: 2, premium: 3, elite: 5, passeio: 1 },
-  cashback_loja: 2, uso_max_pct: 30, uso_minimo_reais: 5,
+  ativa: true, nome: 'Patinhas', valor_patinha: 0.02,
+  cashback_planos: { casa: 2, passeio: 2, basico: 2, conforto: 2, premium: 2, elite: 2 },
+  cashback_loja: 1, uso_max_pct: 30, uso_minimo_reais: 5,
   niveis: [
-    { id: 'bronze', nome: 'Bronze', pedidos: 0, bonus: 0, cor: '#C98B5B', beneficio: 'Cashback em todo pedido' },
+    { id: 'bronze', nome: 'Bronze', pedidos: 0, bonus: 0, cor: '#C98B5B', beneficio: 'Patinhas em todo pedido' },
     { id: 'prata', nome: 'Prata', pedidos: 3, bonus: 25, cor: '#9AA7B4', beneficio: 'Atendimento prioritário na conversa' },
     { id: 'ouro', nome: 'Ouro', pedidos: 8, bonus: 50, cor: '#E3B23C', beneficio: 'Prioridade na agenda de feriados' },
     { id: 'diamante', nome: 'Diamante', pedidos: 15, bonus: 100, cor: '#6FC3DF', beneficio: 'Mimo surpresa no aniversário do pet' }

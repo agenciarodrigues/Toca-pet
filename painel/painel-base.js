@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const P = window.P = {};
-  const VERSAO_APK = '3.3.0';   // o GitHub troca este número a cada APK gerado
+  const VERSAO_APK = '4.7.0';   // o GitHub troca este número a cada APK gerado
   P.versao = VERSAO_APK;
   const CFG = window.PET_PAINEL || {};
   P.api_base = () => { try { return localStorage.getItem('pet_api') || CFG.API_BASE; } catch (e) { return CFG.API_BASE; } };
@@ -26,7 +26,31 @@
   P.HOR = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite' };
   P.ST_VIS = { agendada: 'Agendada', em_andamento: 'Em andamento', feita: 'Feita', cancelada: 'Cancelada', falta: 'Não aconteceu' };
   P.ST_PAG = { pendente: 'Pendente', em_analise: 'Para conferir', pago: 'Pago', cancelado: 'Cancelado' };
-  P.ST_CT = { aguardando_pagamento: 'Aguardando pagamento', ativo: 'Ativo', pausado: 'Pausado', concluido: 'Concluído', cancelado: 'Cancelado' };
+  P.ST_CT = { em_analise: 'Pedido para analisar', recusado: 'Recusado', aguardando_pagamento: 'Aguardando pagamento', ativo: 'Ativo', pausado: 'Pausado', concluido: 'Concluído', cancelado: 'Cancelado' };
+  P.horaDe = (h) => P.HOR[h] || h || '';   // (v4) cuidado por hora guarda "09:00"
+  // (v4) PERFIS no mesmo login (Tutu, Karina…): troca com um toque, sem sair. 'todos' = visão geral.
+  P.equipe = [];
+  P.perfil = (() => { try { return localStorage.getItem('pet_perfil') || ''; } catch (e) { return ''; } })();
+  P.perfilAtual = () => (P.perfil && P.perfil !== 'todos' ? P.equipe.find((e) => String(e.id) === String(P.perfil)) || null : null);
+  P.perfilId = () => { const p = P.perfilAtual(); return p ? p.id : null; };
+  P.meuPerfil = (v) => { const id = P.perfilId(); return !id || Number(v.cuidador_id) === id || Number(v.cuidador2_id) === id; };
+  P.carregarEquipe = async () => { try { P.equipe = (await P.api('GET', '/admin/equipe')).filter((e) => e.ativo); } catch (e) { P.equipe = P.equipe || []; }
+    if (!P.perfil && P.eu) P.perfil = String(P.eu.id); if (P.perfil !== 'todos' && !P.perfilAtual()) P.perfil = 'todos'; };
+  P.trocarPerfil = (id) => { P.perfil = String(id); P.aoTrocarPerfil && P.aoTrocarPerfil(); P.agendarAlertasPonto && setTimeout(() => P.agendarAlertasPonto(), 500); try { localStorage.setItem('pet_perfil', P.perfil); } catch (e) {} P.desenharPerfil(); P.rotear(); const p = P.perfilAtual(); P.toast(p ? `Perfil ${p.nome.split(' ')[0]} 🐾` : 'Visão geral: tudo de todos'); };
+  P.desenharPerfil = () => {
+    const b = $('#perfil-bt'); if (!b) return; const p = P.perfilAtual(); const n = p ? ((P.cont.pedidos_por || {})[p.id] || 0) : (P.cont.pedidos || 0);
+    b.innerHTML = `${p ? P.ava(p.nome, p.foto, 'peq') : '<span class="ava peq" style="background:#24160E;color:#FFF1DE">👀</span>'}<span class="pf-nome">${esc(p ? p.nome.split(' ')[0] : 'Todos')}</span>${n ? `<i class="bol">${n}</i>` : ''}`;
+    b.style.setProperty('--pf', p ? p.cor || '#FF8A3D' : '#24160E'); b.setAttribute('aria-label', 'Trocar de perfil (agora: ' + (p ? p.nome : 'visão geral') + ')');
+  };
+  P.escolherPerfil = () => {
+    if (P.eu && P.eu.papel === 'freelancer') return P.toast('Seu acesso é de freelancer: aqui aparecem só as suas visitas.');
+    const c = P.cont || {};
+    const f = P.folha('Quem está usando?', `<p class="sub" style="margin:0 0 12px">Cada perfil vê os próprios pedidos e a própria agenda. Troque com um toque, sem sair da conta.</p>
+      <div class="perfis-grade">${P.equipe.map((e) => { const n = (c.pedidos_por || {})[e.id] || 0, hj = (c.hoje_por || {})[e.id] || 0; return `<button class="perfil-op ${String(e.id) === String(P.perfil) ? 'ativo' : ''}" data-perfil="${e.id}" style="--pf:${esc(e.cor || '#FF8A3D')}">${P.ava(e.nome, e.foto)}${n ? `<i class="bol">${n}</i>` : ''}<b>${esc(e.nome.split(' ')[0])}</b><small>${{ caes: 'Cães', gatos: 'Gatos', ambos: 'Cães e gatos' }[e.especialidade] || ''}${hj ? ` · ${hj} hoje` : ''}</small></button>`; }).join('')}
+        <button class="perfil-op ${P.perfil === 'todos' ? 'ativo' : ''}" data-perfil="todos" style="--pf:#24160E"><span class="ava" style="background:#24160E;color:#FFF1DE">👀</span>${c.pedidos ? `<i class="bol">${c.pedidos}</i>` : ''}<b>Todos</b><small>Visão geral</small></button></div>
+      <button class="bt peq claro" data-ir="equipe" style="margin-top:14px">⚙️ Criar ou editar perfis</button>`);
+    f.addEventListener('click', (ev) => { const b = ev.target.closest('[data-perfil]'); if (b) { f.fechar(); setTimeout(() => P.trocarPerfil(b.dataset.perfil), 60); } if (ev.target.closest('[data-ir]')) f.remove(); });
+  };
   P.zap = (tel, texto) => { let n = String(tel || '').replace(/\D/g, ''); if (n.length <= 11) n = '55' + n; return 'https://wa.me/' + n + (texto ? '?text=' + encodeURIComponent(texto) : ''); };
   P.mapsLink = (c) => (c.lat != null ? `https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}` : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([c.rua, c.numero, c.bairro, 'São Paulo'].filter(Boolean).join(', ')));
   P.img = (id) => (id ? P.api_base() + '/arquivos/' + id + '?t=' + encodeURIComponent(P.token || '') : '');
@@ -41,10 +65,13 @@
   P.ICO = {
     inicio: ic('<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>'),
     agenda: ic('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+    camera: ic('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
     clientes: ic('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.6c2.6-.3 4.8 1.4 5.5 4.4"/>'),
     mapa: ic('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
     mais: ic('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'),
     sino: ic('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
+    pedido: ic('<path d="M4 13l2.5-8h11L20 13v6H4z"/><path d="M4 13h4.5a3.5 3.5 0 0 0 7 0H20"/>'),
+    loja: ic('<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
     dinheiro: ic('<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9v.01M18 15v.01"/>'),
     contrato: ic('<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h6"/>'),
     conversa: ic('<path d="M4 5h16v11H9l-5 4z"/>'),
@@ -125,24 +152,27 @@
 
   // ------------------------------------------------ menu
   P.MENU = [
-    { k: 'inicio', n: 'Início', i: 'inicio', base: true }, { k: 'agenda', n: 'Agenda', i: 'agenda', base: true }, { k: 'clientes', n: 'Clientes', i: 'clientes', base: true }, { k: 'mapa', n: 'Mapa', i: 'mapa', base: true },
+    { k: 'inicio', n: 'Início', i: 'inicio', base: true }, { k: 'pedidos', n: 'Pedidos', i: 'pedido', base: true, bol: 'pedidos' }, { k: 'agenda', n: 'Agenda', i: 'agenda', base: true }, { k: 'clientes', n: 'Clientes', i: 'clientes', base: true }, { k: 'diario', n: 'Diário', i: 'camera', base: true },
+    { k: 'mapa', n: 'Mapa', i: 'mapa', cor: '#CBE8F6' },
     { k: 'financeiro', n: 'Financeiro', i: 'dinheiro', cor: '#CFEBD6', bol: 'comprovantes' }, { k: 'contratos', n: 'Contratos', i: 'contrato', cor: '#FFE9B3', bol: 'aguardando' },
     { k: 'conversas', n: 'Conversas', i: 'conversa', cor: '#CBE8F6', bol: 'mensagens' }, { k: 'avisos', n: 'Avisos', i: 'aviso', cor: '#FFDCE2' },
-    { k: 'planos', n: 'Planos e preços', i: 'etiqueta', cor: '#FFC94A' }, { k: 'bairros', n: 'Bairros', i: 'pino', cor: '#CFEBD6' },
-    { k: 'site', n: 'Editar o site', i: 'pincel', cor: '#E6DDFF' }, { k: 'equipe', n: 'Equipe', i: 'equipe', cor: '#CBE8F6' },
+    { k: 'aovivo', n: 'Equipe ao vivo', i: 'mapa', cor: '#CFEBD6' }, { k: 'rotinas', n: 'Rotinas', i: 'check', cor: '#E6F4D8' },     { k: 'ponto', n: 'Folha de ponto', i: 'check', cor: '#D7ECFF' }, { k: 'escala', n: 'Escala', i: 'agenda', cor: '#CFEBD6' },
+ { k: 'planos', n: 'Preços', i: 'etiqueta', cor: '#FFC94A' }, { k: 'letreiro', n: 'Letreiro do site', i: 'aviso', cor: '#FFE9B3' }, { k: 'bairros', n: 'Bairros', i: 'pino', cor: '#CFEBD6' },
+    { k: 'site', n: 'Editar o site', i: 'pincel', cor: '#E6DDFF' }, { k: 'equipe', n: 'Perfis e equipe', i: 'equipe', cor: '#CBE8F6' }, { k: 'rodrigues', n: 'Freelancers Rodrigues', i: 'equipe', cor: '#F3E3B0', bol: 'rodrigues' },
     { k: 'senhas', n: 'Senhas', i: 'chave', cor: '#FFE9B3' }, { k: 'avaliacoes', n: 'Avaliações', i: 'estrela', cor: '#FFDCE2', bol: 'avaliacoes' },
     { k: 'espera', n: 'Lista de espera', i: 'espera', cor: '#F3E6D3', bol: 'espera' }, { k: 'auditoria', n: 'Auditoria', i: 'olho', cor: '#E6DDFF' },
     { k: 'config', n: 'Configurações', i: 'engrenagem', cor: '#F3E6D3' }
   ];
   P.telas = {};
-  const bolDe = (m) => { if (m.k === 'mais') { const n = P.MENU.filter((x) => !x.base && x.bol).reduce((s, x) => s + (P.cont[x.bol] || 0), 0); return n; } return m.bol ? (P.cont[m.bol] || 0) : 0; };
+  const bolDe = (m) => { if (m.k === 'mais') { const n = P.MENU.filter((x) => !x.base && x.bol).reduce((s, x) => s + (P.cont[x.bol] || 0), 0); return n; }
+    if (m.k === 'pedidos') { const id = P.perfilId(); return id ? ((P.cont.pedidos_por || {})[id] || 0) : (P.cont.pedidos || 0); } return m.bol ? (P.cont[m.bol] || 0) : 0; };
   const bolHtml = (n) => (n ? `<i class="bol">${n > 99 ? '99+' : n}</i>` : '');
   P.montarMoldura = function () {
     document.body.innerHTML = `<div class="app"><header class="barra"><button class="ico-bt escondido" id="voltar" aria-label="Voltar">${P.ICO.voltar}</button><h1 id="titulo"><span class="marca">${Ilustra.pata}<span>Painel</span></span></h1>
-        <button class="ico-bt" id="bt-atualizar" aria-label="Atualizar">${P.ICO.atualizar}</button><button class="ico-bt" id="bt-sino" aria-label="Pendências">${P.ICO.sino}<span id="sino-bol"></span></button></header>
+        <button class="perfil-bt" id="perfil-bt" aria-label="Trocar de perfil"></button><button class="ico-bt" id="bt-atualizar" aria-label="Atualizar">${P.ICO.atualizar}</button><button class="ico-bt" id="bt-sino" aria-label="Pendências">${P.ICO.sino}<span id="sino-bol"></span></button></header>
       <nav class="lado" id="lado" aria-label="Menu"></nav><main class="conteudo" id="tela"></main>
       <nav class="base" id="base" aria-label="Menu principal"></nav></div><div class="toast" id="toast" role="status" aria-live="polite"></div>`;
-    $('#bt-atualizar').onclick = () => P.rotear(); $('#bt-sino').onclick = () => P.abrirPendencias();
+    $('#bt-atualizar').onclick = () => P.rotear(); $('#bt-sino').onclick = () => P.abrirPendencias(); $('#perfil-bt').onclick = () => P.escolherPerfil(); P.desenharPerfil();
     $('#voltar').onclick = () => history.back();
     P.desenharMenus();
   };
@@ -153,8 +183,8 @@
     const base = $('#base'); if (!base) return;
     base.innerHTML = naBase.map((m) => `<button data-ir="${m.k}" class="${m.k === atualBase ? 'ativo' : ''}" aria-current="${m.k === atualBase ? 'page' : 'false'}"><span class="ic">${P.ICO[m.i]}</span>${esc(m.n)}${bolHtml(bolDe(m))}</button>`).join('');
     $('#lado').innerHTML = P.MENU.map((m) => `<button data-ir="${m.k}" class="${m.k === atual ? 'ativo' : ''}"><span class="ic">${P.ICO[m.i]}</span>${esc(m.n)}${bolHtml(bolDe(m))}</button>`).join('') + `<button data-sair style="margin-top:auto"><span class="ic">${P.ICO.sair}</span>Sair</button>`;
-    const total = ['mensagens', 'comprovantes', 'aguardando', 'espera', 'loja'].reduce((s, k) => s + (P.cont[k] || 0), 0);
-    $('#sino-bol').innerHTML = bolHtml(total);
+    const total = ['mensagens', 'comprovantes', 'aguardando', 'espera', 'loja', 'pedidos'].reduce((s, k) => s + (P.cont[k] || 0), 0);
+    $('#sino-bol').innerHTML = bolHtml(total); P.desenharPerfil();
   };
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-ir]'); if (b) {
@@ -170,18 +200,21 @@
 
   P.contadores = async () => { try { P.cont = await P.api('GET', '/admin/contadores'); P.desenharMenus(); } catch (e) {} };
   P.abrirPendencias = () => {
-    const c = P.cont; const l = [['mensagens', 'mensagens sem resposta', 'conversas'], ['comprovantes', 'comprovantes para conferir', 'financeiro'], ['aguardando', 'contratos aguardando pagamento', 'contratos'], ['espera', 'pessoas na lista de espera', 'espera'], ['loja', 'pedidos da lojinha para separar', 'loja'], ['avaliacoes', 'avaliações novas', 'avaliacoes'], ['visitas_hoje', 'visitas ainda hoje', 'agenda']].filter((x) => c[x[0]]);
+    const c = P.cont; const l = [['pedidos', 'pedidos para aceitar', 'pedidos'], ['mensagens', 'mensagens sem resposta', 'conversas'], ['comprovantes', 'comprovantes para conferir', 'financeiro'], ['aguardando', 'contratos aguardando pagamento', 'contratos'], ['espera', 'pessoas na lista de espera', 'espera'], ['loja', 'pedidos da lojinha para separar', 'loja'], ['avaliacoes', 'avaliações novas', 'avaliacoes'], ['visitas_hoje', 'visitas ainda hoje', 'agenda']].filter((x) => c[x[0]]);
     const f = P.folha('Pendências', l.length ? `<div class="lista">${l.map(([k, t, ir]) => `<button class="item" data-ir="${ir}"><span class="ava peq" style="background:var(--mel)">${c[k]}</span><span class="meio"><b>${c[k]} ${t}</b></span></button>`).join('')}</div>` : P.vazio('Tudo em dia! 🐾'));
     f.addEventListener('click', (ev) => { if (ev.target.closest('[data-ir]')) f.remove(); });
   };
 
   // ------------------------------------------------ rotas
+  P.telaSoAdmin = async (el) => { el.innerHTML = `<div class="vazio"><b>🔒 Só o administrador vê o mapa</b><p class="sub">A localização da equipe aparece só no painel do administrador.</p><a class="bt claro" href="#/inicio">Voltar ao início</a></div>`; };
+  P.telaSoAdmin.titulo = 'Mapa';
   P.rotear = async function () {
     if (!P.token) return P.telaLogin();
     if (!$('#tela')) P.montarMoldura();
     while (pilha.length) { const f = pilha.pop(); f.remove(); }
     const partes = location.hash.slice(2).split('/').filter(Boolean); const k = partes[0] || 'inicio';
-    const tela = P.telas[k] || P.telas.inicio; const m = P.MENU.find((x) => x.k === k);
+    const soAdmin = ['mapa', 'aovivo', 'rodrigues'].includes(k) && !(P.eu && P.eu.papel === 'dono');   // (v4.5) mapa e localização: só o administrador
+    const tela = soAdmin ? P.telaSoAdmin : (P.telas[k] || P.telas.inicio); const m = P.MENU.find((x) => x.k === k);
     $('#titulo').innerHTML = k === 'inicio' ? `<span class="marca">${Ilustra.pata}<span>${esc(P.marca || 'Painel')}</span></span>` : esc(tela.titulo || (m && m.n) || '');
     $('#voltar').classList.toggle('escondido', !(partes.length > 1 || (!m || !m.base) && k !== 'inicio' && k !== 'mais'));
     P.desenharMenus(); const velho = $('#tela'); const el = velho.cloneNode(false); velho.replaceWith(el); el.innerHTML = P.carregando(); window.scrollTo(0, 0);   // tela nova = sem ouvintes da tela anterior
@@ -207,7 +240,7 @@
           <button type="button" class="bt borda peq" id="l-servidor">⚙️ Endereço do servidor</button></form></div></div><div class="toast" id="toast"></div>`;
     $('#form-login').onsubmit = async (ev) => {
       ev.preventDefault(); const m = $('#l-msg'); m.textContent = ''; const bt = ev.target.querySelector('[type=submit]'); bt.disabled = true; document.querySelector('.login').classList.add('entrando');
-      try { const j = await P.api('POST', '/admin/entrar', { email: $('#l-email').value, senha: $('#l-senha').value }); P.token = j.token; P.eu = j.eu; try { localStorage.setItem('pet_adm_token', j.token); } catch (e) {} P.iniciarApp(); }
+      try { const j = await P.api('POST', '/admin/entrar', { email: $('#l-email').value, senha: $('#l-senha').value }); P.token = j.token; P.eu = j.eu; try { localStorage.setItem('pet_adm_token', j.token); localStorage.setItem('pet_escolher', '1'); } catch (e) {} P.iniciarApp(); }
       catch (e) { m.className = 'msg erro'; m.textContent = e.message; bt.disabled = false; document.querySelector('.login').classList.remove('entrando'); }
     };
     $('#l-servidor').onclick = () => {
@@ -221,10 +254,14 @@
   P.iniciarApp = async function () {
     P.montarMoldura(); $('#tela').innerHTML = P.carregando('Abrindo o painel…');
     try { P.eu = await P.api('GET', '/admin/eu'); } catch (e) { if (!P.token) return; }
+    if (P.eu && (P.eu.papel === 'freelancer' || P.eu.perfil_restrito) && P.modoFreela) P.modoFreela();   // (v4.6) perfil da Karina: só o trabalho dela
+    if (!(P.eu && P.eu.papel === 'dono')) P.MENU = P.MENU.filter((m) => !['mapa', 'aovivo', 'rodrigues'].includes(m.k));   // (v4.5) mapa só para o administrador
+    await P.carregarEquipe(); P.desenharPerfil();
     try { const s = await P.api('GET', '/publico/site'); P.marca = s.site.marca.nome; } catch (e) {}
     P.contadores(); clearInterval(P.tmCont); P.tmCont = setInterval(() => { if (!document.hidden) P.contadores(); }, 30000);
     P.retomarServico && P.retomarServico();
     P.rotear();
+    P.depoisDeEntrar && P.depoisDeEntrar();
   };
   document.addEventListener('DOMContentLoaded', () => { if (P.token) P.iniciarApp(); else P.telaLogin(); });
 })();

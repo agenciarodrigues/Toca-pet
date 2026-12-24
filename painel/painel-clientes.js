@@ -37,7 +37,7 @@
   }
 
   // ------------------------------------------------ ficha
-  const ABAS = [['pets', 'Pets'], ['dados', 'Dados'], ['cuidados', 'Cuidados'], ['visitas', 'Visitas'], ['pagamentos', 'Pagamentos'], ['patinhas', '🐾 Cashback'], ['acesso', 'Acesso e senha']];
+  const ABAS = [['pets', 'Pets'], ['dados', 'Dados'], ['cuidados', 'Cuidados'], ['visitas', 'Visitas'], ['pagamentos', 'Pagamentos'], ['patinhas', '🐾 Patinhas'], ['acesso', 'Acesso e senha']];
   async function ficha(el, id, aba) {
     const d = await P.api('GET', '/admin/clientes/' + id); const c = d.cliente; aba = aba || 'pets';
     $('#titulo').textContent = c.nome;
