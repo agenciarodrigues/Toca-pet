@@ -30,7 +30,7 @@ const SITE = {
     titulo: 'Simples como deve ser.', subtitulo: 'Três passos.',
     itens: [
       { titulo: 'Crie sua conta', texto: 'Em um minuto. Depois, o perfil completo do seu pet.' },
-      { titulo: 'A gente se conhece', texto: 'Uma visita de apresentação pra conhecer o pet, a casa e combinar a chave.' },
+      { titulo: 'A gente se conhece', texto: 'Uma visita de apresentação para conhecer o pet, a casa e combinar a chave.' },
       { titulo: 'Escolha os dias', texto: 'Monte o cuidado do seu jeito e acompanhe cada visita pelo celular.' }
     ]
   },
@@ -57,7 +57,7 @@ const SITE = {
     { pergunta: 'Quem vai cuidar do meu pet?', resposta: 'Assim que você faz o pedido, a gente confere a agenda e confirma. Aí aparece no site quem vai até a sua casa, com foto.' },
     { pergunta: 'Posso cancelar?', resposta: 'Pode. O cancelamento é grátis até 48 horas antes da primeira visita.' }
   ],
-  contato: { whatsapp: '', instagram: '', email: '', cidade: 'São Paulo · SP', rodape: 'Cuidado com cães e gatos na casa deles.' },
+  contato: { whatsapp: '', numeros: [{ nome: 'TuTu', numero: '(11) 94044-0572' }, { nome: 'Carina', numero: '(11) 94902-1003' }], telefone: '', horario: '', instagram: '', tiktok: '', email: '', cidade: 'São Paulo · SP', rodape: 'Cuidado com cães e gatos na casa deles.' },
   numeros: { titulo: 'Cuidado que dá para medir.' },
   dia: {
     titulo: 'Como é uma visita.', subtitulo: 'Do portão ao relatório.',

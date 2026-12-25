@@ -1,4 +1,4 @@
-// Painel (v4.6): perfil principal (TuTu) decide tudo; perfil da Karina só com o trabalho dela; janela de 2h de localização.
+// Painel (v4.6): perfil principal (TuTu) decide tudo; perfil da Carina só com o trabalho dela; janela de 2h de localização.
 (function () {
   'use strict';
   const { esc } = P;
@@ -15,7 +15,7 @@
   P.entrarComoPerfil = async (id) => {
     try { const r = await P.api('POST', '/admin/perfil/entrar', { perfil: id }); P.usarToken(r.token, r.perfil); } catch (e) { P.toast(e.message); }
   };
-  // volta do perfil da Karina para o do TuTu (pede o PIN se ele cadastrou)
+  // volta do perfil da Carina para o do TuTu (pede o PIN se ele cadastrou)
   P.voltarPrincipal = async () => {
     const dn = nome1(P.eu && P.eu.dono_nome) || 'administrador';
     if (!(P.eu && P.eu.pin_definido)) { try { const r = await P.api('POST', '/admin/perfil/entrar', { perfil: 'principal' }); P.usarToken(r.token, r.perfil); } catch (e) { P.toast(e.message); } return; }
@@ -77,7 +77,7 @@
     await equipeOrig(el); if (!el.isConnected || !ehDono()) return;
     const temPin = !!P.eu.pin_definido; const D = ((await P.api('GET', '/admin/config')).distribuicao) || {};
     el.querySelector('.titulo-tela').insertAdjacentHTML('afterend', `<form class="cartao grade" id="fpin-dono"><h3 style="margin:0">🔒 PIN do seu perfil (principal)</h3>
-      <p class="sub" style="margin:0">A Karina usa a mesma conta. Com o PIN, no celular dela fica só o perfil dela: para entrar no seu (e ver tudo, decidir pedidos, escala, preços, equipe e o mapa), só com o PIN.</p>
+      <p class="sub" style="margin:0">A Carina usa a mesma conta. Com o PIN, no celular dela fica só o perfil dela: para entrar no seu (e ver tudo, decidir pedidos, escala, preços, equipe e o mapa), só com o PIN.</p>
       ${temPin ? '<label class="campo"><span>PIN atual (ou a senha do painel)</span><input name="atual" type="password" autocomplete="off" required></label>' : ''}
       <label class="campo"><span>${temPin ? 'PIN novo (deixe vazio para tirar)' : 'PIN (4 a 8 números)'}</span><input name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" ${temPin ? '' : 'required'}></label>
       <div class="msg" id="fpd-msg"></div><button class="bt">${temPin ? 'Trocar o PIN' : 'Cadastrar o PIN'}</button></form>`);
@@ -87,7 +87,7 @@
       catch (e) { m.className = 'msg erro'; m.textContent = e.message; } };
     const fd = el.querySelector('#fdist');
     if (fd) {
-      fd.querySelector('h3').insertAdjacentHTML('afterend', `<label class="interruptor"><span><b>Todo pedido chega primeiro para você decidir</b><br><small class="sub">Você faz ou passa para a Karina ou um freelancer. As regras abaixo viram só a sugestão.</small></span><input type="checkbox" class="chave" name="decide" ${D.decide !== 'auto' ? 'checked' : ''}></label>`);
+      fd.querySelector('h3').insertAdjacentHTML('afterend', `<label class="interruptor"><span><b>Todo pedido chega primeiro para você decidir</b><br><small class="sub">Você faz ou passa para a Carina ou um freelancer. As regras abaixo viram só a sugestão.</small></span><input type="checkbox" class="chave" name="decide" ${D.decide !== 'auto' ? 'checked' : ''}></label>`);
       fd.onsubmit = async (ev) => { ev.preventDefault(); const f = ev.target; const m = el.querySelector('#dist-msg');
         try { await P.api('PUT', '/admin/config/distribuicao', { caes: f.caes.value, gatos: f.gatos.value, misto: f.misto.value, dupla: [f.d1.value, f.d2.value], decide: f.decide.checked ? 'tutu' : 'auto' }); m.className = 'msg ok'; m.textContent = 'Salvo ✅ Os próximos pedidos já seguem isso.'; }
         catch (e) { m.className = 'msg erro'; m.textContent = e.message; } };
@@ -95,7 +95,7 @@
   };
   P.telas.equipe.titulo = 'Perfis e equipe';
 
-  // ------------------------------------------------ pedidos: sugestão no cartão (TuTu) e lista só de leitura (Karina)
+  // ------------------------------------------------ pedidos: sugestão no cartão (TuTu) e lista só de leitura (Carina)
   const pedidosOrig = P.telas.pedidos;
   P.telas.pedidos = async (el) => {
     if (P.eu && P.eu.perfil_restrito) {
@@ -110,7 +110,7 @@
       return;
     }
     await pedidosOrig(el); if (!el.isConnected) return;
-    // mostra a sugestão (cão → Tutu, gato → Karina…) em cada pedido esperando
+    // mostra a sugestão (cão → TuTu, gato → Carina…) em cada pedido esperando
     el.querySelectorAll('.pedido-card[data-pedido]').forEach((c) => {
       const r = c.querySelector('.ped-resp'); if (!r || r.querySelector('.ped-sug')) return;
       const k = (P._ultPedidos || []).find((x) => String(x.id) === c.dataset.pedido); if (!k || !(k.sugestao || []).length) return;

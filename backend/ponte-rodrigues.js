@@ -21,7 +21,7 @@ const AREAS = {
 };
 const ST = { na_fila: 'Na fila', enviada: 'Enviada', aceita: 'Aceita', sem_freelancer: 'Ninguém aceitou', cancelada: 'Cancelada', concluida: 'Concluída', erro: 'Erro no envio' };
 
-module.exports = function ({ app, db, h, erro, txt, auth, somenteDono, auditar, avisar, assinar, Bairros }) {
+module.exports = function ({ app, db, h, erro, txt, auth, somenteDono, auditar, avisar, assinar, Bairros, guardarArquivo }) {
   const URL_R = () => String(process.env.RODRIGUES_PONTE_URL || '').trim().replace(/\/+$/, '');
   const SEG = () => String(process.env.RODRIGUES_PONTE_SEGREDO || '');
   const ligada = () => /^https?:\/\//.test(URL_R()) && SEG().length >= 24;
@@ -104,7 +104,7 @@ module.exports = function ({ app, db, h, erro, txt, auth, somenteDono, auditar, 
   // ------------------------------------------------ painel (só o administrador principal)
   app.get('/api/admin/rodrigues', auth, somenteDono, h(async (req, res) => {
     lembrarCallback(req);
-    const l = await db.all(`SELECT s.*, c.nome AS cliente, c.bairro, e.nome AS freelancer_nome FROM ponte_solicitacoes s LEFT JOIN clientes c ON c.id=s.cliente_id LEFT JOIN equipe e ON e.id=s.equipe_id ORDER BY s.id DESC LIMIT 100`);
+    const l = await db.all(`SELECT s.*, c.nome AS cliente, c.bairro, e.nome AS freelancer_nome, e.foto AS freelancer_foto, e.cor AS freelancer_cor FROM ponte_solicitacoes s LEFT JOIN clientes c ON c.id=s.cliente_id LEFT JOIN equipe e ON e.id=s.equipe_id ORDER BY s.id DESC LIMIT 100`);
     const out = [];
     for (const s of l) { const p = await montar(s); out.push({ ...s, status_nome: ST[s.status] || s.status, datas: p.datas, texto_whatsapp: textoZap(p), areas_nomes: s.areas.map((a) => AREAS[a] || a) }); }
     await db.run('UPDATE ponte_solicitacoes SET visto=TRUE WHERE NOT visto');
@@ -153,6 +153,30 @@ module.exports = function ({ app, db, h, erro, txt, auth, somenteDono, auditar, 
     } else await db.run('UPDATE equipe SET nome=?, telefone=COALESCE(?, telefone), ativo=TRUE WHERE id=?', [nome, tel, e.id]);
     return db.get('SELECT id, nome, sessao FROM equipe WHERE id=?', [e.id]);
   }
+  // (v4.9) a foto do freelancer vem da Rodrigues (só do servidor da Rodrigues, só imagem, até 5 MB) e fica guardada aqui:
+  // o cliente vê o rosto de quem vai na casa dele, sem depender do servidor da Rodrigues para abrir a foto.
+  async function fotoDaRodrigues(eqId, caminho) {
+    const cam = String(caminho || '');
+    if (!guardarArquivo || !/^\/uploads\/[A-Za-z0-9._-]{1,140}$/.test(cam) || /^\/uploads\/privado-/i.test(cam) || !/^https?:\/\//.test(URL_R())) return false;
+    const e = await db.get('SELECT foto, foto_origem FROM equipe WHERE id=?', [eqId]); if (!e || (e.foto && e.foto_origem === cam)) return false;
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 10000);
+    try {
+      const r = await fetch(URL_R() + cam, { signal: ctl.signal, redirect: 'follow' });
+      const tipo = String(r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!r.ok || !['image/jpeg', 'image/png', 'image/webp'].includes(tipo)) return false;
+      let buf = Buffer.from(await r.arrayBuffer()); if (buf.length < 200 || buf.length > 5 * 1024 * 1024) return false;
+      let mime = tipo;
+      try {   // reduz para 480 px (fica leve no site e no celular); se não der, guarda como veio
+        const D = require('./diario'); const ff = D.ffmpeg && D.ffmpeg();
+        if (ff) { const os = require('os'), fs = require('fs'), path = require('path'); const ent = path.join(os.tmpdir(), `rf-${eqId}-${Date.now()}`), sai = ent + '.jpg'; fs.writeFileSync(ent, buf);
+          await D.rodar(['-hide_banner', '-y', '-i', ent, '-vf', "scale='min(480,iw)':-2", '-frames:v', '1', '-q:v', '4', sai], 20000);
+          if (fs.existsSync(sai) && fs.statSync(sai).size > 200) { buf = fs.readFileSync(sai); mime = 'image/jpeg'; } fs.rmSync(ent, { force: true }); fs.rmSync(sai, { force: true }); }
+      } catch (er) { /* guarda o original */ }
+      const id = await guardarArquivo({ dataUrl: `data:${mime};base64,${buf.toString('base64')}`, tipo: 'foto', dono_tipo: 'equipe', dono_id: eqId, publico: true });
+      await db.run('UPDATE equipe SET foto=?, foto_origem=? WHERE id=?', [id, cam, eqId]);
+      return true;
+    } catch (er) { console.error('foto da Rodrigues:', er.message); return false; } finally { clearTimeout(tm); }
+  }
   async function servico(s) {
     const vis = await db.all(`SELECT v.id, v.data::text AS data, v.horario, v.duracao_min FROM visitas v WHERE v.id = ANY(?::int[]) AND v.status IN ('agendada','em_andamento') ORDER BY v.data, v.horario`, [s.visitas]);
     const c = await db.get('SELECT nome, rua, numero, complemento, bairro, cidade, uf, cep, lat, lng, como_entrar FROM clientes WHERE id=?', [s.cliente_id]);
@@ -180,12 +204,13 @@ module.exports = function ({ app, db, h, erro, txt, auth, somenteDono, auditar, 
       case 'aceita': {
         if (['cancelada', 'concluida'].includes(s.status)) throw erro(409, 'Este pedido foi cancelado.');
         const fr = await freelancerDe(b.freelancer || {});
+        const fotoOk = fotoDaRodrigues(fr.id, (b.freelancer || {}).foto).catch(() => false);   // não segura a resposta
         await db.run("UPDATE visitas SET cuidador_id=? WHERE id = ANY(?::int[]) AND status='agendada'", [fr.id, s.visitas]);
         await db.run("UPDATE ponte_solicitacoes SET status='aceita', equipe_id=?, freelancer=?, visto=FALSE, atualizado_em=NOW() WHERE id=?", [fr.id, JSON.stringify({ id: String(b.freelancer.id), nome: fr.nome }), s.id]);
         const sv = await servico(s);
         if (sv.visitas[0]) await avisar(s.cliente_id, `🐾 ${String(fr.nome).split(' ')[0]} vai cuidar de vocês`, `Da nossa equipe parceira, a partir de ${sv.visitas[0].data.split('-').reverse().join('/')} às ${sv.visitas[0].inicio}.`, '#/area');
         await auditar(quem, 'Freelancer Rodrigues aceitou', `#${s.id} · ${fr.nome}`);
-        return res.json({ ok: true, servico: sv });
+        res.json({ ok: true, servico: sv }); await fotoOk; return;
       }
       case 'sem_freelancer': case 'recusada': {
         await db.run("UPDATE ponte_solicitacoes SET status='sem_freelancer', visto=FALSE, ultimo_erro=?, atualizado_em=NOW() WHERE id=?", [txt(b.motivo, 200), s.id]);

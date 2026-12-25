@@ -171,10 +171,11 @@ module.exports = function (c) {
   app.post('/api/cliente/contratar', auth, h(async (req, res) => {
     const id = req.usuario.id; const cli = await db.get('SELECT * FROM clientes WHERE id=?', [id]);
     if (!cli.rua || !cli.numero || !cli.bairro) throw erro(400, 'Complete o endereço onde o pet fica (Meus dados) antes de contratar.');
+    if (c.Termos && !(await c.Termos.aceitou(id))) throw erro(428, 'Antes do primeiro pedido, leia e aceite o termo de uso (leva 1 minutinho).');
     const area = await bairroAtendido(cli.bairro, cli.lat, cli.lng);
     if (area.distrito && area.atendido === false) throw erro(400, `Ainda não atendemos ${area.distrito}. Deixe seu contato na lista de espera que avisamos quando chegar aí.`);
     const p = await montarPedido(req);
-    // (v4) o pedido vai primeiro para a equipe conferir a agenda: cai no perfil certo (cão → Tutu, gato → Karina, cão + gato → Tutu,
+    // (v4) o pedido vai primeiro para a equipe conferir a agenda: cai no perfil certo (cão → TuTu, gato → Carina, cão + gato → TuTu,
     // 4 ou 5 pets → os dois). O Pix só aparece depois que alguém aceita, e só então o cliente vê quem vai cuidar.
     let cupom = null; if (p.b.cupom) cupom = (await c.validarCupom(p.b.cupom, id, 'cuidado', p.calc.total)).cupom.codigo;
     const prof = p.calc.casa ? p.calc.casa.grupo.profissionais : 1;
@@ -186,7 +187,7 @@ module.exports = function (c) {
     if (choque.length) { const x = choque[0]; const d = x.data.split('-').reverse().slice(0, 2).join('/');
       throw erro(409, x.motivo === 'folga' || x.motivo === 'fora' ? `Não atendemos nesse horário em ${d}. Escolha outro horário.` : x.motivo === 'passou' ? `O horário de ${d} às ${x.hora} já passou ou está muito em cima. Escolha outro.`
         : x.motivo === 'deslocamento' ? `Às ${x.hora} de ${d} não dá tempo de chegar até você (estamos em outro cliente longe). Escolha outro horário.` : `O horário de ${d} às ${x.hora} acabou de ser reservado. Escolha outro horário livre.`); }
-    // (v4.6) todo pedido cai primeiro no perfil do TuTu: ele faz ou passa (Karina, freelancer). A regra vira só sugestão.
+    // (v4.6) todo pedido cai primeiro no perfil do TuTu: ele faz ou passa (Carina, freelancer). A regra vira só sugestão.
     const resp = await c.Distribuicao.entrada(sug);
     const ct = await db.get(`INSERT INTO contratos (cliente_id, pets, plano, recorrencia, inicio, dias_semana, horario, segunda_visita, pet_extra, visitas_total, valor_visita, valor_total, detalhe, obs, status, cuidador_id, cuidador2_id)
       VALUES (?,?,?,?,?,?,?,FALSE,FALSE,?,?,?,?,?,'em_analise',?,?) RETURNING *`, [id, JSON.stringify(p.pets.map((x) => x.id)), p.calc.plano.id, p.calc.recorrencia.id, p.inicio, JSON.stringify(p.dias), p.calc.horario.id,
@@ -200,7 +201,9 @@ module.exports = function (c) {
     const l = await db.all(`SELECT c.*, (SELECT COUNT(*) FROM visitas v WHERE v.contrato_id=c.id AND v.status='feita') AS feitas,
       (SELECT COUNT(*) FROM visitas v WHERE v.contrato_id=c.id) AS total_agendadas,
       (SELECT id FROM pagamentos g WHERE g.contrato_id=c.id AND g.status='pendente' ORDER BY g.id LIMIT 1) AS pagamento_pendente,
-      e1.nome AS c1_nome, e1.foto AS c1_foto, e2.nome AS c2_nome, e2.foto AS c2_foto
+      split_part(e1.nome, ' ', 1) AS c1_nome, e1.foto AS c1_foto, split_part(e2.nome, ' ', 1) AS c2_nome, e2.foto AS c2_foto,   -- (v4.9) só o primeiro nome: dados pessoais da equipe não vão para o cliente
+      e1.cor AS c1_cor, CASE WHEN e1.origem='rodrigues' THEN 'rodrigues' WHEN e1.id IS NOT NULL THEN 'equipe' END AS c1_selo, CASE WHEN COALESCE(e1.origem,'')<>'rodrigues' THEN e1.slug END AS c1_slug,
+      e2.cor AS c2_cor, CASE WHEN e2.origem='rodrigues' THEN 'rodrigues' WHEN e2.id IS NOT NULL THEN 'equipe' END AS c2_selo, CASE WHEN COALESCE(e2.origem,'')<>'rodrigues' THEN e2.slug END AS c2_slug
       FROM contratos c LEFT JOIN equipe e1 ON e1.id=c.cuidador_id LEFT JOIN equipe e2 ON e2.id=c.cuidador2_id WHERE c.cliente_id=? ORDER BY c.id DESC`, [req.usuario.id]);
     // (v4) quem vai cuidar só aparece depois que o pedido foi aceito
     res.json(l.map(({ c1_nome, c1_foto, c2_nome, c2_foto, cuidador_id, cuidador2_id, ...k }) => ({ ...k,
@@ -227,8 +230,11 @@ module.exports = function (c) {
     const de = /^\d{4}-\d{2}-\d{2}$/.test(req.query.de || '') ? req.query.de : Precos.somaDias(Precos.iso(new Date()), -60);
     const ate = /^\d{4}-\d{2}-\d{2}$/.test(req.query.ate || '') ? req.query.ate : Precos.somaDias(Precos.iso(new Date()), 120);
     res.json(await db.all(`SELECT v.id, v.contrato_id, v.data::text AS data, v.horario, v.tipo, v.status, v.checkin_em, v.checkout_em, v.relatorio, v.comeu, v.passeio_min, v.humor, v.fotos, v.recado, v.tarefas,
-      e.nome AS cuidador, e.foto AS cuidador_foto, (SELECT a.nota FROM avaliacoes a WHERE a.visita_id=v.id LIMIT 1) AS minha_nota
-      FROM visitas v LEFT JOIN equipe e ON e.id=v.cuidador_id WHERE v.cliente_id=? AND v.data BETWEEN ? AND ? AND v.status <> 'cancelada' ORDER BY v.data, v.horario`, [req.usuario.id, de, ate]));
+      split_part(e.nome, ' ', 1) AS cuidador, e.foto AS cuidador_foto, e.frase AS cuidador_frase, split_part(e2.nome, ' ', 1) AS cuidador2, e2.foto AS cuidador2_foto, v.duracao_min, v.rotina,
+      e.cor AS cuidador_cor, e.especialidade AS cuidador_esp, CASE WHEN e.origem='rodrigues' THEN 'rodrigues' WHEN e.id IS NOT NULL THEN 'equipe' END AS cuidador_selo, CASE WHEN COALESCE(e.origem,'')<>'rodrigues' THEN e.slug END AS cuidador_slug,
+      e2.cor AS cuidador2_cor, CASE WHEN e2.origem='rodrigues' THEN 'rodrigues' WHEN e2.id IS NOT NULL THEN 'equipe' END AS cuidador2_selo, CASE WHEN COALESCE(e2.origem,'')<>'rodrigues' THEN e2.slug END AS cuidador2_slug,
+      (SELECT a.nota FROM avaliacoes a WHERE a.visita_id=v.id LIMIT 1) AS minha_nota
+      FROM visitas v LEFT JOIN equipe e ON e.id=v.cuidador_id LEFT JOIN equipe e2 ON e2.id=v.cuidador2_id WHERE v.cliente_id=? AND v.data BETWEEN ? AND ? AND v.status <> 'cancelada' ORDER BY v.data, v.horario`, [req.usuario.id, de, ate]));
   }));
 
   // ------------------------------------------------ pagamentos
@@ -251,7 +257,7 @@ module.exports = function (c) {
 
   // ------------------------------------------------ conversa, avisos, avaliação
   app.get('/api/cliente/mensagens', auth, h(async (req, res) => {
-    const l = await db.all('SELECT m.id, m.de, m.texto, m.foto, m.criado_em, e.nome AS equipe_nome FROM mensagens m LEFT JOIN equipe e ON e.id=m.equipe_id WHERE m.cliente_id=? ORDER BY m.id DESC LIMIT 200', [req.usuario.id]);
+    const l = await db.all('SELECT m.id, m.de, m.texto, m.foto, m.criado_em, split_part(e.nome, \' \', 1) AS equipe_nome FROM mensagens m LEFT JOIN equipe e ON e.id=m.equipe_id WHERE m.cliente_id=? ORDER BY m.id DESC LIMIT 200', [req.usuario.id]);
     await db.run("UPDATE mensagens SET lida=TRUE WHERE cliente_id=? AND de='equipe' AND NOT lida", [req.usuario.id]);
     res.json(l.reverse());
   }));

@@ -15,7 +15,7 @@
 ## Site
 1. Contratar: os horários aparecem por período ("Manhã 9h às 12h"…). Escolha **2 horários**; um 3º aparece como **extra** no resumo.
 2. Minha área: cartão **🔔 Ativar avisos** (Android e computador: Chrome/Edge; iPhone: Compartilhar › "Adicionar à Tela de Início", abrir pelo ícone e ativar).
-3. Quando vocês batem o ponto, o cliente recebe "🟢 Tutu chegou" e "🔴 Tutu saiu".
+3. Quando vocês batem o ponto, o cliente recebe "🟢 TuTu chegou" e "🔴 TuTu saiu".
 
 ## Se o APK não for gerado
 O GitHub › Actions mostra o erro em vermelho. Mande a tela: o site e o servidor continuam funcionando com a versão nova.

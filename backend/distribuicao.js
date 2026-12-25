@@ -1,4 +1,4 @@
-// (v4) Para quem cai cada pedido: só cães → quem cuida de cães (Tutu), só gatos → Karina, cão + gato → Tutu,
+// (v4) Para quem cai cada pedido: só cães → quem cuida de cães (TuTu), só gatos → Carina, cão + gato → TuTu,
 // 4 ou 5 pets → os dois. Tudo trocável no painel (Perfis › Distribuição) e na hora de aceitar o pedido.
 'use strict';
 module.exports = function ({ db, cfg }) {

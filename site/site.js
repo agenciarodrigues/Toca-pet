@@ -103,7 +103,7 @@
     $('#marca').innerHTML = m.logo ? `<span class="logo-img"><img src="${imgPub(m.logo)}" alt=""></span><span class="marca-txt"><b>${esc(m.nome || '')}</b>${m.slogan ? `<small>${esc(m.slogan)}</small>` : ''}</span>`
       : `${logoDe(m)}<span class="marca-txt"><b>${esc(m.nome || 'Pet')}</b>${m.slogan ? `<small>${esc(m.slogan)}</small>` : ''}</span>`;
     $('#marca').setAttribute('aria-label', (m.nome || 'Início') + ' — página inicial');
-    document.title = `${m.nome || 'Pet sitter'} — ${m.slogan || 'cuidado com cães e gatos na casa deles'}`;
+    document.title = `${m.nome || 'Pet sitter'} — ${m.slogan || 'cuidado com cães e gatos na casa deles'}`; S.tituloPadrao = document.title;
     montarLetreiro();
   }
   function montarLetreiro() {
@@ -137,8 +137,8 @@
       : `<a class="entrar-link so-pc" href="#/entrar">Entrar</a><a class="bt pequeno so-pc" href="#/criar">Criar conta</a>`);
     const c = S.site.site.contato || {}; const m = S.site.site.marca || {};
     $('#rodape').innerHTML = `<div class="rodape-in"><div class="rodape-marca">${m.logo ? `<img src="${imgPub(m.logo)}" alt="" style="height:34px">` : logoDe(m)}<div><b style="font:700 22px var(--serif);color:var(--cacau)">${esc(m.nome)}</b><br>${esc(c.rodape || '')} · ${esc(c.cidade || '')}</div></div>
-      <div style="display:flex;gap:16px;flex-wrap:wrap">${loja ? `<a href="#/loja">${esc(L.titulo || 'Lojinha')}</a>` : ''}<a href="#/quem-somos">Quem somos</a>${c.whatsapp ? `<a href="${zap('Olá! Vim pelo site.')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${c.instagram ? `<a href="https://instagram.com/${esc(String(c.instagram).replace(/^@/, ''))}" target="_blank" rel="noopener">Instagram</a>` : ''}${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}<a href="#/termos">Termos e privacidade</a></div></div>`;
-    let f = $('#zap-flut'); if (c.whatsapp && !f) { f = document.createElement('a'); f.id = 'zap-flut'; f.className = 'zap-flut'; f.target = '_blank'; f.rel = 'noopener'; f.setAttribute('aria-label', 'Falar no WhatsApp');
+      <div style="display:flex;gap:16px;flex-wrap:wrap">${loja ? `<a href="#/loja">${esc(L.titulo || 'Lojinha')}</a>` : ''}<a href="#/quem-somos">Quem somos</a>${zapPrincipal() ? `<a href="${zap('Olá! Vim pelo site.')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${numerosZap().map((n) => `<a href="${zapPara(n.numero)}" target="_blank" rel="noopener">💬 ${esc(n.nome || 'WhatsApp')} ${esc(n.numero)}</a>`).join('')}${c.telefone ? `<a href="tel:${esc(String(c.telefone).replace(/[^\d+]/g, ''))}">📞 ${esc(c.telefone)}</a>` : ''}${linkRede(c.instagram, 'https://instagram.com/') ? `<a href="${esc(linkRede(c.instagram, 'https://instagram.com/'))}" target="_blank" rel="noopener">Instagram</a>` : ''}${linkRede(c.tiktok, 'https://www.tiktok.com/@') ? `<a href="${esc(linkRede(c.tiktok, 'https://www.tiktok.com/@'))}" target="_blank" rel="noopener">TikTok</a>` : ''}<a href="#/galeria">Galeria</a>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}<a href="#/termos">Termos e privacidade</a></div></div>`;
+    let f = $('#zap-flut'); if (zapPrincipal() && !f) { f = document.createElement('a'); f.id = 'zap-flut'; f.className = 'zap-flut'; f.target = '_blank'; f.rel = 'noopener'; f.setAttribute('aria-label', 'Falar no WhatsApp');
       f.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.7-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3z"/></svg>';
       document.body.appendChild(f); }
     if (f) f.href = zap('Olá! Vim pelo site.');
@@ -149,7 +149,21 @@
   const bonusNivel = () => (S.nivel && S.nivel.atual ? Number(S.nivel.atual.bonus) || 0 : 0);
   function cashbackDe(valor, pct, bonus) { const F = FID(); if (!F || !pct) return null; const v = Number(F.valor_patinha) || 0.1; const pts = Math.floor(Number(valor || 0) * pct / 100 * (1 + (bonus || 0) / 100) / v + 1e-6); return { pts, reais: pts * v, pct }; }
   const chipCb = (pct) => (pct && FID() ? `<span class="cb-chip">🐾 rende patinhas</span>` : '');
-  const zap = (t) => { const n = String((S.site.site.contato || {}).whatsapp || '').replace(/\D/g, ''); return 'https://wa.me/' + (n.length <= 11 ? '55' + n : n) + '?text=' + encodeURIComponent(t); };
+  // (v4.9) WhatsApp oficial (botão verde) + outros números com nome, todos editáveis no painel
+  const numZap = (x) => { const n = String(x || '').replace(/\D/g, ''); return n.length >= 10 ? (n.length <= 11 ? '55' + n : n) : ''; };
+  const numerosZap = () => { const c = (S.site && S.site.site.contato) || {}; return (Array.isArray(c.numeros) ? c.numeros : []).filter((x) => x && numZap(x.numero)).slice(0, 6); };
+  const zapPrincipal = () => { const c = (S.site && S.site.site.contato) || {}; return numZap(c.whatsapp) || (numerosZap()[0] ? numZap(numerosZap()[0].numero) : ''); };
+  const zapPara = (numero, t) => 'https://wa.me/' + numZap(numero) + '?text=' + encodeURIComponent(t || 'Olá! Vim pelo site da Toca Pet 🐾');
+  function contatoCard(titulo) {
+    const c = (S.site && S.site.site.contato) || {}; const ns = numerosZap(); const ofi = numZap(c.whatsapp);
+    if (!ofi && !ns.length && !c.email && !c.telefone) return '';
+    return `<div class="cartao contato-card"><h2>${esc(titulo || 'Fale com a gente')}</h2>${c.horario ? `<p class="ct-hor">🕘 ${esc(c.horario)}</p>` : ''}<div class="ct-lista">
+      ${ofi ? `<a class="ct-zap ofi" target="_blank" rel="noopener" href="${zapPara(c.whatsapp)}"><i aria-hidden="true">💬</i><span><b>WhatsApp oficial</b><small>${esc(c.whatsapp)}</small></span></a>` : ''}
+      ${ns.map((n) => `<a class="ct-zap" target="_blank" rel="noopener" href="${zapPara(n.numero)}"><i aria-hidden="true">💬</i><span><b>${esc(n.nome || 'WhatsApp')}</b><small>${esc(n.numero)}</small></span></a>`).join('')}
+      ${c.telefone ? `<a class="ct-zap tel" href="tel:${esc(String(c.telefone).replace(/[^\d+]/g, ''))}"><i aria-hidden="true">📞</i><span><b>Telefone</b><small>${esc(c.telefone)}</small></span></a>` : ''}
+      ${c.email ? `<a class="ct-zap mail" href="mailto:${esc(c.email)}"><i aria-hidden="true">✉️</i><span><b>E-mail</b><small>${esc(c.email)}</small></span></a>` : ''}</div></div>`;
+  }
+  const zap = (t) => { const n = zapPrincipal(); return 'https://wa.me/' + n + '?text=' + encodeURIComponent(t); };
 
   // ------------------------------------------------ quem cuida (por espécie)
   const cuidaDe = (e, esp) => e.especialidade === 'ambos' || (esp === 'cao' ? e.especialidade === 'caes' : e.especialidade === 'gatos');
@@ -160,7 +174,7 @@
   const avaEq = (e, tam) => e.foto ? `<img src="${imgPub(e.foto)}" alt="${esc(e.nome)}" style="width:${tam}px;height:${tam}px;border-radius:50%;object-fit:cover;flex:none">` : `<span style="width:${tam}px;height:${tam}px;border-radius:50%;background:${esc(e.cor || '#FFD45C')};display:flex;align-items:center;justify-content:center;font:700 ${Math.round(tam / 2.4)}px var(--serif);color:${corSobre(e.cor || '#FFD45C')};flex:none">${esc((e.nome || '?')[0])}</span>`;
   function quemCuida(esp, compacto) {
     const eq = (S.site.equipe || []).filter((e) => cuidaDe(e, esp)); if (!eq.length) return '';
-    return `<div class="quem-cuida ${compacto ? 'compacto' : ''}">${eq.map((e) => `<div class="qc">${avaEq(e, compacto ? 44 : 56)}<div><b>${esc(e.nome.split(' ')[0])}</b> <small>${e.especialidade === 'ambos' ? 'cães e gatos' : e.especialidade === 'caes' ? 'cães' : 'gatos'}</small>${bioDe(e, esp) ? `<p>${esc(bioDe(e, esp))}</p>` : ''}</div></div>`).join('')}</div>`;
+    return `<div class="quem-cuida ${compacto ? 'compacto' : ''}">${eq.map((e) => `<div class="qc">${avaEq(e, compacto ? 44 : 56)}<div><b>${e.slug && e.tem_pagina !== false ? `<a href="#/equipe/${esc(e.slug)}">${esc(e.nome.split(' ')[0])}</a>` : esc(e.nome.split(' ')[0])}</b> <small>${e.especialidade === 'ambos' ? 'cães e gatos' : e.especialidade === 'caes' ? 'cães' : 'gatos'}</small>${bioDe(e, esp) ? `<p>${esc(bioDe(e, esp))}</p>` : ''}</div></div>`).join('')}</div>`;
   }
 
   // quem cuida quando há cão e gato juntos: cada pessoa aparece uma vez, com a bio da espécie que ela cuida
@@ -171,6 +185,12 @@
       return `<div class="qc">${avaEq(e, 44)}<div><b>${esc(e.nome.split(' ')[0])}</b> <small>${e.especialidade === 'ambos' ? 'cães e gatos' : e.especialidade === 'caes' ? 'cães' : 'gatos'}</small>${uniq.map((b) => `<p>${esc(b)}</p>`).join('')}</div></div>`; }).join('')}</div>`;
   }
   // ------------------------------------------------ início
+  // (v4.8) "Como é a visita" (entrada · durante · saída), explicado para quem nunca contratou pet sitter
+  const CV = [
+    { ic: '🚪', nome: 'Entrada', lead: 'A gente chega no horário marcado e você fica sabendo na hora.', itens: ['Ponto de entrada: chega um aviso 🟢 no seu celular', 'Cumprimenta e acalma o seu pet', 'Confere se está tudo bem pela casa'] },
+    { ic: '🐾', nome: 'Durante', lead: 'O tempo da visita é todo do seu pet, na rotina dele.', itens: ['Comida na medida e água fresca', 'Caixinha e xixi limpos', 'Passeio na guia (para cães, se estiver no pedido)', 'Brincadeira, carinho e remédio na hora certa', 'Fotos e vídeos para o Diário do pet'] },
+    { ic: '👋', nome: 'Saída', lead: 'Antes de sair, tudo no lugar, e o diário chega para você.', itens: ['Água fresca de novo', 'Portas, janelas e portão conferidos', 'Chave no lugar combinado', 'Ponto de saída 🔴 e o Diário do pet com fotos, vídeos e o que foi feito'] }
+  ];
   function telaInicio() {
     const s = S.site.site, P = S.site.planos, sec = s.secoes || {};
     const fotoHeroi = s.inicio.foto ? `<img src="${imgPub(s.inicio.foto)}" alt="">` : '';
@@ -197,7 +217,7 @@
     </section>
     <div class="faixa" aria-hidden="true"><div class="faixa-in">${[0, 1].map(() => (s.faixa || []).map((t) => `<span>${esc(t)}</span>`).join('')).join('')}</div></div>
     ${sec.casal !== false ? `<section class="sec revela"><div class="casal"><div class="casal-fotos">${eq.length ? eq.slice(0, 3).map(ava).join('') : (s.casal.foto ? `<img src="${imgPub(s.casal.foto)}" alt="">` : `<span style="background:#FFD45C">${Ilustra.pata}</span>`)}</div>
-      <div><h2>${esc(s.casal.titulo)}</h2><p>${esc(s.casal.texto)}</p>${sec.quem_somos !== false ? '<p style="margin-top:10px"><a class="bt pequeno claro" href="#/quem-somos">Conheça a gente</a></p>' : ''}${eq.length ? `<div class="equipe-lista">${eq.map((e) => `<span title="${esc(e.bio || '')}">${esc(e.nome.split(' ')[0])} · ${e.especialidade === 'gatos' ? 'gatos' : e.especialidade === 'caes' ? 'cães' : 'cães e gatos'}</span>`).join('')}</div>${eq.filter((e) => e.bio).map((e) => `<p style="margin-top:8px;font-size:15px"><b>${esc(e.nome.split(' ')[0])}:</b> ${esc(e.bio)}</p>`).join('')}` : ''}</div></div></section>` : ''}
+      <div><h2>${esc(s.casal.titulo)}</h2><p>${esc(s.casal.texto)}</p>${sec.quem_somos !== false ? `<p class="casal-links"><a class="bt pequeno claro" href="#/quem-somos">Conheça a gente</a>${eq.filter((e) => e.slug && e.tem_pagina !== false).slice(0, 4).map((e) => `<a class="bt pequeno claro pessoa-bt" href="#/equipe/${esc(e.slug)}" style="--pc:${esc(e.cor || '#FF8A3D')}">${avaEq(e, 26)}${esc(e.nome.split(' ')[0])} <small>· ${e.especialidade === 'gatos' ? 'gatos' : e.especialidade === 'caes' ? 'cães' : 'cães e gatos'}</small> ›</a>`).join('')}</p>` : ''}${eq.length ? `${eq.some((e) => e.slug && e.tem_pagina !== false) ? '' : `<div class="equipe-lista">${eq.map((e) => `<span title="${esc(e.bio || '')}">${esc(e.nome.split(' ')[0])} · ${e.especialidade === 'gatos' ? 'gatos' : e.especialidade === 'caes' ? 'cães' : 'cães e gatos'}</span>`).join('')}</div>`}${eq.filter((e) => e.bio).map((e) => `<p style="margin-top:8px;font-size:15px"><b>${esc(e.nome.split(' ')[0])}:</b> ${esc(e.bio)}</p>`).join('')}` : ''}</div></div></section>` : ''}
     ${sec.frases !== false && (s.frases || []).length ? `<section class="sec revela frases-sec" aria-label="Frases"><div class="frase-rot" id="frase-rot">${s.frases.map((f, i) => `<blockquote class="${i ? '' : 'on'}">“${esc(f)}”</blockquote>`).join('')}</div></section>` : ''}
     ${sec.numeros !== false && S.site.numeros && (S.site.numeros.visitas || 0) >= 10 ? `<section class="sec revela"><div class="titulo-sec"><h2>${esc((s.numeros || {}).titulo || '')}</h2></div><div class="numeros">
       ${[['visitas', 'visitas feitas'], ['pets', 'pets cuidados'], ['fotos', 'fotos enviadas aos tutores'], ['nota', 'nota dos clientes']].filter(([k]) => S.site.numeros[k]).map(([k, n]) => `<div class="numero"><b class="contar" data-alvo="${S.site.numeros[k]}">0</b><span>${n}</span></div>`).join('')}</div></section>` : ''}
@@ -205,6 +225,11 @@
       <div class="passos">${(s.passos.itens || []).map((p) => `<div class="passo"><h3>${esc(p.titulo)}</h3><p>${esc(p.texto)}</p></div>`).join('')}</div></section>` : ''}
     ${sec.dia !== false && s.dia ? `<section class="sec revela"><div class="titulo-sec"><h2>${esc(s.dia.titulo)}<em>${esc(s.dia.subtitulo)}</em></h2></div>
       <div class="linha-tempo">${(s.dia.itens || []).map((m) => `<div class="momento"><small>${esc(m.hora)}</small><h3>${esc(m.titulo)}</h3><p>${esc(m.texto)}</p></div>`).join('')}</div></section>` : ''}
+    <section class="sec revela" id="como-visita"><div class="titulo-sec"><h2>Como é a visita<em>Toque para ver cada parte</em></h2></div>
+      <div class="cv"><div class="cv-abas" role="tablist">${CV.map((f, i) => `<button type="button" role="tab" aria-selected="${i === 0}" data-cv="${i}"><span>${f.ic}</span>${f.nome}</button>`).join('')}</div>
+        ${CV.map((f, i) => `<div class="cv-painel" role="tabpanel" data-cvp="${i}" ${i ? 'hidden' : ''}><p class="cv-lead">${f.lead}</p><ul>${f.itens.map((t) => `<li><i aria-hidden="true">✓</i>${t}</li>`).join('')}</ul></div>`).join('')}
+        <div class="cv-trilha" aria-hidden="true"><i data-cvt="0" class="on"></i><i data-cvt="1"></i><i data-cvt="2"></i></div></div></section>
+    <section class="sec revela escondido" id="galeria-home"></section>
     ${sec.especies !== false ? `<section class="sec revela"><div class="especies">
       ${['gatos', 'caes'].map((k) => { const e = s[k]; const eq = (S.site.equipe || []).filter((x) => cuidaDe(x, k === 'gatos' ? 'gato' : 'cao')); return `<article class="esp ${k} ${e.foto ? 'tem-foto' : ''}"><div class="esp-img">${e.foto ? `<img src="${imgPub(e.foto)}" alt="">` : (k === 'gatos' ? Ilustra.gato : Ilustra.cao)}</div><div><small>${esc(e.selo).toUpperCase()}</small><h3>${esc(e.titulo)}</h3><p>${esc(e.texto)}</p>${eq.length ? `<div class="esp-equipe">${eq.map((x) => `<span>${avaEq(x, 30)}${esc(x.nome.split(' ')[0])}</span>`).join('')}<a href="#/quem-somos">Quem cuida →</a></div>` : ''}</div></article>`; }).join('')}
     </div></section>` : ''}
@@ -232,6 +257,10 @@
     ${sec.faq !== false && (s.faq || []).length ? `<section class="sec revela faq"><div class="titulo-sec"><h2>Perguntas frequentes</h2></div>${s.faq.map((f) => `<details><summary>${esc(f.pergunta)}</summary><p>${esc(f.resposta)}</p></details>`).join('')}</section>` : ''}`;
   }
   function ligarInicio() {
+    const cv = $('#como-visita'); if (cv) { let i0 = 0; const ir = (i) => { i0 = i; $$('[data-cv]', cv).forEach((b) => b.setAttribute('aria-selected', String(Number(b.dataset.cv) === i))); $$('[data-cvp]', cv).forEach((p2) => { p2.hidden = Number(p2.dataset.cvp) !== i; }); $$('[data-cvt]', cv).forEach((t) => t.classList.toggle('on', Number(t.dataset.cvt) <= i)); };
+      cv.addEventListener('click', (ev) => { const b = ev.target.closest('[data-cv]'); if (b) { ir(Number(b.dataset.cv)); clearInterval(S.tmCv); } });
+      clearInterval(S.tmCv); if (animOk('trilha')) S.tmCv = setInterval(() => { if (!cv.isConnected) return clearInterval(S.tmCv); if (!document.hidden) ir((i0 + 1) % CV.length); }, 6000); }
+    carregarGaleriaHome().catch(() => {});
     // trilha de patinhas: o único movimento de entrada da página
     const t = $('#trilha'); if (t && animOk('trilha')) { for (let i = 0; i < 7; i++) { const p = document.createElement('span'); p.innerHTML = Ilustra.pata; p.style.left = (6 + i * 13) + '%'; p.style.top = (i % 2 ? 10 : 0) + 'px'; p.style.animationDelay = (0.3 + i * 0.18) + 's'; t.appendChild(p); } }
     const obs = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('on'); obs.unobserve(e.target); } }), { threshold: 0.12 }) : null;
@@ -297,13 +326,13 @@
   async function carregarEu() { const j = await api('GET', '/cliente/eu'); const antes = preferencia('tema'); S.perfil = j.perfil; if (preferencia('tema') !== antes) aplicarTema(); S.pets = j.pets; S.cont = { msgs: j.mensagens_nao_lidas, avisos: j.avisos_nao_lidos, pag: j.pagamentos_pendentes }; montarMenu();
     if (FID() && (!S.nivelEm || Date.now() - S.nivelEm > 60000)) { try { S.fidCli = await api('GET', '/cliente/patinhas'); S.nivel = S.fidCli.nivel; S.nivelEm = Date.now(); } catch (e) {} }
     return j; }
-  const ABAS = [['', 'Início', '🏡'], ['pets', 'Meus pets', '🐾'], ['contratar', 'Contratar', '🗓️'], ['diario', 'Diário do pet', '📷'], ['visitas', 'Visitas', '🕘'], ['relatorios', 'Relatórios', '📸'], ['patinhas', 'Patinhas', '🐾'], ['pagamentos', 'Pagamentos', '💳'], ['conversa', 'Conversa', '💬'], ['dados', 'Meus dados', '👤']];
+  const ABAS = [['', 'Início', '🏡'], ['pets', 'Meus pets', '🐾'], ['contratar', 'Contratar', '🗓️'], ['diario', 'Diário do pet', '📸'], ['visitas', 'Quem vem e quando', '🕘'], ['patinhas', 'Patinhas', '🐾'], ['pagamentos', 'Pagamentos', '💳'], ['conversa', 'Conversa', '💬'], ['dados', 'Meus dados', '👤']];
   const DICAS = {
     '': 'Aqui fica o resumo: a próxima visita, os seus pets e o que está pendente.',
     pets: 'Toque no pet para ver o passaporte, a lista de presença, as vacinas e as fotos das visitas.',
     contratar: 'Escolha os pets, as horas e um horário livre da nossa agenda (ao vivo). O valor aparece na hora. Você só paga depois que a gente confirmar.',
-    diario: 'As fotos e os vídeos de cada visita, com dia e horário, chegam aqui na hora. Ficam alguns dias e depois se apagam: baixe os que quiser guardar.',
-    visitas: 'As próximas visitas marcadas. Precisa remarcar? Fale com a gente pela Conversa.',
+    diario: 'Cada visita vira uma página do diário: quem foi, a hora que chegou e saiu, o que foi feito, fotos, vídeos e recado. As fotos ficam alguns dias: baixe as que quiser guardar.',
+    visitas: 'Quem vai na sua casa, em que dia e horário. Precisa remarcar? Fale com a gente pela Conversa.',
     relatorios: 'Depois de cada visita chega aqui o relatório: fotos, o que comeu, passeio, checklist e recado.',
     patinhas: 'Todo cuidado pago rende patinhas: pontos de carinho que viram desconto na lojinha. Patinha não é dinheiro e não volta como dinheiro.',
     pagamentos: 'Suas cobranças (Pix ou TED). Depois de pagar, envie o comprovante. Pagamento confirmado tem recibo em PDF para baixar.',
@@ -314,7 +343,7 @@
     const p = S.perfil || {}; const lateral = preferencia('layout') === 'lateral';
     const bol = { conversa: S.cont.msgs, pagamentos: S.cont.pag };
     const abas = ABAS.filter(([k]) => k !== 'patinhas' || (S.site.fidelidade && S.site.fidelidade.ativa));
-    const GRUPOS = [['Cuidado', ['', 'contratar', 'visitas', 'relatorios']], ['Pets', ['pets']], ['Benefícios', ['patinhas']], ['Conta', ['pagamentos', 'conversa', 'dados']]];
+    const GRUPOS = [['Cuidado', ['', 'contratar', 'visitas', 'diario']], ['Pets', ['pets']], ['Benefícios', ['patinhas']], ['Conta', ['pagamentos', 'conversa', 'dados']]];
     const lk = ([k, n, i]) => `<a href="#/area${k ? '/' + k : ''}" class="${k === atual ? 'ativa' : ''}"><span class="ab-ico" aria-hidden="true">${i}</span><span>${n}</span>${bol[k] ? `<i class="bolinha">${bol[k]}</i>` : ''}</a>`;
     const links = lateral ? GRUPOS.map(([g, ks]) => { const it = abas.filter(([k]) => ks.includes(k)); return it.length ? `<div class="grupo-lado"><small>${g}</small>${it.map(lk).join('')}</div>` : ''; }).join('') : abas.map(lk).join('');
     const dica = DICAS[atual] ? `<div class="dica">${Ilustra.pata}<span>${esc(DICAS[atual])}</span></div>` : '';
@@ -353,7 +382,7 @@
       heroi = `<div class="prox"><div><small>PRÓXIMA VISITA</small><h2>${DSEM[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}</h2><div style="color:#E6D2BC">${esc(HOR[v.horario] || '')}${v.cuidador ? ' · com ' + esc(v.cuidador.split(' ')[0]) : ''}${nomes ? ' · ' + esc(nomes) : ''}</div></div>
         <div class="contagem"><b>${dias <= 0 ? 'Hoje' : dias}</b><small>${dias <= 0 ? '' : dias === 1 ? 'dia' : 'dias'}</small></div></div>`; }
     const F = pts && pts.ativa ? pts : null; if (F) { S.fidCli = F; S.nivel = F.nivel; S.nivelEm = Date.now(); }
-    el.innerHTML = alertas.join('') + cartaoInstalar() + `<div id="avaliar-box"></div><div id="agora-box">${agora ? `<div class="ao-vivo"><i></i><span>Visita acontecendo agora${agora.cuidador ? ': ' + esc(agora.cuidador.split(' ')[0]) + ' está com ' + esc(nomes || 'o seu pet') : ''}.</span></div>` : ''}</div>` + heroi
+    el.innerHTML = alertas.join('') + cartaoInstalar() + `<div id="avaliar-box"></div><div id="agora-box">${agora ? `<div class="ao-vivo"><i></i><span>Visita acontecendo agora${agora.cuidador ? ': ' + esc(agora.cuidador.split(' ')[0]) + ' está com ' + esc(nomes || 'o seu pet') : ''}.</span></div>` : ''}</div>` + heroi + quemVaiCard(prox[0])
       + (F ? cartaoFidelidade(F, true) : '')
       + (F && S.site.loja && S.site.loja.visivel && F.saldo_reais > 0 ? `<a class="usa-cb" href="#/loja"><span>🛍️ Você tem <b>${brl(F.saldo_reais)}</b> de desconto em patinhas para usar na ${esc(S.site.loja.titulo || 'lojinha')}.</span><b>Ver produtos</b></a>` : '')
       + `<div class="cartao"><h2>Meus pets</h2><div class="lista-pets">${S.pets.map(cardPet).join('')}<a class="pet-novo" href="#/area/pet/novo">${Ilustra.pata}<span>Cadastrar pet</span></a></div></div>
@@ -361,6 +390,7 @@
       ${ativos.length ? `<div class="cartao"><h2>Seus pedidos e cuidados</h2>${ativos.map(cartaoContrato).join('')}</div>` : ''}
       ${(() => { const u = cts.find((c) => ['concluido', 'ativo', 'aguardando_pagamento'].includes(c.status) && (c.detalhe || {}).casa); if (!u || !S.pets.length) return ''; const d = u.detalhe; const nomesP = (u.pets || []).map((id) => (S.pets.find((p) => p.id === id) || {}).nome).filter(Boolean);
         return `<div class="cartao repetir-card"><div><b>🔁 Pedir de novo</b><small>${esc((d.plano || {}).nome || 'Cuidado em casa')} · ${esc(nomesP.join(' e ') || 'seus pets')} · ${(d.casa.chegadas || [d.casa.chegada]).filter(Boolean).map(esc).join(' e ')} · ${String(d.casa.horas).replace('.', ',')}h</small></div><button class="bt laranja pequeno" data-repetir="${u.id}">Escolher a data</button></div>`; })()}`;
+    el.insertAdjacentHTML('beforeend', contatoCard());   // (v4.9) números atualizados no painel aparecem aqui na hora
     $$('.contar', el).forEach(contar); setTimeout(() => $$('[data-largura]', el).forEach((i) => { i.style.width = i.dataset.largura + '%'; }), 80);
     cartaoAvisos(el).catch(() => {}); ligarAgora(el, nomes);
     el.addEventListener('click', async (ev) => {
@@ -377,20 +407,38 @@
   function cartaoContrato(c) {
     const d = c.detalhe || {}; const C = d.casa, W = d.passeio; const nome = (d.plano && d.plano.nome) || nomePlano(c.plano);
     const quando = C ? `${dataBR(c.inicio)}${(C.agenda || []).length > 1 ? ' · ' + new Set(C.agenda.map((x) => x.data)).size + ' dias' : ''} · ${esc((C.faixas || [C.chegada + ' às ' + C.fim]).join(' e '))}` : W ? `${W.saidas} saídas de ${String(W.horas).replace('.', ',')}h · desde ${dataBR(c.inicio)}` : `Desde ${dataBR(c.inicio)} · ${c.feitas}/${c.total_agendadas} feitas`;
-    const quem = (c.cuidadores || []).length ? `<div class="quem-vai">${c.cuidadores.map((e) => `${e.foto ? `<img src="${imgPub(e.foto)}" alt="">` : `<span>${esc((e.nome || '?')[0])}</span>`}<b>${esc(e.nome.split(' ')[0])}</b>`).join('<i>+</i>')}<small>vai cuidar</small></div>` : '';
+    const quem = (c.cuidadores || []).length ? `<div class="quem-vai">${c.cuidadores.map((e) => `${e.foto ? `<img src="${imgPub(e.foto)}" alt="">` : `<span>${esc((e.nome || '?')[0])}</span>`}<b>${esc(e.nome.split(' ')[0])}</b>`).join('<i>+</i>')}<small>vai na sua casa</small></div>` : '';
     const msg = c.status === 'em_analise' ? '<small class="linha-st">⏳ A gente está conferindo a agenda. Você recebe um aviso aqui assim que confirmarmos.</small>'
       : c.status === 'recusado' ? `<small class="linha-st">${esc(c.motivo_recusa || 'Não conseguimos atender nesse horário.')} <a href="#/area/contratar">Escolher outro horário</a></small>`
       : c.status === 'aguardando_pagamento' ? `<small class="linha-st">✅ Confirmado! Falta só o Pix.</small>` : '';
-    return `<div class="visita ct-${c.status}"><div class="dia"><b>${C ? (C.visitas_dia || 1) + 'x' : c.visitas_total}</b><small>${C ? 'por dia' : 'visitas'}</small></div><div style="flex:1;min-width:0"><b>${esc(nome)}</b><br><small>${quando} · ${brl(c.valor_total)}</small>${quem}${msg}
+    const passos = [['Enviado', 1], ['Em verificação', c.status === 'em_analise' ? 0 : 1], ['Equipe definida', ['em_analise'].includes(c.status) ? -1 : 1], ['Pagamento', c.status === 'aguardando_pagamento' ? 0 : ['ativo', 'concluido', 'pausado'].includes(c.status) ? 1 : -1], ['Confirmado', ['ativo', 'concluido', 'pausado'].includes(c.status) ? 1 : -1]];
+    const linhaTempo = ['recusado', 'cancelado'].includes(c.status) ? '' : `<ol class="ct-tempo">${passos.map(([n, st]) => `<li class="${st > 0 ? 'ok' : st === 0 ? 'agora' : ''}"><i></i><span>${n}</span></li>`).join('')}</ol>`;
+    const ajuste = d.ajustado_em && c.status === 'em_analise' ? '<small class="linha-st ajustado">✏️ A equipe ajustou o seu pedido. Confira os detalhes e o valor.</small>' : '';
+    return `<div class="visita ct-${c.status}"><div class="dia"><b>${C ? (C.visitas_dia || 1) + 'x' : c.visitas_total}</b><small>${C ? 'por dia' : 'visitas'}</small></div><div style="flex:1;min-width:0"><b>${esc(nome)}</b><br><small>${quando} · ${brl(c.valor_total)}</small>${linhaTempo}${quem}${ajuste}${msg}
       ${c.status === 'aguardando_pagamento' && c.pagamento_pendente ? `<div style="margin-top:8px"><a class="bt laranja pequeno" href="#/area/pagar/${c.pagamento_pendente}">Pagar com Pix</a></div>` : ''}
       ${c.status === 'em_analise' ? `<div style="margin-top:8px"><button class="bt claro pequeno" data-cancelar-pedido="${c.id}">Cancelar pedido</button></div>` : ''}</div><span class="st ${c.status === 'aguardando_pagamento' || c.status === 'em_analise' ? 'pendente' : ''}">${ST_CT[c.status] || c.status}</span></div>`;
   }
   const nomePlano = (id) => id === 'passeio' ? ((S.site.planos.passeio || {}).nome || 'Só passeio') : ((S.site.planos.planos || []).find((p) => p.id === id) || { nome: id }).nome;
   const nomeRec = (id) => ((S.site.planos.recorrencias || []).find((p) => p.id === id) || { nome: id }).nome;
+  function faixaVisita(v) { const h = HOR[v.horario]; if (h) return h; const m = /^(\d\d):(\d\d)$/.exec(v.horario || ''); if (!m || !v.duracao_min) return v.horario || '';
+    const t = Number(m[1]) * 60 + Number(m[2]) + Number(v.duracao_min); return `${v.horario} às ${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; }
+  // (v4.8) quem vai na sua casa: foto, nome, frase, dia e horário da próxima visita
+  // (v4.9) quem vai: foto redondinha com o selo de verificado (equipe Toca Pet ou parceiro verificado do Grupo Rodrigues). Só o primeiro nome.
+  const seloEq = (selo) => (selo === 'rodrigues' ? '<span class="selo-v rod" title="Freelancer verificado pelo Grupo Rodrigues">✔ Parceiro verificado · Grupo Rodrigues</span>' : '<span class="selo-v" title="Faz parte da equipe Toca Pet">✔ Equipe Toca Pet</span>');
+  const fotoRedonda = (foto, nome, cor, tam) => `<span class="foto-v" style="--pc:${esc(cor || '#FF8A3D')};--t:${tam || 76}px">${foto ? `<img src="${imgPub(foto)}" alt="Foto de ${esc(nome)}">` : `<b>${esc(String(nome || '?')[0])}</b>`}<i aria-hidden="true">✔</i></span>`;
+  function quemVaiCard(v) {
+    if (!v || !v.cuidador) return ''; const d = new Date(v.data + 'T12:00:00');
+    const n1 = esc(String(v.cuidador).split(' ')[0]), n2 = v.cuidador2 ? esc(String(v.cuidador2).split(' ')[0]) : '';
+    const esp = v.cuidador_esp === 'gatos' ? '🐱 Gatos' : v.cuidador_esp === 'caes' ? '🐶 Cães' : v.cuidador_esp ? '🐶 Cães e 🐱 gatos' : '';
+    return `<div class="cartao quem-card"><div class="qc-foto${n2 ? ' dupla' : ''}">${fotoRedonda(v.cuidador_foto, v.cuidador, v.cuidador_cor, 84)}${n2 ? fotoRedonda(v.cuidador2_foto, v.cuidador2, v.cuidador2_cor, 60) : ''}</div>
+      <div class="qc-txt"><small>QUEM VAI NA SUA CASA</small><b>${n1}${n2 ? ' e ' + n2 : ''}</b>${seloEq(v.cuidador_selo)}${esp ? `<span class="qc-esp">${esp}</span>` : ''}${v.cuidador_frase ? `<em>“${esc(v.cuidador_frase)}”</em>` : ''}
+        <span>${DSEM[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]} · ${esc(faixaVisita(v))}</span><span class="qc-ok">🟢 Você recebe um aviso quando chegar e quando sair</span>
+        ${v.cuidador_slug ? `<a class="qc-link" href="#/equipe/${esc(v.cuidador_slug)}">Conhecer ${n1} ›</a>` : ''}</div></div>`;
+  }
   function linhaVisita(v) {
     const d = new Date(v.data + 'T12:00:00');
     return `<div class="visita"><div class="dia"><small>${DSEM[d.getDay()]}</small><b>${d.getDate()}</b><small>${MESES[d.getMonth()].slice(0, 3)}</small></div>
-      <div><b>${esc(HOR[v.horario] || v.horario)}${v.tipo === 'apresentacao' ? ' · visita de apresentação' : v.tipo === 'segunda' ? ' · 2ª visita' : v.tipo === 'passeio' ? ' · 🦮 passeio' : ''}</b><br><small>${v.cuidador ? 'Com ' + esc(v.cuidador.split(' ')[0]) : 'Cuidador a confirmar'}</small></div>
+      <div style="flex:1;min-width:0"><b>${esc(faixaVisita(v))}${v.tipo === 'apresentacao' ? ' · visita de apresentação' : v.tipo === 'segunda' ? ' · 2ª visita' : v.tipo === 'passeio' ? ' · 🦮 passeio' : ''}</b><br>${v.cuidador ? `<span class="quem-mini">${v.cuidador_foto ? `<img src="${imgPub(v.cuidador_foto)}" alt="">` : `<i>${esc(v.cuidador[0])}</i>`}Com ${esc(v.cuidador.split(' ')[0])}${v.cuidador2 ? ' e ' + esc(v.cuidador2.split(' ')[0]) : ''}</span>` : '<small>Quem vai: a confirmar</small>'}</div>
       <span class="st ${v.status}">${ST_VIS[v.status] || v.status}</span></div>`;
   }
   const cardPet = (p) => `<a class="pet-card" href="#/area/pet/${p.id}"><div class="foto ${p.especie}">${fotoPet(p)}</div><div class="inf"><b>${esc(p.nome)}</b><small>${p.especie === 'gato' ? 'Gato' : 'Cão'}${p.raca ? ' · ' + esc(p.raca) : ''}</small></div></a>`;
@@ -600,7 +648,7 @@
         <label class="campo" style="margin-top:10px"><span style="color:#D9C7B5">Recado para a gente (opcional)</span><textarea id="obs" style="min-height:70px">${esc(E.obs || '')}</textarea></label>
         <div class="msg erro" id="msg-contratar" role="alert" style="color:#FFB4A8"></div>
         <button class="bt laranja cheio" id="contratar" style="margin-top:8px">Enviar pedido</button>
-        <small class="rs-nota">Você não paga nada agora. A gente confere a agenda e confirma; aí chega o Pix e você vê quem vai cuidar. Cancelamento grátis até ${P.cancelamento_horas || 48}h antes.</small>`;
+        <small class="rs-nota">Você não paga nada agora. A gente confere a agenda, define quem vai cuidar e confirma; aí chega o Pix e você vê quem vai na sua casa. Cancelamento grátis até ${P.cancelamento_horas || 48}h antes.</small>`;
     }
     desenhar(); buscarHorarios(false);
     clearInterval(S.pollHor); S.pollHor = setInterval(() => { if (!el.isConnected) return clearInterval(S.pollHor); if (!document.hidden) buscarHorarios(true); }, 20000);
@@ -626,7 +674,7 @@
         const m = $('#msg-contratar'); m.textContent = ''; t.disabled = true; t.textContent = 'Enviando…';
         try { await api('POST', '/cliente/contratar', Object.assign(corpoPedido(), { obs: ($('#obs') || {}).value, cupom: E.cupomOk ? E.cupomOk.codigo : '' }));
           S.ctE = null; clearInterval(S.pollHor); confete(); toast('Pedido enviado! 🐾 A gente confere a agenda e te avisa aqui.', 6000); location.hash = '#/area'; }
-        catch (e) { m.textContent = e.message; t.disabled = false; t.textContent = 'Enviar pedido'; if (/reservad|horário/i.test(e.message)) buscarHorarios(false); }
+        catch (e) { m.textContent = e.message; t.disabled = false; t.textContent = 'Enviar pedido'; if (/termo de uso/i.test(e.message)) abrirTermos(true); if (/reservad|horário/i.test(e.message)) buscarHorarios(false); }
       }
     };
     el.onchange = (ev) => {
@@ -696,23 +744,53 @@
   }
   // 📷 diário: fotos e vídeos de cada visita, ao vivo
   async function areaDiario(el) {
+    // (v4.8) uma página por visita: quem foi, chegada e saída, o que foi feito, fotos, vídeos e recado (+ estrelas)
+    const DS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+    const dia = (d) => { const x = new Date(d + 'T12:00:00'); return d === hojeISO() ? 'Hoje' : d === somaDias(hojeISO(), -1) ? 'Ontem' : `${DS[x.getDay()]}, ${dataBR(d).slice(0, 5)}`; };
+    const hora = (t) => (t ? new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+    const nomes = S.pets.map((p) => p.nome); const titulo = nomes.length ? `Diário de ${nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0]}` : 'Diário do pet';
+    let votando = null;
     const desenhar = async (silencioso) => {
-      const j = await api('GET', '/cliente/diario'); if (!el.isConnected) return;
-      const assin = JSON.stringify(j.registros.map((r) => [r.id, r.midias.length, r.texto])); if (silencioso && assin === el._assin) return; const novo = silencioso && el._assin && assin !== el._assin; el._assin = assin;
-      const DS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
-      const dia = (d) => { const x = new Date(d + 'T12:00:00'); const hj = hojeISO(); return d === hj ? 'Hoje' : `${DS[x.getDay()]}, ${dataBR(d).slice(0, 5)}`; };
-      S.diarioMidias = j.registros.flatMap((r) => r.midias.map((m) => ({ ...m, quando: dia(r.data) + (r.hora ? ' · ' + r.hora : '') })));
-      el.innerHTML = `<div class="cartao"><div class="h-vivo"><h2>Diário do pet</h2><span class="ao-vivo-mini"><i></i>ao vivo</span></div>
-        <p style="color:var(--texto2);margin-top:-4px">Fotos e vídeos ficam aqui por ${j.dias} dias. Baixe os que quiser guardar 💛</p>
-        ${j.registros.length ? j.registros.map((r) => `<div class="reg-dia"><div class="reg-cab"><b>${dia(r.data)}${r.hora ? ' · ' + esc(r.hora) : ''}</b><small>${r.por ? 'por ' + esc(r.por) + ' · ' : ''}disponível até ${dataBR(String(r.expira_em).slice(0, 10)).slice(0, 5)}</small></div>
-          ${r.texto ? `<p class="reg-txt">${esc(r.texto)}</p>` : ''}
-          <div class="reg-midias">${r.midias.map((m) => `<button type="button" class="reg-m ${m.tipo}" data-midia="${m.id}" aria-label="${m.tipo === 'video' ? 'Ver vídeo' : 'Ver foto'}"><img src="${img(m.tipo === 'video' ? m.capa_id || m.arquivo_id : m.arquivo_id)}" alt="" loading="lazy">${m.tipo === 'video' ? `<span class="rm-play">▶${m.duracao ? ' ' + Math.floor(m.duracao / 60) + ':' + String(Math.round(m.duracao % 60)).padStart(2, '0') : ''}</span>` : ''}</button>`).join('')}</div></div>`).join('')
-          : `<div class="vazio">${Ilustra.gato}<p>Ainda não chegaram fotos. Depois de cada visita, elas aparecem aqui na hora.</p></div>`}</div>`;
-      if (novo) toast('Chegaram fotos novas! 📸', 5000);
+      const [j, vis] = await Promise.all([api('GET', '/cliente/diario'), api('GET', `/cliente/visitas?de=${somaDias(hojeISO(), -60)}&ate=${hojeISO()}`)]); if (!el.isConnected) return;
+      const assin = JSON.stringify([j.registros.map((r) => [r.id, r.midias.length, r.texto]), vis.map((v) => [v.id, v.status, (v.rotina || []).filter((x) => x.ok).length, v.minha_nota])]);
+      if (silencioso && (assin === el._assin || votando)) return; const novo = silencioso && el._assin && assin !== el._assin; el._assin = assin;
+      const porVisita = {}; const soltos = [];
+      for (const r of j.registros) { if (r.visita_id) (porVisita[r.visita_id] = porVisita[r.visita_id] || []).push(r); else soltos.push(r); }
+      const paginas = vis.filter((v) => ['feita', 'em_andamento'].includes(v.status) || porVisita[v.id]).map((v) => ({ v, regs: porVisita[v.id] || [], data: v.data, ord: v.data + ' ' + (v.checkin_em || '') }))
+        .concat(soltos.map((r) => ({ v: null, regs: [r], data: r.data, ord: r.data + ' ' + (r.hora || '') }))).sort((a, b) => (a.ord < b.ord ? 1 : -1));
+      const L = []; const midiaBt = (m, quando) => { L.push({ ...m, quando }); return `<button type="button" class="reg-m ${m.tipo}" data-midia="${m.id}" aria-label="${m.tipo === 'video' ? 'Ver vídeo' : 'Ver foto'}"><img src="${img(m.tipo === 'video' ? m.capa_id || m.arquivo_id : m.arquivo_id)}" alt="" loading="lazy">${m.tipo === 'video' ? '<span class="reg-play">▶</span>' : ''}</button>`; };
+      const pagina = ({ v, regs, data }) => {
+        const quando = dia(data) + (v ? ' · ' + (HOR[v.horario] || v.horario || '') : regs[0].hora ? ' · ' + regs[0].hora : '');
+        const midias = regs.flatMap((r) => r.midias); const fotosAntigas = v && Array.isArray(v.fotos) ? v.fotos : [];
+        const itens = v ? (Array.isArray(v.rotina) && v.rotina.length ? v.rotina : (v.tarefas || [])) : [];
+        const recados = regs.map((r) => r.texto).filter(Boolean).concat(v && v.relatorio ? [v.relatorio] : []).concat(v && v.recado ? ['Recado: ' + v.recado] : []);
+        const quem = v && v.cuidador ? `<span class="dp-quem">${v.cuidador_foto ? `<img src="${imgPub(v.cuidador_foto)}" alt="">` : `<i>${esc(v.cuidador[0])}</i>`}com ${esc(v.cuidador.split(' ')[0])}${v.cuidador2 ? ' e ' + esc(v.cuidador2.split(' ')[0]) : ''}</span>` : regs[0] && regs[0].por ? `<span class="dp-quem"><i>${esc(regs[0].por[0])}</i>por ${esc(regs[0].por)}</span>` : '';
+        const exp = regs.find((r) => r.expira_em);
+        return `<article class="dp ${v && v.status === 'em_andamento' ? 'agora' : ''}">
+          <header class="dp-cab"><div><b>${esc(quando)}</b>${quem}</div>${v && v.status === 'em_andamento' ? '<span class="ao-vivo-mini"><i></i>agora</span>' : v && v.checkin_em ? `<small class="dp-hora">🟢 ${hora(v.checkin_em)}${v.checkout_em ? ' · 🔴 ' + hora(v.checkout_em) : ''}</small>` : ''}</header>
+          ${itens.length ? `<div class="dp-feito">${itens.map((x) => `<span class="${x.ok ? 'ok' : ''}">${x.ok ? '✓' : '·'} ${esc(x.t)}</span>`).join('')}</div>` : ''}
+          ${midias.length || fotosAntigas.length ? `<div class="reg-midias">${midias.map((m) => midiaBt(m, quando)).join('')}${fotosAntigas.map((fid) => midiaBt({ id: -fid, tipo: 'foto', arquivo_id: fid }, quando)).join('')}</div>` : ''}
+          ${v && (v.comeu || v.passeio_min || v.humor) ? `<div class="rel-dados">${v.comeu ? `<span>🍽️ ${esc(v.comeu)}</span>` : ''}${v.passeio_min ? `<span>🦮 ${v.passeio_min} min</span>` : ''}${v.humor ? `<span>💛 ${esc(v.humor)}</span>` : ''}</div>` : ''}
+          ${recados.map((t) => `<p class="reg-txt">${esc(t)}</p>`).join('')}
+          ${exp ? `<small class="dp-exp">Fotos e vídeos disponíveis até ${dataBR(String(exp.expira_em).slice(0, 10)).slice(0, 5)} · toque para ver e baixar</small>` : ''}
+          ${v && v.status === 'feita' ? (v.minha_nota ? `<p class="estrelas dp-nota">${'★'.repeat(v.minha_nota)}<small> sua avaliação</small></p>` : `<div class="dp-votar" data-visita="${v.id}"><small>Como foi essa visita?</small><div class="estrelas-esc">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-nota="${n}" aria-label="${n} estrela${n > 1 ? 's' : ''}">★</button>`).join('')}</div>
+            <div class="dp-coment escondido"><textarea maxlength="500" placeholder="Quer deixar um comentário? (opcional)"></textarea><button type="button" class="bt laranja pequeno" data-enviar-nota>Enviar avaliação</button></div></div>`) : ''}
+        </article>`;
+      };
+      el.innerHTML = `<div class="cartao dp-capa"><div class="h-vivo"><h2>${esc(titulo)}</h2><span class="ao-vivo-mini"><i></i>ao vivo</span></div>
+        <p style="color:var(--texto2);margin:-4px 0 0">Cada visita vira uma página: quem foi, o que foi feito, fotos e vídeos. As fotos ficam aqui por ${j.dias} dias. Baixe as que quiser guardar 💛</p></div>
+        ${paginas.length ? paginas.map(pagina).join('') : `<div class="cartao vazio">${Ilustra.gato}<p>O diário começa na primeira visita. As fotos, os vídeos e o que foi feito chegam aqui na hora.</p></div>`}`;
+      S.diarioMidias = L;
+      if (novo) toast('O diário ganhou novidades! 📸', 5000);
     };
     await desenhar(false);
     const tm = setInterval(() => { if (!el.isConnected) return clearInterval(tm); if (!document.hidden) desenhar(true).catch(() => {}); }, 20000);
-    el.onclick = (ev) => { const b = ev.target.closest('[data-midia]'); if (b) verMidia(Number(b.dataset.midia)); };
+    el.onclick = async (ev) => {
+      const b = ev.target.closest('[data-midia]'); if (b) return verMidia(Number(b.dataset.midia));
+      const n = ev.target.closest('button[data-nota]'); if (n) { const box = n.closest('.dp-votar'); box.dataset.escolha = n.dataset.nota; votando = box.dataset.visita; $$('[data-nota]', box).forEach((x) => x.classList.toggle('on', Number(x.dataset.nota) <= Number(n.dataset.nota))); box.querySelector('.dp-coment').classList.remove('escondido'); return; }
+      const e = ev.target.closest('[data-enviar-nota]'); if (e) { const box = e.closest('.dp-votar'); e.disabled = true;
+        try { await api('POST', '/cliente/avaliacoes', { visita_id: box.dataset.visita, nota: Number(box.dataset.escolha), texto: box.querySelector('textarea').value }); toast('Obrigado pela avaliação! 💛'); votando = null; el._assin = null; desenhar(false); } catch (er) { e.disabled = false; toast(er.message); } }
+    };
   }
   function verMidia(id) {
     const L = S.diarioMidias || []; let i = Math.max(0, L.findIndex((m) => m.id === id));
@@ -835,7 +913,7 @@
     const l = await api('GET', `/cliente/visitas?de=${hojeISO()}&ate=${somaDias(hojeISO(), 120)}`);
     const cts = await api('GET', '/cliente/contratos');
     const canc = cts.filter((c) => ['aguardando_pagamento', 'ativo'].includes(c.status) && Number(c.feitas) === 0);
-    el.innerHTML = `<div class="cartao"><h2>Próximas visitas</h2>${l.length ? l.map(linhaVisita).join('') : '<div class="vazio">Nenhuma visita marcada.</div>'}</div>
+    el.innerHTML = quemVaiCard(l.find((v) => ['agendada', 'em_andamento'].includes(v.status))) + `<div class="cartao"><h2>Próximas visitas</h2>${l.length ? l.map(linhaVisita).join('') : '<div class="vazio">Nenhuma visita marcada.</div>'}</div>
       ${canc.length ? `<div class="cartao"><h3>Precisa cancelar?</h3><p style="color:var(--texto2);margin:4px 0 10px">Grátis até ${S.site.planos.cancelamento_horas || 48}h antes da primeira visita.</p>${canc.map((c) => `<button class="bt claro pequeno" data-cancelar="${c.id}">Cancelar ${esc(nomePlano(c.plano))} de ${dataBR(c.inicio)}</button>`).join(' ')}</div>` : ''}`;
     el.onclick = async (ev) => { const b = ev.target.closest('[data-cancelar]'); if (!b) return; if (!confirm('Cancelar este cuidado?')) return; try { await api('POST', `/cliente/contratos/${b.dataset.cancelar}/cancelar`); toast('Cuidado cancelado.'); rotear(); } catch (e) { toast(e.message, 6000); } };
   }
@@ -907,6 +985,7 @@
         i.textContent = j.atendido ? `✅ Atendemos ${j.distrito}` : (j.fora_da_cidade ? 'Atendemos só a cidade de São Paulo por enquanto.' : `Ainda não atendemos ${j.distrito || j.bairro || 'este bairro'} — você pode salvar e a gente avisa.`); f.numero.focus(); } catch (e) { i.textContent = e.message; } } });
     $('#form-dados').onsubmit = async (ev) => { ev.preventDefault(); const m = $('#msg-dados'); const corpo = Object.fromEntries(new FormData(ev.target).entries()); m.className = 'msg'; m.textContent = 'Salvando…';
       try { const j = await api('PUT', '/cliente/eu', corpo); S.perfil = j.perfil; m.className = 'msg ok'; m.textContent = 'Salvo! ✅'; if (novo) location.hash = '#/area/pet/novo'; } catch (e) { m.className = 'msg erro'; m.textContent = e.message; } };
+    cartaoImagem(el).catch(() => {});
     $('#form-senha').onsubmit = async (ev) => { ev.preventDefault(); const m = $('#msg-senha'); try { const j = await api('PUT', '/cliente/senha', { atual: $('#s-atual').value, nova: $('#s-nova').value }); guardarToken(j.token); S.perfil.senha_provisoria = false; m.className = 'msg ok'; m.textContent = 'Senha trocada! ✅'; ev.target.reset(); } catch (e) { m.className = 'msg erro'; m.textContent = e.message; } };
   }
 
@@ -1128,21 +1207,188 @@
       ${(q.valores || []).length ? `<div class="valores">${q.valores.map((v) => `<div class="valor"><i>${esc(v.icone || '🐾')}</i><b>${esc(v.titulo)}</b><span>${esc(v.texto)}</span></div>`).join('')}</div>` : ''}
       ${eq.length ? `<h2 class="titulo-pessoas">Quem vai cuidar do seu pet</h2><div class="pessoas">${eq.map((e) => `<article class="pessoa"><div class="pessoa-topo">${avaEq(e, 96)}<div><h3>${esc(e.nome)}</h3><span class="tags">${e.especialidade !== 'gatos' ? '<span>🐶 Cães</span>' : ''}${e.especialidade !== 'caes' ? '<span>🐱 Gatos</span>' : ''}</span></div></div>
         ${e.frase ? `<blockquote class="frase-dest pequena">“${esc(e.frase)}”</blockquote>` : ''}${e.bio ? `<p>${esc(e.bio)}</p>` : ''}
-        ${e.bio_caes && e.especialidade !== 'gatos' ? `<details open><summary>🐶 Com os cães</summary><p>${esc(e.bio_caes)}</p></details>` : ''}${e.bio_gatos && e.especialidade !== 'caes' ? `<details open><summary>🐱 Com os gatos</summary><p>${esc(e.bio_gatos)}</p></details>` : ''}</article>`).join('')}</div>` : ''}
-      <div class="cartao" style="text-align:center;margin-top:18px"><h2>Vamos cuidar do seu pet?</h2><p style="color:var(--texto2)">Crie a conta, cadastre o pet e escolha os dias. A primeira visita de apresentação é por nossa conta.</p><a class="bt laranja" href="${S.token ? '#/area/contratar' : '#/criar'}">Começar</a></div></div>`;
+        ${e.bio_caes && e.especialidade !== 'gatos' ? `<details open><summary>🐶 Com os cães</summary><p>${esc(e.bio_caes)}</p></details>` : ''}${e.bio_gatos && e.especialidade !== 'caes' ? `<details open><summary>🐱 Com os gatos</summary><p>${esc(e.bio_gatos)}</p></details>` : ''}${e.slug && e.tem_pagina !== false ? `<a class="bt laranja pequeno pessoa-ver" href="#/equipe/${esc(e.slug)}">Ver a página ${esc(doDa(e))} ›</a>` : ''}</article>`).join('')}</div>` : ''}
+      <div class="cartao" style="text-align:center;margin-top:18px"><h2>Vamos cuidar do seu pet?</h2><p style="color:var(--texto2)">Crie a conta, cadastre o pet e escolha os dias. A primeira visita de apresentação é por nossa conta.</p><a class="bt laranja" href="${S.token ? '#/area/contratar' : '#/criar'}">Começar</a></div>${contatoCard()}</div>`;
   }
   function telaTermos() { return `<div class="area"><div class="cartao"><h1 style="font-size:34px;margin-bottom:12px">Termos e privacidade</h1><p style="white-space:pre-wrap">${esc(S.site.site.termos)}</p><a class="bt claro" href="#/">Voltar</a></div></div>`; }
   function modal(html, cls) { const f = document.createElement('div'); f.className = 'modal-fundo'; f.innerHTML = `<div class="modal ${cls || ''}" role="dialog" aria-modal="true"><button class="fechar" aria-label="Fechar">✕</button>${html}</div>`; document.body.appendChild(f); f.onclick = (ev) => { if (ev.target === f || ev.target.closest('.fechar')) f.remove(); }; return f; }
 
+  // ------------------------------------------------ (v4.9) 🐾 a página de cada pessoa (#/equipe/tutu): bonita, só o que ela escolheu mostrar
+  const artigoDe = (e) => { const a = (e.pagina || {}).artigo; if (a === 'o' || a === 'a') return a; if (a === '') return ''; return /a$/i.test(String(e.nome || '').trim()) ? 'a' : 'o'; };
+  const comArtigo = (e) => { const a = artigoDe(e); return (a ? a + ' ' : '') + e.nome; };
+  const doDa = (e) => { const a = artigoDe(e); return (a === 'a' ? 'da ' : a === 'o' ? 'do ' : 'de ') + e.nome; };
+  function linkPessoa(e, txt) { return e && e.slug && e.tem_pagina !== false ? `<a class="link-pessoa" href="#/equipe/${esc(e.slug)}">${txt || 'Conhecer ' + esc(comArtigo(e))} ›</a>` : ''; }
+  async function telaPessoa(app, slug) {
+    const e = await api('GET', '/publico/equipe/' + encodeURIComponent(slug || ''));
+    const p = e.pagina || {}; const N = e.numeros || {}; const cor = /^#[0-9a-f]{6}$/i.test(e.cor || '') ? e.cor : '#FF8A3D';
+    const especies = e.especialidade === 'gatos' ? ['gato'] : e.especialidade === 'caes' ? ['cao'] : ['cao', 'gato'];
+    const paras = (t) => String(t || '').split(/\n\s*\n|\n/).map((x) => x.trim()).filter(Boolean).map((x) => `<p>${esc(x)}</p>`).join('');
+    const numeros = [
+      N.visitas >= 5 ? [N.visitas, 'visitas feitas', '', 1] : null,
+      N.clientes >= 3 ? [N.clientes, 'famílias atendidas', '', 1] : null,
+      N.avaliacoes >= 3 && N.nota ? [N.nota, `nota em ${N.avaliacoes} avaliações`, '★', 0] : null,
+      p.desde ? [p.desde, 'cuidando de pets desde', '', 0] : null,
+    ].filter(Boolean);
+    const icAma = ['🦴', '🧶', '🌳', '🛁', '🎾', '💛'];
+    const fotos = (p.fotos || []).map((id) => ({ tipo: 'foto', url: '/api/arquivos/' + id }));
+    document.title = `${e.nome} · ${(S.site.site.marca || {}).nome || 'Toca'} Pet`;
+    app.innerHTML = `<div class="pessoa-pg" style="--pc:${esc(cor)}">
+      <div class="pp-progresso" aria-hidden="true"></div><div class="pp-trilha" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<span style="--i:${i}">${Ilustra.pata}</span>`).join('')}</div>
+      <nav class="pp-volta" aria-label="Voltar"><a href="#/quem-somos">‹ Quem somos</a></nav>
+      <header class="pp-heroi">
+        <div class="pp-toca"><div class="pp-arco">${e.foto ? `<img src="${imgPub(e.foto)}" alt="Foto de ${esc(e.nome)}">` : `<div class="pp-sem-foto">${especies[0] === 'gato' ? Ilustra.gato : Ilustra.cao}</div>`}</div><span class="pp-selo">✔ Equipe ${esc((S.site.site.marca || {}).nome || 'Toca')} Pet</span></div>
+        <div class="pp-nome"><small>${especies.map((x) => (x === 'gato' ? '🐱 Gatos' : '🐶 Cães')).join(' · ')}</small><h1>${esc(e.nome)}</h1>
+          ${p.titulo ? `<p class="pp-titulo">${esc(p.titulo)}</p>` : ''}${e.frase ? `<blockquote class="pp-frase">“${esc(e.frase)}”</blockquote>` : ''}
+          <div class="pp-acoes"><a class="bt laranja" href="${S.token ? '#/area/contratar' : '#/criar'}">Pedir um cuidado</a>${zapPrincipal() ? `<a class="bt claro" target="_blank" rel="noopener" href="${zap('Olá! Vi a página ' + doDa(e) + ' no site e queria saber mais 🐾')}">Conversar no WhatsApp</a>` : ''}</div></div>
+      </header>
+      ${numeros.length ? `<section class="pp-numeros revela">${numeros.map(([v, t, ic, ct]) => `<div><b class="${ct ? 'contar' : ''}" data-alvo="${esc(v)}">${ic ? String(v).replace('.', ',') : esc(v)}</b>${ic ? '<i>★</i>' : ''}<span>${esc(t)}</span></div>`).join('')}</section>` : ''}
+      ${e.bio || p.historia ? `<section class="pp-bloco pp-historia revela"><h2>${p.historia ? 'Minha história' : 'Quem sou eu'}</h2>${e.bio ? `<p class="pp-lead">${esc(e.bio)}</p>` : ''}${paras(p.historia)}</section>` : ''}
+      ${(p.ama || []).length ? `<section class="pp-bloco revela"><h2>O que eu mais amo fazer com os pets</h2><ul class="pp-ama">${p.ama.map((t, i) => `<li style="--d:${i * 90}ms"><i aria-hidden="true">${icAma[i % icAma.length]}</i><span>${esc(t)}</span></li>`).join('')}</ul></section>` : ''}
+      ${(e.bio_caes && especies.includes('cao')) || (e.bio_gatos && especies.includes('gato')) ? `<section class="pp-bloco pp-esp revela">${e.bio_caes && especies.includes('cao') ? `<article class="cao"><div aria-hidden="true">${Ilustra.cao}</div><h3>Com os cães</h3><p>${esc(e.bio_caes)}</p></article>` : ''}${e.bio_gatos && especies.includes('gato') ? `<article class="gato"><div aria-hidden="true">${Ilustra.gato}</div><h3>Com os gatos</h3><p>${esc(e.bio_gatos)}</p></article>` : ''}</section>` : ''}
+      ${(p.curiosidades || []).length ? `<section class="pp-bloco revela"><h2>Você sabia?</h2><p class="pp-dica">Toque nos cartões para descobrir.</p><div class="pp-curios">${p.curiosidades.map((t, i) => `<button type="button" class="pp-cur" aria-pressed="false"><span class="frente"><i>${Ilustra.pata}</i><b>Curiosidade ${i + 1}</b></span><span class="verso">${esc(t)}</span></button>`).join('')}</div></section>` : ''}
+      ${(p.formacao || []).length ? `<section class="pp-bloco revela"><h2>Formação e cursos</h2><ul class="pp-form">${p.formacao.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}
+      ${fotos.length ? `<section class="pp-bloco revela"><h2>Momentos</h2><div class="pp-fotos">${fotos.map((f, i) => `<button type="button" data-ppf="${i}" aria-label="Abrir foto ${i + 1}"><img src="${urlGal(f.url)}" alt="" loading="lazy"></button>`).join('')}</div></section>` : ''}
+      ${(e.depoimentos || []).length ? `<section class="pp-bloco revela"><h2>O que as famílias dizem</h2><div class="pp-depo">${e.depoimentos.map((d) => `<figure><div class="estrelas" aria-label="${d.nota} de 5">${'★'.repeat(d.nota)}${'☆'.repeat(5 - d.nota)}</div><blockquote>“${esc(d.texto)}”</blockquote><figcaption>${esc(d.nome)}${d.pets ? ', com ' + esc(d.pets) : ''}</figcaption></figure>`).join('')}</div></section>` : ''}
+      <section class="pp-fim revela"><div><h2>Vamos combinar o cuidado do seu pet?</h2><p>Crie a conta, cadastre o pet e escolha os dias. A nossa equipe confere a agenda, define quem vai na sua casa e te mostra antes da visita.</p></div><a class="bt laranja" href="${S.token ? '#/area/contratar' : '#/criar'}">Pedir um cuidado</a></section>
+      ${(e.outros || []).length ? `<section class="pp-outros revela"><h2>Conheça também</h2><div>${e.outros.map((o) => `<a href="#/equipe/${esc(o.slug)}" style="--pc:${esc(o.cor || '#FF8A3D')}">${fotoRedonda(o.foto, o.nome, o.cor, 64)}<b>${esc(o.nome)}</b><small>${o.especialidade === 'gatos' ? 'gatos' : o.especialidade === 'caes' ? 'cães' : 'cães e gatos'}</small></a>`).join('')}</div></section>` : ''}
+    </div>`;
+    // leitura: as patinhas vão acendendo conforme a pessoa desce a página
+    const trilha = app.querySelectorAll('.pp-trilha span'); const anda = animOk('trilha');
+    const rolar = () => { if (!app.querySelector('.pessoa-pg')) return window.removeEventListener('scroll', rolar); const h = document.documentElement; const f = Math.min(1, h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)); const n = Math.round(f * trilha.length); trilha.forEach((t, i) => t.classList.toggle('on', !anda || i < n)); const pr = app.querySelector('.pp-progresso'); if (pr) pr.style.transform = `scaleX(${f})`; };
+    window.removeEventListener('scroll', S.rolarPessoa || (() => {})); S.rolarPessoa = rolar; window.addEventListener('scroll', rolar, { passive: true }); rolar();
+    const obs = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('on'); obs.unobserve(x.target); x.target.querySelectorAll('.contar').forEach(contar); } }), { threshold: 0.12 }) : null;
+    app.querySelectorAll('.revela').forEach((el) => (obs ? obs.observe(el) : el.classList.add('on')));
+    app.onclick = (ev) => {
+      const c = ev.target.closest('.pp-cur'); if (c) { const on = c.classList.toggle('virou'); c.setAttribute('aria-pressed', on ? 'true' : 'false'); return; }
+      const f = ev.target.closest('[data-ppf]'); if (f) visorGaleria(fotos, Number(f.dataset.ppf));
+    };
+  }
+
   // ------------------------------------------------ rotas
+  // ------------------------------------------------ (v4.8) 📜 termo de uso: aparece 5 s depois de entrar e volta até aceitar
+  async function termoAtual() { if (!S.termo || Date.now() - (S.termoEm || 0) > 300000) { S.termo = await api('GET', '/publico/termos'); S.termoEm = Date.now(); } return S.termo; }
+  function agendarTermos() {
+    clearTimeout(S.tmTermo); if (!S.token || S.termoAberto) return;
+    S.tmTermo = setTimeout(async () => {
+      if (!S.token || S.termoAberto || !location.hash.startsWith('#/area')) return;
+      try { const st = await api('GET', '/cliente/termos'); S.termoSit = st; if (!st.aceito) abrirTermos(false); } catch (e) { /* tenta na próxima */ }
+    }, 5000);
+  }
+  async function abrirTermos(doPedido) {
+    if (S.termoAberto) return; S.termoAberto = true;
+    let T; try { T = await termoAtual(); } catch (e) { S.termoAberto = false; toast(e.message); return; }
+    const sit = S.termoSit || {}; const lidos = new Set();
+    const escolha = { site: typeof sit.autoriza_site === 'boolean' ? sit.autoriza_site : null, redes: typeof sit.autoriza_redes === 'boolean' ? sit.autoriza_redes : null };
+    const marca = S.site.site.marca || {}; const nome = marca.nome ? marca.nome + ' Pet' : 'Toca Pet';
+    const fundo = document.createElement('div'); fundo.className = 'termo-fundo';
+    fundo.innerHTML = `<div class="termo" role="dialog" aria-modal="true" aria-labelledby="termo-tit"><div class="termo-brilho" aria-hidden="true"></div>
+      <div class="termo-topo"><span class="termo-logo">${logoDe(marca)}</span><div><small>${esc(nome)}</small><h2 id="termo-tit">${esc(T.titulo)}</h2><p>${esc(T.chamada)}</p></div></div>
+      ${doPedido ? '<div class="termo-aviso">Para enviar o seu pedido, falta só aceitar o termo. 🐾</div>' : ''}
+      <div class="termo-prog"><div><i id="tp-barra"></i></div><span id="tp-txt"></span><button type="button" class="termo-tudo" id="tp-tudo">Abrir tudo</button></div>
+      <div class="termo-lista">${T.secoes.map((sec, i) => `<section class="termo-sec" data-i="${i}"><button type="button" class="ts-cab" aria-expanded="false" data-abrir="${i}"><span class="ts-ic">${esc(sec.icone || '•')}</span><span class="ts-t"><b>${esc(sec.titulo)}</b><small>${esc(sec.resumo || '')}</small></span><span class="ts-ok" aria-hidden="true">✓</span></button>
+        <div class="ts-txt" hidden>${esc(sec.texto).replace(/\n/g, '<br>')}</div>
+        ${sec.id === 'redes' ? `<div class="termo-escolha" id="tp-escolha"><p><b>📸 Fotos do seu pet na galeria do site?</b></p><div class="ts-sn" data-q="site"><button type="button" data-v="1" class="${escolha.site === true ? 'on' : ''}">Pode sim 💛</button><button type="button" data-v="0" class="${escolha.site === false ? 'on' : ''}">Prefiro não</button></div>
+          <p><b>📱 E nas nossas redes sociais (Instagram, TikTok)?</b></p><div class="ts-sn" data-q="redes"><button type="button" data-v="1" class="${escolha.redes === true ? 'on' : ''}">Pode sim 💛</button><button type="button" data-v="0" class="${escolha.redes === false ? 'on' : ''}">Prefiro não</button></div>
+          <small>Você muda isso quando quiser em Meus dados. Não muda nada no atendimento.</small></div>` : ''}</section>`).join('')}</div>
+      <label class="termo-li"><input type="checkbox" id="tp-li"><span>Li e aceito o ${esc(T.titulo)} <small>(versão ${esc(T.versao)})</small>, inclusive a entrada da equipe na minha casa nos horários do meu pedido.</span></label>
+      <div class="termo-falta" id="tp-falta" aria-live="polite"></div>
+      <button type="button" class="bt laranja termo-ok" id="tp-ok" disabled>Aceitar e continuar 🐾</button>
+      <button type="button" class="termo-depois" id="tp-depois">Agora não (ele volta depois)</button>
+      <a class="termo-link" href="#/termos" target="_blank" rel="noopener">Abrir o termo completo numa página</a></div>`;
+    document.body.appendChild(fundo); document.body.classList.add('termo-aberto');
+    const $t = (x) => fundo.querySelector(x);
+    const atualizar = () => { const n = lidos.size, tot = T.secoes.length; $t('#tp-barra').style.width = Math.round(n / tot * 100) + '%'; $t('#tp-txt').textContent = `Você viu ${n} de ${tot}`;
+      const falta = []; if (n < tot) falta.push(`abrir ${tot - n === 1 ? 'mais 1 parte' : `mais ${tot - n} partes`}`); if (escolha.site === null || escolha.redes === null) falta.push('responder sobre as fotos'); if (!$t('#tp-li').checked) falta.push('marcar que leu e aceita');
+      $t('#tp-falta').textContent = falta.length ? 'Falta: ' + falta.join(', ') + '.' : 'Tudo certo! ✨'; $t('#tp-ok').disabled = falta.length > 0; };
+    const abrir = (i, rolar) => { const sec = fundo.querySelector(`.termo-sec[data-i="${i}"]`); if (!sec) return; const b = sec.querySelector('.ts-cab'); const aberto = b.getAttribute('aria-expanded') === 'true';
+      b.setAttribute('aria-expanded', String(!aberto)); sec.querySelector('.ts-txt').hidden = aberto; sec.classList.toggle('aberta', !aberto); if (!aberto) { lidos.add(i); sec.classList.add('lida'); if (rolar) sec.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } atualizar(); };
+    fundo.addEventListener('click', async (ev) => {
+      const a = ev.target.closest('[data-abrir]'); if (a) return abrir(Number(a.dataset.abrir), true);
+      const sn = ev.target.closest('.ts-sn button'); if (sn) { const q = sn.parentNode.dataset.q; escolha[q] = sn.dataset.v === '1'; $$('button', sn.parentNode).forEach((x) => x.classList.toggle('on', x === sn)); atualizar(); return; }
+      if (ev.target.closest('#tp-tudo')) { T.secoes.forEach((_, i) => { const sec = fundo.querySelector(`.termo-sec[data-i="${i}"]`); if (!sec.classList.contains('aberta')) abrir(i, false); }); return; }
+      if (ev.target.closest('#tp-depois')) { fechar(); return; }
+      if (ev.target.closest('#tp-ok')) { const b = $t('#tp-ok'); b.disabled = true; b.textContent = 'Registrando…';
+        try { S.termoSit = await api('POST', '/cliente/termos/aceitar', { versao: T.versao, site: escolha.site, redes: escolha.redes, li: true }); fechar(); confete(); toast('Termo aceito! Obrigado pela confiança 💛', 5000); }
+        catch (e) { b.textContent = 'Aceitar e continuar 🐾'; atualizar(); toast(e.message, 6000); if (/atualizado/.test(e.message)) { S.termo = null; fechar(); abrirTermos(doPedido); } } }
+    });
+    $t('#tp-li').onchange = atualizar;
+    const tecla = (ev) => { if (ev.key === 'Escape') fechar(); }; document.addEventListener('keydown', tecla);
+    function fechar() { fundo.remove(); document.body.classList.remove('termo-aberto'); document.removeEventListener('keydown', tecla); S.termoAberto = false; }
+    atualizar(); setTimeout(() => { const b = fundo.querySelector('.ts-cab'); if (b) b.focus(); }, 60);
+  }
+  async function telaTermosV48() {
+    const T = await termoAtual();
+    return `<div class="area entra"><div class="cartao termo-pagina"><div class="termo-topo"><span class="termo-logo">${logoDe(S.site.site.marca || {})}</span><div><h1>${esc(T.titulo)}</h1><p>${esc(T.chamada)}</p><small>Versão ${esc(T.versao)}</small></div></div>
+      <nav class="termo-indice">${T.secoes.map((sec, i) => `<a href="#/termos" data-ir-sec="${i}">${esc(sec.icone)} ${esc(sec.titulo)}</a>`).join('')}</nav>
+      ${T.secoes.map((sec, i) => `<section class="termo-sec-p" id="tsec-${i}"><h2>${esc(sec.icone)} ${esc(sec.titulo)}</h2><p class="ts-resumo">${esc(sec.resumo || '')}</p><p>${esc(sec.texto).replace(/\n/g, '<br>')}</p></section>`).join('')}
+      ${S.token ? '<p><a class="bt laranja" href="#/area/dados">Minhas escolhas sobre fotos</a></p>' : ''}</div></div>`;
+  }
+  document.addEventListener('click', (ev) => { const a = ev.target.closest('[data-ir-sec]'); if (!a) return; ev.preventDefault(); const s2 = document.getElementById('tsec-' + a.dataset.irSec); if (s2) s2.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  // Meus dados: mudar a autorização de fotos quando quiser
+  async function cartaoImagem(el) {
+    const st = await api('GET', '/cliente/termos'); S.termoSit = st; if (!el.isConnected) return;
+    const box = document.createElement('div'); box.className = 'cartao img-aut';
+    const sn = (q, v) => `<div class="ts-sn" data-q="${q}"><button type="button" data-v="1" class="${v === true ? 'on' : ''}">Pode sim 💛</button><button type="button" data-v="0" class="${v === false ? 'on' : ''}">Prefiro não</button></div>`;
+    box.innerHTML = `<h2>📸 Fotos do seu pet</h2><p style="color:var(--texto2);margin-top:-4px">O Diário é sempre só seu. Aqui você escolhe se a gente pode mostrar o seu pet para outras pessoas.</p>
+      <p><b>Na galeria do site</b></p>${sn('site', st.autoriza_site)}<p><b>Nas redes sociais (Instagram, TikTok)</b></p>${sn('redes', st.autoriza_redes)}
+      <div class="msg" id="img-msg"></div><button class="bt laranja" id="img-salvar">Salvar minhas escolhas</button>
+      <p style="margin:12px 0 0;color:var(--texto2);font-size:14px">${st.aceito ? `📜 Termo de uso aceito em ${dataBR(String(st.aceito_em).slice(0, 10))}.` : '📜 Você ainda não aceitou o termo de uso.'} <a href="#/termos">Ler o termo</a>${st.aceito ? '' : ' · <a href="#" id="img-aceitar">Aceitar agora</a>'}</p>`;
+    el.appendChild(box); const esc2 = { site: st.autoriza_site, redes: st.autoriza_redes };
+    box.addEventListener('click', async (ev) => {
+      const b = ev.target.closest('.ts-sn button'); if (b) { esc2[b.parentNode.dataset.q] = b.dataset.v === '1'; $$('button', b.parentNode).forEach((x) => x.classList.toggle('on', x === b)); return; }
+      if (ev.target.closest('#img-aceitar')) { ev.preventDefault(); abrirTermos(false); return; }
+      if (ev.target.closest('#img-salvar')) { const m = box.querySelector('#img-msg'); if (typeof esc2.site !== 'boolean' || typeof esc2.redes !== 'boolean') { m.className = 'msg erro'; m.textContent = 'Responda as duas perguntas.'; return; }
+        try { S.termoSit = await api('PUT', '/cliente/termos/imagem', esc2); m.className = 'msg ok'; m.textContent = 'Salvo! ✅'; } catch (e) { m.className = 'msg erro'; m.textContent = e.message; } }
+    });
+  }
+  // ------------------------------------------------ (v4.8) 🖼️ galeria do site (só o que a equipe escolheu mostrar)
+  const urlGal = (u) => (u ? API.replace(/\/api$/, '') + u : '');
+  async function dadosGaleria() { if (!S.gal || Date.now() - (S.galEm || 0) > 120000) { S.gal = await api('GET', '/publico/galeria'); S.galEm = Date.now(); } return S.gal; }
+  const cardGal = (g, i) => `<button type="button" class="gal-c ${g.tipo}" data-gal="${i}" aria-label="${g.tipo === 'video' ? 'Ver vídeo' : 'Ver foto'}${g.legenda ? ': ' + esc(g.legenda) : ''}"><img src="${urlGal(g.tipo === 'video' ? g.capa || g.url : g.url)}" alt="${esc(g.legenda || '')}" loading="lazy">${g.tipo === 'video' ? '<span class="gal-play">▶</span>' : ''}${g.legenda ? `<span class="gal-leg">${esc(g.legenda)}</span>` : ''}</button>`;
+  async function carregarGaleriaHome() {
+    const box = $('#galeria-home'); if (!box) return; const G = await dadosGaleria(); if (!box.isConnected || !G.ativo || !G.itens.length) return;
+    box.innerHTML = `<div class="titulo-sec"><div><h2>${esc(G.titulo)}</h2>${G.subtitulo ? `<p class="sub-sec">${esc(G.subtitulo)}</p>` : ''}</div>${G.itens.length > 8 ? '<a class="bt claro" href="#/galeria">Ver tudo</a>' : ''}</div>
+      <div class="gal-mosaico">${G.itens.slice(0, 8).map(cardGal).join('')}</div>${redesHtml()}`;
+    box.classList.remove('escondido'); box.classList.add('on');
+    box.onclick = (ev) => { const b = ev.target.closest('[data-gal]'); if (b) visorGaleria(G.itens, Number(b.dataset.gal)); };
+  }
+  async function telaGaleria(app) {
+    const G = await dadosGaleria();
+    app.innerHTML = `<div class="area entra"><div class="titulo-sec"><div><h1 style="font-size:clamp(30px,5vw,44px)">${esc(G.titulo || 'Galeria')}</h1>${G.subtitulo ? `<p class="sub-sec">${esc(G.subtitulo)}</p>` : ''}</div></div>
+      ${G.itens.length ? `<div class="gal-mosaico grande">${G.itens.map(cardGal).join('')}</div>` : `<div class="cartao vazio">${Ilustra.cao}<p>A galeria ainda está sendo montada. Volte logo! 🐾</p></div>`}${redesHtml()}</div>`;
+    app.onclick = (ev) => { const b = ev.target.closest('[data-gal]'); if (b) visorGaleria(G.itens, Number(b.dataset.gal)); };
+  }
+  function visorGaleria(L, i) {
+    const f = modal('<div class="visor" id="visor"></div>', 'modal-visor');
+    const mostrar = () => { const g = L[i]; f.querySelector('#visor').innerHTML = `<div class="visor-m">${g.tipo === 'video' ? `<video src="${urlGal(g.url)}" controls playsinline autoplay preload="metadata" poster="${urlGal(g.capa)}"></video>` : `<img src="${urlGal(g.url)}" alt="${esc(g.legenda || 'Foto da galeria')}">`}</div>
+      ${g.legenda ? `<p class="visor-leg">${esc(g.legenda)}</p>` : ''}<div class="visor-bar"><button type="button" class="bt claro pequeno" data-v="-1" ${i ? '' : 'disabled'} aria-label="Anterior">‹</button><small>${i + 1}/${L.length}</small><button type="button" class="bt claro pequeno" data-v="1" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Próxima">›</button></div>`; };
+    mostrar();
+    f.addEventListener('click', (ev) => { const b = ev.target.closest('[data-v]'); if (b) { i = Math.max(0, Math.min(L.length - 1, i + Number(b.dataset.v))); mostrar(); } });
+    const tecla = (ev) => { if (!f.isConnected) return document.removeEventListener('keydown', tecla); if (ev.key === 'ArrowRight' && i < L.length - 1) { i++; mostrar(); } if (ev.key === 'ArrowLeft' && i > 0) { i--; mostrar(); } }; document.addEventListener('keydown', tecla);
+    let x0 = null; f.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    f.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60 && !e.target.closest('video')) { const n = i + (dx < 0 ? 1 : -1); if (n >= 0 && n < L.length) { i = n; mostrar(); } } }, { passive: true });
+  }
+  // redes sociais: aparecem só quando o painel preencher
+  const linkRede = (v, base) => { const t = String(v || '').trim(); if (!t) return ''; if (/^https:\/\/[^\s<>"']+$/i.test(t)) return t; return base + encodeURIComponent(t.replace(/^@/, '').replace(/[^\w.]/g, '')); };
+  const IG_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor"/></svg>';
+  const TT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14 3c.5 2.6 2.4 4.4 5 4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  function redesHtml() {
+    const c = (S.site.site || {}).contato || {}; const ig = linkRede(c.instagram, 'https://instagram.com/'), tt = linkRede(c.tiktok, 'https://www.tiktok.com/@');
+    if (!ig && !tt) return '';
+    return `<div class="redes-box"><b>Siga a gente e veja mais do dia a dia 🐾</b><div class="redes-bts">${ig ? `<a class="rede ig" href="${esc(ig)}" target="_blank" rel="noopener">${IG_SVG}Instagram</a>` : ''}${tt ? `<a class="rede tt" href="${esc(tt)}" target="_blank" rel="noopener">${TT_SVG}TikTok</a>` : ''}</div></div>`;
+  }
   async function rotear() {
     const app = $('#app'); $('#topo').classList.remove('aberto'); app.onclick = null;
+    $$('.modal-fundo').forEach((m) => m.remove());   // (v4.8) trocar de tela fecha a foto/vídeo aberto
     const h = location.hash || '#/'; const [caminho, qs] = h.slice(1).split('?'); const partes = caminho.split('/').filter(Boolean);
     if (S.site.geral.manutencao) { app.innerHTML = `<div class="manutencao">${Ilustra.gato}<h1>Voltamos já</h1><p>${esc(S.site.geral.mensagem_manutencao)}</p></div>`; return; }
     if (!partes.length) { app.innerHTML = `<div class="entra">${telaInicio()}</div>`; ligarInicio(); window.scrollTo(0, 0); return; }
-    if (partes[0] === 'termos') { app.innerHTML = telaTermos(); return; }
+    if (partes[0] === 'termos') { app.innerHTML = carregando(); try { app.innerHTML = await telaTermosV48(); } catch (e) { app.innerHTML = telaTermos(); } window.scrollTo(0, 0); return; }
     if (partes[0] === 'recibo') { await telaRecibo(app, partes[1]); window.scrollTo(0, 0); return; }
+    if (S.tituloPadrao && partes[0] !== 'equipe') document.title = S.tituloPadrao;
+    if (partes[0] === 'equipe' && partes[1]) { app.innerHTML = carregando(); window.scrollTo(0, 0); try { await telaPessoa(app, partes[1]); } catch (e) { app.innerHTML = `<div class="area"><div class="cartao vazio">${Ilustra.gato}<p>${esc(e.message)}</p><a class="bt claro" href="#/quem-somos">Ver quem somos</a></div></div>`; } return; }
     if (partes[0] === 'quem-somos') { app.innerHTML = telaQuemSomos(); window.scrollTo(0, 0); return; }
+    if (partes[0] === 'galeria') { app.innerHTML = carregando(); try { await telaGaleria(app); } catch (e) { erroNa(app, e); } window.scrollTo(0, 0); return; }
     if (partes[0] === 'loja') { app.innerHTML = carregando(); try { await telaLoja(app, partes[1]); } catch (e) { erroNa(app, e); } window.scrollTo(0, 0); return; }
     if (partes[0] === 'entrar' || partes[0] === 'criar') { if (S.token) { location.hash = '#/area'; return; } app.innerHTML = telaEntrar(partes[0]); ligarEntrar(partes[0]); window.scrollTo(0, 0); return; }
     if (partes[0] === 'area') {
@@ -1151,8 +1397,9 @@
       app.innerHTML = moldura(aba, carregando());
       try {
         await carregarEu(); app.innerHTML = moldura(aba, carregando()); const el = $('#area-corpo');
-        const mapa = { '': areaInicio, patinhas: areaPatinhas, pets: areaPets, contratar: areaContratar, diario: areaDiario, visitas: areaVisitas, relatorios: areaRelatorios, pagamentos: areaPagamentos, conversa: areaConversa, dados: async (e) => { await areaDados(e, /novo=1/.test(qs || '')); const on = !!(await inscricaoAtual()); e.insertAdjacentHTML('beforeend', `<div class="cartao"><h2>🔔 Avisos neste aparelho</h2><p style="color:var(--texto2)">${on ? 'Ligados: você recebe aqui quando batemos o ponto de entrada e de saída, fotos novas e pagamentos.' : 'Desligados. Ligue para saber na hora quando chegamos e saímos.'}</p><button class="bt ${on ? 'claro' : 'laranja'}" data-avisos="${on ? 'desligar' : 'ligar'}">${on ? 'Desligar neste aparelho' : '🔔 Ativar avisos'}</button></div>`); }, avisos: areaAvisos };
+        const mapa = { '': areaInicio, patinhas: areaPatinhas, pets: areaPets, contratar: areaContratar, diario: areaDiario, visitas: areaVisitas, relatorios: areaDiario, pagamentos: areaPagamentos, conversa: areaConversa, dados: async (e) => { await areaDados(e, /novo=1/.test(qs || '')); const on = !!(await inscricaoAtual()); e.insertAdjacentHTML('beforeend', `<div class="cartao"><h2>🔔 Avisos neste aparelho</h2><p style="color:var(--texto2)">${on ? 'Ligados: você recebe aqui quando batemos o ponto de entrada e de saída, fotos novas e pagamentos.' : 'Desligados. Ligue para saber na hora quando chegamos e saímos.'}</p><button class="bt ${on ? 'claro' : 'laranja'}" data-avisos="${on ? 'desligar' : 'ligar'}">${on ? 'Desligar neste aparelho' : '🔔 Ativar avisos'}</button></div>`); }, avisos: areaAvisos };
         if (sub === 'pet') await areaPet(el, partes[2]); else if (sub === 'pagar') await areaPagar(el, partes[2]); else await (mapa[sub] || areaInicio)(el);
+        agendarTermos();
       } catch (e) { const el = $('#area-corpo'); if (el) erroNa(el, e); }
       return;
     }

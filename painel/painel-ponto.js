@@ -110,7 +110,7 @@
     box.addEventListener('click', async (ev) => {
       const b = ev.target.closest('button'); if (!b) return;
       if (b.dataset.entrada) { b.disabled = true; try { const r = await P.pontoEntrada(b.dataset.entrada); P.toast(`Ponto de entrada ${r.hora} 🟢 O cliente foi avisado.`); } catch (e) { P.toast(e.message); } redesenhar(); }
-      if (b.dataset.saida) { b.disabled = true; const ok = await baterSaida(Number(b.dataset.saida)); await redesenhar(); if (ok) { const v = d.hoje.find((x) => x.id === Number(b.dataset.saida)); if (v && (await P.confirmar('Quer mandar as fotos e vídeos desta visita no Diário agora?', '📸 Abrir o Diário'))) location.hash = '#/diario/' + v.cliente_id; } }
+      if (b.dataset.saida) { b.disabled = true; const ok = await baterSaida(Number(b.dataset.saida)); await redesenhar(); if (ok) { const v = d.hoje.find((x) => x.id === Number(b.dataset.saida)); if (v && (await P.confirmar('Quer mandar as fotos e vídeos desta visita no Diário agora?', '📸 Abrir o Diário'))) (P.abrirVisita ? P.abrirVisita(v.id) : (location.hash = '#/diario/' + v.cliente_id)); } }
       if (b.dataset.pv && P.abrirVisita) P.abrirVisita(Number(b.dataset.pv), redesenhar);
     });
   };
@@ -160,7 +160,7 @@
       const tm = setInterval(redesenhar, 30000); P.limparTela = () => clearInterval(tm);
       box.addEventListener('click', async (ev) => { const b = ev.target.closest('button'); if (!b) return;
         if (b.dataset.entrada) { b.disabled = true; try { const r = await P.pontoEntrada(b.dataset.entrada); P.toast(`Ponto de entrada ${r.hora} 🟢`); } catch (e) { P.toast(e.message); } redesenhar(); }
-        if (b.dataset.saida) { b.disabled = true; const ok = await baterSaida(Number(b.dataset.saida)); await redesenhar(); if (ok) { const v = d.hoje.find((x) => x.id === Number(b.dataset.saida)); if (v && (await P.confirmar('Mandar as fotos e vídeos desta visita no Diário agora?', '📸 Abrir o Diário'))) location.hash = '#/diario/' + v.cliente_id; } }
+        if (b.dataset.saida) { b.disabled = true; const ok = await baterSaida(Number(b.dataset.saida)); await redesenhar(); if (ok) { const v = d.hoje.find((x) => x.id === Number(b.dataset.saida)); if (v && (await P.confirmar('Mandar as fotos e vídeos desta visita no Diário agora?', '📸 Abrir o Diário'))) (P.abrirVisita ? P.abrirVisita(v.id) : (location.hash = '#/diario/' + v.cliente_id)); } }
         if (b.dataset.pv && P.abrirVisita) P.abrirVisita(Number(b.dataset.pv), redesenhar); });
     };
     P.telas.config = async (el) => {

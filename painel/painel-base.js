@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const P = window.P = {};
-  const VERSAO_APK = '4.7.0';   // o GitHub troca este número a cada APK gerado
+  const VERSAO_APK = '4.9.0';   // o GitHub troca este número a cada APK gerado
   P.versao = VERSAO_APK;
   const CFG = window.PET_PAINEL || {};
   P.api_base = () => { try { return localStorage.getItem('pet_api') || CFG.API_BASE; } catch (e) { return CFG.API_BASE; } };
@@ -28,7 +28,7 @@
   P.ST_PAG = { pendente: 'Pendente', em_analise: 'Para conferir', pago: 'Pago', cancelado: 'Cancelado' };
   P.ST_CT = { em_analise: 'Pedido para analisar', recusado: 'Recusado', aguardando_pagamento: 'Aguardando pagamento', ativo: 'Ativo', pausado: 'Pausado', concluido: 'Concluído', cancelado: 'Cancelado' };
   P.horaDe = (h) => P.HOR[h] || h || '';   // (v4) cuidado por hora guarda "09:00"
-  // (v4) PERFIS no mesmo login (Tutu, Karina…): troca com um toque, sem sair. 'todos' = visão geral.
+  // (v4) PERFIS no mesmo login (TuTu, Carina…): troca com um toque, sem sair. 'todos' = visão geral.
   P.equipe = [];
   P.perfil = (() => { try { return localStorage.getItem('pet_perfil') || ''; } catch (e) { return ''; } })();
   P.perfilAtual = () => (P.perfil && P.perfil !== 'todos' ? P.equipe.find((e) => String(e.id) === String(P.perfil)) || null : null);
@@ -254,7 +254,7 @@
   P.iniciarApp = async function () {
     P.montarMoldura(); $('#tela').innerHTML = P.carregando('Abrindo o painel…');
     try { P.eu = await P.api('GET', '/admin/eu'); } catch (e) { if (!P.token) return; }
-    if (P.eu && (P.eu.papel === 'freelancer' || P.eu.perfil_restrito) && P.modoFreela) P.modoFreela();   // (v4.6) perfil da Karina: só o trabalho dela
+    if (P.eu && (P.eu.papel === 'freelancer' || P.eu.perfil_restrito) && P.modoFreela) P.modoFreela();   // (v4.6) perfil da Carina: só o trabalho dela
     if (!(P.eu && P.eu.papel === 'dono')) P.MENU = P.MENU.filter((m) => !['mapa', 'aovivo', 'rodrigues'].includes(m.k));   // (v4.5) mapa só para o administrador
     await P.carregarEquipe(); P.desenharPerfil();
     try { const s = await P.api('GET', '/publico/site'); P.marca = s.site.marca.nome; } catch (e) {}

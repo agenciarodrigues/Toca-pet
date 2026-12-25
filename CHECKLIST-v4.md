@@ -1,13 +1,13 @@
 # Checklist v4.1 — conferir depois de subir
 
 ## Painel (APK novo, instale por cima)
-1. No topo aparece o seu nome num botão redondo. Toque: aparecem **Tutu**, **Karina** e **Todos**. Trocar não pede senha.
+1. No topo aparece o seu nome num botão redondo. Toque: aparecem **TuTu**, **Carina** e **Todos**. Trocar não pede senha.
 2. Mais › **Preços**: cão R$ 90/h, gato R$ 80/h, festivo R$ 110/R$ 100. O quadro escuro de exemplos muda enquanto você digita.
 3. Mais › **Escala**: toque num horário verde → fica preto (fechado). Toque de novo → volta. "Fechar o dia" fecha tudo.
    Em "Horário de trabalho" ajuste os dias e as horas de cada dia da semana.
 4. Mais › **Letreiro do site**: escreva uma frase, salve e abra o site: ela passa lá em cima.
-5. **Pedidos** (barra de baixo): aceitar, passar para a Karina, recusar com motivo.
-6. Mais › **Perfis e equipe** › "Para quem cai cada pedido": confira cão → Tutu, gato → Karina.
+5. **Pedidos** (barra de baixo): aceitar, passar para a Carina, recusar com motivo.
+6. Mais › **Perfis e equipe** › "Para quem cai cada pedido": confira cão → TuTu, gato → Carina.
 
 ## Site
 1. Na página inicial, a seção de preços mostra 🐶 R$ 90 e 🐱 R$ 80 por hora e os planos por quantidade de pets.

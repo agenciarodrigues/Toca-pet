@@ -17,7 +17,7 @@
         <div class="rd-topo"><b>#${s.id} · ${esc(s.cliente || '')}</b><span class="etq" style="background:${COR[s.status] || '#eee'}">${esc(s.status_nome)}</span></div>
         <div class="sub">${esc(s.areas_nomes.join(', '))} · ${esc(s.bairro || '')}${s.valor_hora ? ' · ' + br(s.valor_hora) + '/h' : ''}</div>
         <div class="rd-datas">${s.datas.slice(0, 8).map((x) => `<span>${dataBR(x.data)} ${esc(x.hora_inicio)}–${esc(x.hora_fim)}</span>`).join('')}${s.datas.length > 8 ? `<span>+${s.datas.length - 8}</span>` : ''}</div>
-        ${s.freelancer_nome ? `<div class="rd-quem">🤝 <b>${esc(s.freelancer_nome)}</b> aceitou · aparece no mapa ao vivo e na agenda</div>` : ''}
+        ${s.freelancer_nome ? `<div class="rd-quem" style="display:flex;gap:12px;align-items:center">${P.fotoV ? P.fotoV({ nome: s.freelancer_nome, foto: s.freelancer_foto, cor: s.freelancer_cor || '#C9A227' }, 46) : '🤝'}<span><b>${esc(s.freelancer_nome)}</b> aceitou · aparece no mapa ao vivo e na agenda<br><span class="selo-v rod">✔ Parceiro verificado · Grupo Rodrigues</span></span></div>` : ''}
         ${s.ultimo_erro && ['na_fila', 'erro', 'sem_freelancer', 'cancelada'].includes(s.status) ? `<div class="sub">⚠️ ${esc(s.ultimo_erro)}</div>` : ''}
         <div class="linha-bts" style="margin-top:10px">${['na_fila', 'enviada', 'erro', 'sem_freelancer'].includes(s.status) ? `<a class="bt peq verde" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(s.texto_whatsapp)}">WhatsApp</a><button class="bt peq claro" data-copiar="${s.id}">Copiar texto</button>` : ''}
           ${d.ligada && ['na_fila', 'erro'].includes(s.status) ? `<button class="bt peq claro" data-reenviar="${s.id}">Enviar agora</button>` : ''}

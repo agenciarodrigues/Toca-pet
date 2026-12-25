@@ -17,7 +17,7 @@
   // ------------------------------------------------ tema escuro e animações do painel (fica no aparelho)
   const ler = (k, p) => { try { const v = localStorage.getItem(k); return v == null ? p : v; } catch (e) { return p; } };
   const gravar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  P.temaEscuro = () => ler('pet_adm_tema', '') === 'escuro';
+  P.temaEscuro = () => ler('pet_adm_tema', 'escuro') === 'escuro';   // (v4.9) escuro estilo cinema é o padrão; quem escolheu o claro continua no claro
   P.animPainel = () => ler('pet_adm_anim', '1') === '1' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const aplicarAparencia = () => { const h = document.documentElement; h.dataset.tema = P.temaEscuro() ? 'escuro' : ''; h.classList.toggle('sem-anim', !P.animPainel());
     const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', P.temaEscuro() ? '#120C08' : '#24160E'); };
@@ -53,10 +53,10 @@
     planos: ['Preços', 'Preço por pet e por hora (cão e gato), planos pela quantidade de pets, saída com o cão, Só passeio, extras (itens nossos, banho), datas festivas e o checklist. Tudo aparece no site na hora.', ['O valor do site é sempre calculado pelo servidor: não tem como o cliente mudar o preço.']],
     bairros: ['Bairros', 'Ligue os distritos de São Paulo que vocês atendem. Fora deles o cliente entra na lista de espera.', []],
     site: ['Editar o site', 'Tudo que aparece no site: nome, logo, cores, tema, animações, textos, frases, a página Quem somos com a foto de vocês, perguntas e quais partes aparecem.', ['As bios de cães e gatos de cada pessoa ficam em Equipe.', 'Depois de mudar, toque em "Salvar o site" no fim da tela.']],
-    pedidos: ['Pedidos', 'Todo pedido do site chega aqui primeiro, na caixa de quem vai cuidar (cão → Tutu, gato → Karina, como você definir). Confira a agenda e aceite: só então o cliente recebe o Pix e vê quem vai.', ['"Passar para…" manda o pedido para a caixa do outro perfil.', 'Recusou? O cliente é avisado com o motivo que você escrever.']],
+    pedidos: ['Pedidos', 'Todo pedido do site chega aqui primeiro, na caixa de quem vai cuidar (cão → TuTu, gato → Carina, como você definir). Confira a agenda e aceite: só então o cliente recebe o Pix e vê quem vai.', ['"Passar para…" manda o pedido para a caixa do outro perfil.', 'Recusou? O cliente é avisado com o motivo que você escrever.']],
     escala: ['Escala', 'Como num cinema: o cliente escolhe o dia no site e vê só os horários livres de quem vai cuidar, ao vivo. Aqui você fecha um horário ou o dia inteiro com um toque, e define o horário de trabalho da semana.', ['Cada perfil tem a sua escala: troque o perfil no topo.', 'Em "Todos", o que você fechar vale para a equipe inteira.', 'Pedido esperando resposta já segura o horário, para ninguém pegar o mesmo.']],
     letreiro: ['Letreiro do site', 'As frases que passam na faixa lá em cima do site. Escreva, apague, troque a ordem: salvou, o site muda na hora.', []],
-    equipe: ['Perfis e equipe', 'Perfis para usar neste mesmo painel (Tutu, Karina) e quem aparece no site. Cada pessoa tem foto, cor, frase e bio de cães e/ou gatos.', ['Cuida de "Gatos" → aparece só para quem tem gato. "Cães e gatos" → aparece para todos.']],
+    equipe: ['Perfis e equipe', 'Perfis para usar neste mesmo painel (TuTu, Carina) e quem aparece no site. Cada pessoa tem foto, cor, frase e bio de cães e/ou gatos.', ['Cuida de "Gatos" → aparece só para quem tem gato. "Cães e gatos" → aparece para todos.']],
     senhas: ['Senhas', 'Gere ou escolha senha nova para cliente ou equipe. A senha que a pessoa escolheu ninguém consegue ver.', []],
     avaliacoes: ['Avaliações', 'As notas que os clientes dão depois das visitas. Ligue "No site" para mostrar.', []],
     espera: ['Lista de espera', 'Gente de bairros que ainda não atendem. Ligou o bairro? Avise pelo WhatsApp.', []],
@@ -70,7 +70,7 @@
       <button class="bt claro cheio" style="margin-top:14px" data-guia>📖 Ver o guia rápido do painel</button>`).addEventListener('click', (ev) => { if (ev.target.closest('[data-guia]')) { history.back(); setTimeout(P.abrirGuia, 300); } });
   };
   P.abrirGuia = () => {
-    const passos = [['🐾', 'Comece pelo perfil', 'Configurações → Meu perfil: seu nome e foto. Em Equipe, a Karina (Gatos) e você (Cães e gatos) com as bios.'],
+    const passos = [['🐾', 'Comece pelo perfil', 'Configurações → Meu perfil: seu nome e foto. Em Equipe, a Carina (Gatos) e você (Cães e gatos) com as bios.'],
       ['💠', 'Cadastre o Pix', 'Configurações → Pix. Sem isso o cliente não consegue pagar.'], ['📍', 'Ligue os bairros', 'Bairros: ligue onde vocês atendem.'],
       ['🏷️', 'Confira os preços', 'Planos e preços: visita de cão e de gato, planos, Só passeio e o checklist.'], ['🎨', 'Deixe o site com a cara de vocês', 'Editar o site: tema, animações, Quem somos com a foto do casal, frases.'],
       ['🛍️', 'Lojinha (quando quiser)', 'Cadastre produtos e ligue a lojinha em Lojinha → Ajustes.'], ['📸', 'No dia a dia', 'Agenda → visita → Cheguei → relatório com fotos e checklist. O cliente acompanha tudo.']];

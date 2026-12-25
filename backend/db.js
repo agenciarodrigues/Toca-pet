@@ -198,7 +198,7 @@ ALTER TABLE bairros ADD COLUMN IF NOT EXISTS raio_m INTEGER;
 ALTER TABLE bairros ADD COLUMN IF NOT EXISTS apelidos TEXT;
 ALTER TABLE bairros ADD COLUMN IF NOT EXISTS proprio BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE bairros ADD COLUMN IF NOT EXISTS atualizado_em TIMESTAMPTZ;
--- (v4.6) PIN do perfil principal (TuTu): a Karina entra no perfil dela; para voltar ao do TuTu, só com o PIN
+-- (v4.6) PIN do perfil principal (TuTu): a Carina entra no perfil dela; para voltar ao do TuTu, só com o PIN
 ALTER TABLE equipe ADD COLUMN IF NOT EXISTS pin_hash TEXT;
 -- (v4.7) ponte com o Grupo Rodrigues Freelancers: pedir freelancer de lá; ele usa só o app da Rodrigues
 ALTER TABLE equipe ADD COLUMN IF NOT EXISTS origem TEXT;
@@ -211,6 +211,26 @@ CREATE TABLE IF NOT EXISTS ponte_solicitacoes (
   criado_por INTEGER, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(), atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE TABLE IF NOT EXISTS ponte_eventos (id TEXT PRIMARY KEY, tipo TEXT, solicitacao_id INTEGER, recebido_em TIMESTAMPTZ NOT NULL DEFAULT NOW());
+-- (v4.8) galeria pública do site (fotos e vídeos só para o site; o que é do cliente continua do cliente)
+CREATE TABLE IF NOT EXISTS galeria (
+  id SERIAL PRIMARY KEY, tipo TEXT NOT NULL, arquivo_id INTEGER, capa_id INTEGER, legenda TEXT, ordem INTEGER NOT NULL DEFAULT 0,
+  visivel BOOLEAN NOT NULL DEFAULT TRUE, status TEXT NOT NULL DEFAULT 'pronto', tamanho INTEGER NOT NULL DEFAULT 0, largura INTEGER, altura INTEGER,
+  duracao REAL, criado_por INTEGER, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS diario_visita ON diario (visita_id);
+-- (v4.8) termo de uso: aceite registrado e autorização de imagem (site / redes) separada
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS termos_versao TEXT;
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS termos_aceito_em TIMESTAMPTZ;
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS autoriza_site BOOLEAN;
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS autoriza_redes BOOLEAN;
+CREATE TABLE IF NOT EXISTS termos_aceites (id SERIAL PRIMARY KEY, cliente_id INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE, versao TEXT NOT NULL, ip TEXT, aparelho TEXT,
+  autoriza_site BOOLEAN, autoriza_redes BOOLEAN, so_imagem BOOLEAN NOT NULL DEFAULT FALSE, aceito_em TIMESTAMPTZ NOT NULL DEFAULT NOW());
+CREATE INDEX IF NOT EXISTS termos_aceites_c ON termos_aceites (cliente_id);
+-- (v4.9) perfil estilo Netflix: cada pessoa tem a sua página no site (#/equipe/tutu) e a foto do freelancer da Rodrigues vem pela ponte
+ALTER TABLE equipe ADD COLUMN IF NOT EXISTS slug TEXT;
+ALTER TABLE equipe ADD COLUMN IF NOT EXISTS pagina JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE equipe ADD COLUMN IF NOT EXISTS foto_origem TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS equipe_slug ON equipe (slug) WHERE slug IS NOT NULL;
 `;
 
 async function preparar() {

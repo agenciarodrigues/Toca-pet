@@ -1,6 +1,6 @@
 # Checklist v4.5 — conferir depois de subir
 
-## APK novo (instale por cima em todos os celulares: seu, da Karina e dos freelancers)
+## APK novo (instale por cima em todos os celulares: seu, da Carina e dos freelancers)
 1. Na primeira vez o celular pede **localização** e **notificações**: toque em **Permitir** nas duas.
    Se aparecer "Permitir só durante o uso", escolha essa opção: é o suficiente (o app usa a notificação "Em serviço").
 2. Em cada celular: Configurações › Apps › **Pet Admin** › **Bateria** › **Sem restrições**
@@ -13,8 +13,8 @@
 1. Entre com um login de **freelancer** ou de **equipe**: não aparece "Equipe ao vivo" nem "Mapa". Abrindo pelo endereço, aparece "Só o administrador vê o mapa".
 2. O freelancer tem o botão **📍 Em serviço** no início (para ligar antes de sair de casa).
 
-## Karina no mesmo login
-No celular da Karina, escolha o perfil **Karina** (botão do perfil no topo). A posição dela vai para o perfil dela no mapa, não para o seu.
+## Carina no mesmo login
+No celular da Carina, escolha o perfil **Carina** (botão do perfil no topo). A posição dela vai para o perfil dela no mapa, não para o seu.
 
 ## Bairros (Mais › Bairros)
 1. Toque em **＋ Acrescentar bairro**: nome, zona (Zona Sul, Leste, Oeste, Norte, Centro ou uma zona nova, ex.: "Grande São Paulo"),

@@ -6,7 +6,7 @@ module.exports = function (c) {
   const auth = autenticar('equipe');
   const hoje = () => Precos.iso(new Date(Date.now() - 3 * 3600000));   // dia de São Paulo
   const notificar = (cliente_id, titulo, texto, link) => c.avisar(cliente_id, titulo, texto, link);
-  const EQUIPE_CAMPOS = 'id, nome, email, telefone, papel, especialidade, foto, cor, bio, bio_caes, bio_gatos, frase, ativo, em_servico, lat, lng, local_em, ultimo_acesso, criado_em, (senha_prov IS NOT NULL) AS senha_provisoria, so_perfil';
+  const EQUIPE_CAMPOS = 'id, nome, email, telefone, papel, especialidade, foto, cor, bio, bio_caes, bio_gatos, frase, ativo, em_servico, lat, lng, local_em, ultimo_acesso, criado_em, (senha_prov IS NOT NULL) AS senha_provisoria, so_perfil, slug, origem';
 
   // ------------------------------------------------ entrar
   app.post('/api/admin/entrar', h(async (req, res) => {
@@ -25,8 +25,8 @@ module.exports = function (c) {
     if (req.usuario.papel === 'perfil') { const d = await db.get('SELECT id, nome, (pin_hash IS NOT NULL) AS pin FROM equipe WHERE id=?', [req.usuario.dono_id]); Object.assign(eu, { perfil_restrito: true, dono_id: d.id, dono_nome: d.nome, pin_definido: !!d.pin }); delete eu.email; }
     res.json(eu);
   }));
-  // (v4.6) perfis no mesmo login: TuTu (principal, decide tudo) e Karina (só o trabalho dela).
-  // Entrar no perfil da Karina gera um acesso só dela; voltar ao do TuTu pede o PIN (se ele cadastrou).
+  // (v4.6) perfis no mesmo login: TuTu (principal, decide tudo) e Carina (só o trabalho dela).
+  // Entrar no perfil da Carina gera um acesso só dela; voltar ao do TuTu pede o PIN (se ele cadastrou).
   const PIN_OK = /^\d{4,8}$/;
   app.post('/api/admin/perfil/entrar', auth, h(async (req, res) => {
     const b = req.body || {}; const donoId = req.usuario.papel === 'perfil' ? req.usuario.dono_id : req.usuario.id;
@@ -34,7 +34,7 @@ module.exports = function (c) {
     if (!dono || !['dono', 'cuidador'].includes(dono.papel)) throw erro(403, 'Sem perfis neste acesso.');
     const alvo = String(b.perfil || '');
     if (alvo === 'principal' || Number(alvo) === dono.id) {
-      if ((req.usuario.papel === 'perfil' || b.pin != null) && dono.pin_hash) {   // voltar do perfil da Karina, ou escolher "TuTu" logo depois de entrar
+      if ((req.usuario.papel === 'perfil' || b.pin != null) && dono.pin_hash) {   // voltar do perfil da Carina, ou escolher "TuTu" logo depois de entrar
         const trava = travaLogin('pin:' + dono.id);
         if (!PIN_OK.test(String(b.pin || '')) || !(await bcrypt.compare(String(b.pin), dono.pin_hash))) { trava.falhou(); await auditar(req, 'Errou o PIN do perfil principal', null); throw erro(403, 'PIN errado.'); }   // 403 (não 401): errar o PIN não derruba a conta do celular
         trava.ok();
@@ -148,7 +148,7 @@ module.exports = function (c) {
   }));
   app.get('/api/admin/clientes/:id', auth, h(async (req, res) => {
     const id = Number(req.params.id);
-    const cli = await db.get('SELECT id, nome, email, telefone, cpf, rg, cep, rua, numero, complemento, bairro, cidade, uf, lat, lng, como_entrar, observacoes, nota_interna, foto, status, emergencia_nome, emergencia_tel, codigo_indicacao, indicado_por, (SELECT nome FROM clientes x WHERE x.id=clientes.indicado_por) AS indicado_por_nome, aceite_termos_em, ultimo_acesso, criado_em, (senha_prov IS NOT NULL) AS senha_provisoria FROM clientes WHERE id=?', [id]);
+    const cli = await db.get('SELECT id, nome, email, telefone, cpf, rg, cep, rua, numero, complemento, bairro, cidade, uf, lat, lng, como_entrar, observacoes, nota_interna, termos_versao, termos_aceito_em, autoriza_site, autoriza_redes, foto, status, emergencia_nome, emergencia_tel, codigo_indicacao, indicado_por, (SELECT nome FROM clientes x WHERE x.id=clientes.indicado_por) AS indicado_por_nome, aceite_termos_em, ultimo_acesso, criado_em, (senha_prov IS NOT NULL) AS senha_provisoria FROM clientes WHERE id=?', [id]);
     if (!cli) throw erro(404, 'Cliente não encontrado.');
     const area = cli.bairro || cli.lat != null ? await bairroAtendido(cli.bairro, cli.lat, cli.lng) : { distrito: null, atendido: null };
     const [pets, contratos, visitas, pagamentos, avaliacoes] = await Promise.all([
@@ -665,12 +665,14 @@ module.exports = function (c) {
     const r = await db.get('INSERT INTO equipe (nome, email, telefone, senha_hash, senha_prov, papel, especialidade, cor, bio, bio_caes, bio_gatos, frase, so_perfil) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
       [nome, email, telefoneBR(b.telefone), await bcrypt.hash(senha, 10), soPerfil ? null : cifrar(senha), ['dono', 'freelancer'].includes(b.papel) ? b.papel : 'cuidador', ['caes', 'gatos', 'ambos'].includes(b.especialidade) ? b.especialidade : 'ambos', /^#[0-9a-f]{6}$/i.test(b.cor || '') ? b.cor : '#8E7CC3',
         txt(b.bio, 600), txt(b.bio_caes, 600), txt(b.bio_gatos, 600), txt(b.frase, 160), soPerfil]);
+    if (c.Perfis) await c.Perfis.darSlugs().catch(() => {});   // (v4.9) endereço da página no site (#/equipe/nome)
     await auditar(req, soPerfil ? 'Criou um perfil' : 'Cadastrou alguém na equipe', nome); res.json(soPerfil ? { id: r.id } : { id: r.id, senha });
   }));
   app.put('/api/admin/equipe/:id', auth, h(async (req, res) => {
     const id = Number(req.params.id), b = req.body || {};
     if (id !== req.usuario.id && req.usuario.papel !== 'dono') throw erro(403, 'Só o administrador principal edita outras pessoas.');
-    const o = {};
+    const o = {}; const soMeu = ['perfil', 'freelancer'].includes(req.usuario.papel);   // (v4.9) perfil e freelancer: só foto, cor, frase e biografia
+    if (soMeu) { delete b.nome; delete b.telefone; delete b.especialidade; delete b.email; }
     if ('nome' in b) o.nome = txt(b.nome, 80) || undefined; if ('telefone' in b) o.telefone = telefoneBR(b.telefone);
     if ('bio' in b) o.bio = txt(b.bio, 600); if ('bio_caes' in b) o.bio_caes = txt(b.bio_caes, 600); if ('bio_gatos' in b) o.bio_gatos = txt(b.bio_gatos, 600); if ('frase' in b) o.frase = txt(b.frase, 160); if ('foto' in b) o.foto = b.foto ? Number(b.foto) : null;
     if ('cor' in b && /^#[0-9a-f]{6}$/i.test(b.cor)) o.cor = b.cor;
@@ -715,7 +717,7 @@ module.exports = function (c) {
   // ------------------------------------------------ mapa ao vivo
   app.post('/api/admin/localizacao', auth, h(async (req, res) => {
     const b = req.body || {}; const lat = Number(b.lat), lng = Number(b.lng);
-    // (v4.5) perfil sem login (ex.: Karina no mesmo login): o celular dela manda a posição para o perfil dela, não para o do Tutu
+    // (v4.5) perfil sem login (ex.: Carina no mesmo login): o celular dela manda a posição para o perfil dela, não para o do TuTu
     let quem = req.usuario.id;
     if (b.perfil && Number(b.perfil) !== quem && ['dono', 'cuidador'].includes(req.usuario.papel)) { const p = await db.get('SELECT id FROM equipe WHERE id=? AND so_perfil AND ativo', [Number(b.perfil) || 0]); if (p) quem = p.id; }
     if ('em_servico' in b) await db.run('UPDATE equipe SET em_servico=? WHERE id=?', [!!b.em_servico, quem]);

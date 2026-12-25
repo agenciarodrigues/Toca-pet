@@ -33,6 +33,7 @@
     });
   }
 
+  P.reduzirFoto = reduzir; P.enviarVideoDiario = enviarVideo;   // (v4.8) a tela da visita usa os mesmos
   P.telas.diario = async (el, partes) => {
     const $ = (x) => el.querySelector(x);
     if (partes && partes[0]) return telaCliente(el, Number(partes[0]));

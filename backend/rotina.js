@@ -87,7 +87,7 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, somenteAdmin
     const equipe = await db.all("SELECT id, nome, foto, cor, papel, em_servico, lat, lng, local_em FROM equipe WHERE ativo ORDER BY CASE papel WHEN 'dono' THEN 0 ELSE 1 END, nome");
     const vis = await db.all(`SELECT v.id, v.horario, v.duracao_min, v.status, v.cuidador_id, v.cuidador2_id, v.checkin_em, v.checkout_em, v.checkin_dist_m, v.rotina,
         c.id AS cliente_id, c.nome AS cliente, c.lat, c.lng, c.bairro FROM visitas v JOIN clientes c ON c.id=v.cliente_id WHERE v.data=? AND v.status NOT IN ('cancelada','falta') ORDER BY v.horario`, [hoje]);
-    // perfis sem login (ex.: Karina no mesmo celular do Tutu) também têm visitas: aparecem junto com quem tem login
+    // perfis sem login (ex.: Carina no mesmo celular do TuTu) também têm visitas: aparecem junto com quem tem login
     const perfis = await db.all('SELECT id, nome, cor FROM equipe WHERE ativo AND so_perfil');
     const J = janelasHoje ? await janelasHoje() : { por: {} };
     const lista = equipe.map((e) => {

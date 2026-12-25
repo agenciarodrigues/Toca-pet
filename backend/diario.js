@@ -174,7 +174,7 @@ module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth
 
   // ------------------------------------------------ cliente
   app.get('/api/cliente/diario', authCli, h(async (req, res) => {
-    const l = await comMidias(await db.all("SELECT d.id, d.data::text AS data, d.hora, d.texto, d.publicado_em, d.expira_em, e.nome AS por FROM diario d LEFT JOIN equipe e ON e.id=d.equipe_id WHERE d.cliente_id=? AND d.status='publicado' AND d.expira_em > NOW() ORDER BY d.data DESC, d.hora DESC NULLS LAST, d.id DESC LIMIT 100", [req.usuario.id]), true);
+    const l = await comMidias(await db.all("SELECT d.id, d.visita_id, d.data::text AS data, d.hora, d.texto, d.publicado_em, d.expira_em, e.nome AS por FROM diario d LEFT JOIN equipe e ON e.id=d.equipe_id WHERE d.cliente_id=? AND d.status='publicado' AND d.expira_em > NOW() ORDER BY d.data DESC, d.hora DESC NULLS LAST, d.id DESC LIMIT 100", [req.usuario.id]), true);
     for (const r of l) if (r.por) r.por = String(r.por).split(' ')[0];
     res.json({ registros: l.filter((r) => r.midias.length || r.texto), dias: (await conf()).dias });
   }));
@@ -185,3 +185,7 @@ module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth
   return { limpar, espaco, temVideo: () => !!FFMPEG };
 };
 module.exports.PADRAO = PADRAO;
+// (v4.8) a galeria do site usa o mesmo conversor de vídeo
+module.exports.ffmpeg = () => FFMPEG;
+module.exports.rodar = rodar;
+module.exports.duracaoDe = duracaoDe;

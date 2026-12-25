@@ -1,18 +1,36 @@
 # Pet sitter — site dos clientes + painel administrador (APK)
 
+> **Versão 4.9** (detalhes em CHECKLIST-v4-9.md):
+> - **Painel estilo Netflix**: escuro (cinema) por padrão, com "Quem está usando?" em tela cheia, fotos redondinhas com selo ✔ e **✏️ Gerenciar perfis**. O Início abre com a visita de agora (▶ Continuar a visita) e prateleiras: Hoje, Esperando você, Próximos dias e Atalhos. Dá para voltar ao Claro em Configurações.
+> - **👤 Meu perfil** (Mais › Equipe): cada um troca a própria foto, cor, frase e biografia e monta a **página no site** (história, o que mais ama fazer, curiosidades, formação, fotos). O TuTu mexe em todos; a Carina e os freelancers, só no deles.
+> - **Página de cada pessoa no site** (#/equipe/tutu e #/equipe/carina): animada, com as patinhas acendendo enquanto a pessoa lê. Atalhos no início do site, em Quem somos e em "Quem vai na sua casa".
+> - **Dados pessoais protegidos**: o cliente e o site veem só o primeiro nome, a foto, a frase e a página. Telefone, e-mail, documentos e endereço da equipe não aparecem.
+> - **Foto do freelancer da Rodrigues**: chega pela ponte (com a atualização v127b da Rodrigues) e aparece para o cliente com o selo "Parceiro verificado · Grupo Rodrigues".
+> - **Contato editável**: WhatsApp oficial, até 6 números com nome (já vêm TuTu e Carina), telefone, e-mail e horário. Muda na hora no site e na área do cliente.
+> - Quem vai na casa do cliente é sempre decidido pela equipe (o site deixa isso claro). Nome **Carina** com C em todo o sistema.
+
+> **Versão 4.8** (detalhes em CHECKLIST-v4-8.md):
+> - **Pedido passa pela sua verificação**: no painel você toca em **✏️ Ajustar pedido** (dias, horários, horas, extras, desconto), vê o valor simulado ao vivo e depois **👥 Formar equipe e aceitar**. O cliente vê "A equipe ajustou o seu pedido", **quem vai**, a foto, o horário e os detalhes.
+> - **Você monta, edita ou cancela o cuidado** pelo painel (Clientes › cliente › Novo cuidado), com simulação do valor.
+> - **Visita em uma tela só** (aba **Visitas**): 1 Cheguei (ponto) → 2 O que fazer (chegada · durante · saída) → 3 Fotos e vídeos (botão grande) → 4 Recado → **💾 Salvar e sair**. O **Diário do cãozinho** daquele dia aparece na hora para o cliente.
+> - **Galeria do site** (Site › Galeria): fotos e vídeos só para o site, separados do diário do cliente. Mostra também quem autorizou imagem.
+> - **Termo de uso** novo (Site › Termo de uso): aparece 5 s depois do login, com a logo e brilho; o cliente abre cada parte, responde Sim/Não para site e redes e aceita. Sem aceitar, não faz pedido.
+> - **Instagram e TikTok** em Editar o site (aparecem no site só quando você preencher).
+> - Menu do painel organizado em grupos (Dia a dia, Clientes, Dinheiro, Site, Equipe, Sistema). Tudo funciona no celular e no computador.
+
 > **Versão 4.7** (detalhes em CHECKLIST-v4-7.md e PONTE-RODRIGUES.md):
 > - **Freelancers Rodrigues**: peça freelancer do Grupo Rodrigues para as visitas (Mais › Freelancers Rodrigues ou no "Aceitar pedido"). Enquanto a ponte não liga, fica na fila com texto pronto para o WhatsApp. O freelancer vai usar só o app Rodrigues Freelancers.
 > - **Cliente 5 estrelas**: "Ana está a caminho · chega em ~12 min", avaliação logo depois da visita, "Pedir de novo" com um toque e cartão para pôr o site na tela do celular.
 >
 > **Versão 4.6** (detalhes em CHECKLIST-v4-6.md):
-> - **Perfil do TuTu é o principal**: vê tudo (inclusive a localização da Karina) e decide tudo. Protegido por **PIN**.
-> - **Perfil da Karina** (mesma conta): só o trabalho dela e o que o TuTu passar (agenda, ponto, rotina, diário, pedidos passados para ela). Não mexe em pedidos, escala, preços, equipe, financeiro nem mapa.
-> - **Pedidos chegam para o TuTu decidir** (com sugestão: gato → Karina…). Ele faz ou passa para a Karina ou um freelancer.
-> - **Localização obrigatória 2h antes** da 1ª visita do dia (equipe, Karina e freelancers): aviso no celular, liga sozinha ao abrir o app, não desliga até a última visita. O TuTu recebe alerta de quem está sem localização.
+> - **Perfil do TuTu é o principal**: vê tudo (inclusive a localização da Carina) e decide tudo. Protegido por **PIN**.
+> - **Perfil da Carina** (mesma conta): só o trabalho dela e o que o TuTu passar (agenda, ponto, rotina, diário, pedidos passados para ela). Não mexe em pedidos, escala, preços, equipe, financeiro nem mapa.
+> - **Pedidos chegam para o TuTu decidir** (com sugestão: gato → Carina…). Ele faz ou passa para a Carina ou um freelancer.
+> - **Localização obrigatória 2h antes** da 1ª visita do dia (equipe, Carina e freelancers): aviso no celular, liga sozinha ao abrir o app, não desliga até a última visita. O TuTu recebe alerta de quem está sem localização.
 >
 > **Versão 4.5** (detalhes em CHECKLIST-v4-5.md):
 > - **Mapa só do administrador**: freelancer e equipe não veem o mapa nem a localização de ninguém (nem pelo app, nem pelo servidor).
-> - **Localização em segundo plano** no APK: liga no ponto de entrada e segue com o app minimizado ou a tela apagada (notificação fixa "Em serviço"); desliga depois da última visita do dia. A Karina (perfil no mesmo login) também aparece no mapa.
+> - **Localização em segundo plano** no APK: liga no ponto de entrada e segue com o app minimizado ou a tela apagada (notificação fixa "Em serviço"); desliga depois da última visita do dia. A Carina (perfil no mesmo login) também aparece no mapa.
 > - **Bairros**: acrescente bairros em qualquer zona (ou zona nova) marcando no mapa, com área e outros nomes do CEP. O deslocamento usa esses pontos.
 > - Site: a contratação abre no primeiro dia que ainda tem horário (à noite vai para amanhã).
 >
@@ -20,7 +38,7 @@
 > - **✅ rotina da visita** (ao chegar · durante · antes de sair), marcada no celular por quem está no cliente, sem horário certo para cada item. Muda **ao vivo** no painel e na área do cliente (sem notificação a cada item); quando fica tudo pronto, o cliente recebe um aviso só. Sem fotos;
 > - modelos editáveis (cão, gato, só passeio) em Mais › **Rotinas**, mais os **itens de cada cliente** (ex.: remédio do Thor) e itens a mais só naquele dia;
 > - **📍 localização**: o ponto guarda onde a pessoa estava e a distância até a casa do cliente ("no local" ou "a 2,4 km"), e liga a localização ao vivo do ponto de entrada até a saída;
-> - Mais › **Equipe ao vivo**: mapa e lista com cada pessoa (você, a Karina e os freelancers): na casa do cliente, a caminho ou longe, e a rotina de cada visita.
+> - Mais › **Equipe ao vivo**: mapa e lista com cada pessoa (você, a Carina e os freelancers): na casa do cliente, a caminho ou longe, e a rotina de cada visita.
 
 > **Versão 4.3** (detalhes em CHECKLIST-v4-3.md):
 > - **períodos**: manhã 9h–12h, tarde 12h30–17h, noite 17h–21h. Os horários do site só existem dentro deles (editáveis em Escala);
@@ -42,8 +60,8 @@
 > - saída com o cão (+ R$ 25 por dia), aba **Só passeio** (R$ 75 por hora de saída, de 1 a 4 saídas por dia, quantas vezes por semana quiser);
 > - itens nossos (+ R$ 20 por item de cão, + R$ 10 por item de gato); banho desligado e sem preço até você ligar;
 > - **agenda ao vivo, como num cinema**: o cliente escolhe o dia e vê só os horários livres (manhã, tarde, noite). A tela **Escala** do painel fecha e abre horários ou o dia inteiro com um toque;
-> - o pedido cai no perfil certo (cão → Tutu, gato → Karina, cão + gato → Tutu, 4 ou 5 pets → os dois). O cliente só paga e só vê quem vai depois que vocês aceitam;
-> - perfis Tutu e Karina no mesmo login (troca com um toque no topo do painel);
+> - o pedido cai no perfil certo (cão → TuTu, gato → Carina, cão + gato → TuTu, 4 ou 5 pets → os dois). O cliente só paga e só vê quem vai depois que vocês aceitam;
+> - perfis TuTu e Carina no mesmo login (troca com um toque no topo do painel);
 > - cashback virou **patinhas**: pontos que só dão desconto na lojinha, nunca dinheiro de volta;
 > - lojinha com fornecedor (Shopee, Mercado Livre…): link, custo, lucro e botão "Comprar" no pedido;
 > - **Letreiro do site** com tela própria no painel; Configurações em seções, com atalhos.
@@ -113,7 +131,7 @@
 ### Site dos clientes
 - **Quem somos**: página própria com a foto de vocês dois, a história, uma frase em destaque, 3 valores e quem cuida de cada bicho (foto, frase e bio).
   - Quem pede só cão vê a bio de cães; quem tem gato vê a bio de gatos.
-  - A Karina aparece só para gatos; o TuTu para cães e gatos.
+  - A Carina aparece só para gatos; o TuTu para cães e gatos.
 - **Quem vai cuidar** aparece também na hora de contratar, conforme os pets escolhidos.
 - **Só passeio (cães)**: serviço à parte, com preço por duração (30 ou 60 min, editável) e pacotes com desconto (1, 4, 8 e 12 passeios). Para gatos o site não deixa escolher.
 - **Não damos banho**: está nas perguntas frequentes.
@@ -158,7 +176,7 @@
 ### Depois de atualizar (uma vez)
 1. Painel › **Equipe**:
    - você em "Cães e gatos";
-   - Karina em "Gatos" (cadastre se ainda não tem).
+   - Carina em "Gatos" (cadastre se ainda não tem).
    - Escreva a frase e as bios de cada um.
 2. Painel › **Editar o site** › **Quem somos**: a foto de vocês dois e a história.
 3. Painel › **Planos e preços**: confira os preços do Só passeio.

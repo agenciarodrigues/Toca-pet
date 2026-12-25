@@ -23,7 +23,7 @@ const Pix = require('./pix');
 const Bairros = require('./bairros');
 const Padrao = require('./conteudo-padrao');
 
-const VERSAO = '4.7.0';
+const VERSAO = '4.9.0';
 const JWT_SECRET = process.env.JWT_SECRET || '';
 if (JWT_SECRET.length < 16) { console.error('❌ Falta a variável JWT_SECRET (texto longo e secreto, 16+ letras).'); process.exit(1); }
 const CHAVE_CRIPTO = crypto.createHash('sha256').update(String(process.env.CRIPTO_CHAVE || ('pet:' + JWT_SECRET))).digest();
@@ -97,15 +97,15 @@ async function atualizarLogoV33() {
   feitas.logo_dupla = new Date().toISOString();
   await db.run("INSERT INTO config (chave, valor) VALUES ('migracoes', ?) ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, atualizado_em=NOW()", [JSON.stringify(feitas)]);
 }
-// (v4) uma vez: o administrador vira o perfil "Tutu", nasce o perfil "Karina" (gatos, sem login), patinhas viram pontos só da lojinha
+// (v4) uma vez: o administrador vira o perfil "TuTu", nasce o perfil "Carina" (gatos, sem login), patinhas viram pontos só da lojinha
 // e os textos de fábrica que falavam de cashback em dinheiro e dos planos antigos são trocados. Nada que você já editou é mexido.
 async function atualizarV4() {
   const m = await db.get("SELECT valor FROM config WHERE chave='migracoes'"); const feitas = (m && m.valor) || {}; if (feitas.v4) return;
   const dono = await db.get("SELECT id, nome FROM equipe WHERE papel='dono' ORDER BY id LIMIT 1");
-  if (dono && dono.nome === 'Administrador') await db.run("UPDATE equipe SET nome='Tutu', especialidade='ambos', cor='#FF8A3D' WHERE id=?", [dono.id]);
+  if (dono && dono.nome === 'Administrador') await db.run("UPDATE equipe SET nome='TuTu', especialidade='ambos', cor='#FF8A3D' WHERE id=?", [dono.id]);
   const outros = Number((await db.get("SELECT COUNT(*) AS n FROM equipe WHERE papel<>'dono'")).n);
-  if (dono && !outros) await db.run("INSERT INTO equipe (nome, email, senha_hash, papel, especialidade, cor, so_perfil) VALUES ('Karina', ?, ?, 'cuidador', 'gatos', '#9B7BD8', TRUE) ON CONFLICT (email) DO NOTHING",
-    ['perfil-karina@perfil.local', await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10)]);
+  if (dono && !outros) await db.run("INSERT INTO equipe (nome, email, senha_hash, papel, especialidade, cor, so_perfil) VALUES ('Carina', ?, ?, 'cuidador', 'gatos', '#9B7BD8', TRUE) ON CONFLICT (email) DO NOTHING",
+    ['perfil-carina@perfil.local', await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10)]);
   const f = await db.get("SELECT valor FROM config WHERE chave='fidelidade'");
   if (f && f.valor && Number(f.valor.valor_patinha) === 0.1) { const v = f.valor; v.valor_patinha = 0.02; v.cashback_planos = { ...(v.cashback_planos || {}), casa: 2, passeio: 2 }; v.cashback_loja = 1; await salvarCfg('fidelidade', v); }
   const s = await db.get("SELECT valor FROM config WHERE chave='site'");
@@ -182,7 +182,7 @@ const autenticar = (tipo) => h(async (req, res, next) => {
   const c = await contaAtiva(p.t, p.id);
   if (!c || Number(c.sessao || 0) !== Number(p.s || 0)) return res.status(401).json({ erro: c ? 'Sua senha foi trocada. Entre de novo.' : 'Conta bloqueada ou removida.' });
   req.usuario = { t: p.t, id: p.id, nome: c.nome, papel: c.papel };
-  // (v4.6) perfil da Karina no login do TuTu: age como ela (ponto, rotina e localização vão para ela) e só vê o trabalho dela
+  // (v4.6) perfil da Carina no login do TuTu: age como ela (ponto, rotina e localização vão para ela) e só vê o trabalho dela
   if (p.t === 'equipe' && p.pf) {
     const k = await perfilAtivo(p.pf); if (!k || c.papel === 'freelancer') return res.status(401).json({ erro: 'Entre na sua conta de novo.' });
     req.usuario = { t: p.t, id: k.id, nome: k.nome, papel: 'perfil', dono_id: p.id, s: p.s || 0 };
@@ -199,7 +199,7 @@ async function perfilAtivo(id) {
   CACHE_PERFIL.set(id, { v, em: Date.now() }); return v;
 }
 // (v4.3) freelancer: mesmo app, login próprio, só vê o que é dele (ponto, agenda, diário e o próprio perfil)
-// (v4.6) o perfil da Karina (papel 'perfil') usa as mesmas regras + os pedidos que o TuTu passou para ela
+// (v4.6) o perfil da Carina (papel 'perfil') usa as mesmas regras + os pedidos que o TuTu passou para ela
 async function limiteFreela(req) {
   const m = req.method, u = req.originalUrl.split('?')[0], id = Number(req.usuario.id); let x;
   const minha = async (vid) => { const v = await db.get('SELECT cuidador_id, cuidador2_id FROM visitas WHERE id=?', [Number(vid)]); return !!v && (v.cuidador_id === id || v.cuidador2_id === id); };
@@ -213,6 +213,8 @@ async function limiteFreela(req) {
     if ((x = /^\/api\/admin\/clientes\/(\d+)$/.exec(u)) && m === 'GET') return (await meuCliente(x[1])) ? null : nao();
     if (u === '/api/admin/contadores') return { freelancer: true, perfil: true };
   }
+  // (v4.9) o próprio perfil (foto, frase, biografia e a página no site): cada um mexe no seu
+  if ((x = /^\/api\/admin\/equipe\/(\d+)(\/pagina)?$/.exec(u)) && (m === 'PUT' || (m === 'GET' && x[2])) && Number(x[1]) === id) return null;
   if (/^\/api\/admin\/(eu|senha)$/.test(u) || (u === '/api/admin/localizacao' && m === 'POST') || (u === '/api/admin/arquivos' && m === 'POST') || u === '/api/admin/push') return null;
   if (u === '/api/admin/contadores') return { freelancer: true };
   if (u === '/api/admin/equipe' && m === 'GET') return [await db.get('SELECT id, nome, papel, especialidade, foto, cor, ativo FROM equipe WHERE id=?', [id])];
@@ -395,10 +397,14 @@ require('./rotas-admin')(ctx);
 require('./recibo')({ app, db, cfg, h, erro, auth: autenticar('equipe'), authCli: autenticar('cliente'), auditar,
   segredo: require('crypto').createHash('sha256').update(JWT_SECRET + ':recibo').digest('hex'),
   urlSite: async () => { const G = await cfg('geral'); const u = String((G || {}).site_url || '').trim(); return /^https:\/\/[^\s<>"']+$/i.test(u) ? u : 'https://toca-pet.pages.dev'; } });
-const Ponte = require('./ponte-rodrigues')({ app, db, h, erro, txt, auth: autenticar('equipe'), somenteDono, auditar, avisar, assinar, Bairros });   // (v4.7) ponte com o Grupo Rodrigues Freelancers
+const Ponte = require('./ponte-rodrigues')({ app, db, h, erro, txt, auth: autenticar('equipe'), somenteDono, auditar, avisar, assinar, Bairros, guardarArquivo });   // (v4.7) ponte com o Grupo Rodrigues Freelancers
 ctx.Ponte = Ponte;
-require('./rotina')({ app, db, cfg, salvarCfg, h, erro, txt, somenteAdminMapa, janelasHoje, auth: autenticar('equipe'), authCli: autenticar('cliente'), avisar, auditar });
+const Rotina = require('./rotina')({ app, db, cfg, salvarCfg, h, erro, txt, somenteAdminMapa, janelasHoje, auth: autenticar('equipe'), authCli: autenticar('cliente'), avisar, auditar });
 require('./diario')({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth: autenticar('equipe'), authCli: autenticar('cliente'), guardarArquivo, auditar });
+// (v4.8) termo de uso com aceite + fluxo simples (ajustar pedido, visita numa tela só, galeria do site)
+ctx.Termos = require('./termos')({ app, db, cfg, salvarCfg, h, erro, txt, auth: autenticar('equipe'), authCli: autenticar('cliente'), auditar });
+require('./v48')(ctx, { rotinaDe: Rotina.rotinaDe, Diario: require('./diario') });
+require('./v49')(ctx);   // (v4.9) perfis estilo Netflix e a página de cada pessoa no site
 async function lembrarRestantes() {
   const hojeSP = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   const l = await db.all("SELECT id, cliente_id, valor, vencimento::text AS venc FROM pagamentos WHERE parcela='restante' AND status='pendente' AND lembrado_em IS NULL AND vencimento <= (?::date + 1)", [hojeSP]);

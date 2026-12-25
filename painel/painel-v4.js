@@ -1,5 +1,5 @@
 // ======================================================================
-// Painel v4 — 📥 Pedidos (caem no perfil certo: cão → Tutu, gato → Karina…) e 💰 Preços por pet e por hora.
+// Painel v4 — 📥 Pedidos (caem no perfil certo: cão → TuTu, gato → Carina…) e 💰 Preços por pet e por hora.
 // ======================================================================
 (function () {
   'use strict';
@@ -17,12 +17,13 @@
     const l = await P.api('GET', `/admin/pedidos?status=${abaPed}${pf ? '&perfil=' + pf.id : ''}`);
     el.innerHTML = `<div class="titulo-tela"><h2>Pedidos${pf ? ` · ${esc(pf.nome.split(' ')[0])}` : ''}</h2><button class="bt peq claro" id="ped-perfil">${pf ? '👀 Ver de todos' : '🙋 Só os meus'}</button></div>
       <div class="chips" style="margin-bottom:12px"><label class="chip"><input type="radio" name="aba-ped" value="em_analise" ${abaPed === 'em_analise' ? 'checked' : ''}><span>📥 Esperando resposta</span></label><label class="chip"><input type="radio" name="aba-ped" value="recusado" ${abaPed === 'recusado' ? 'checked' : ''}><span>✖ Recusados</span></label></div>
-      ${abaPed === 'em_analise' ? '<p class="sub" style="margin:-4px 0 12px">O cliente só paga e só vê quem vai cuidar <b>depois</b> que você aceita. Confira a agenda, troque o responsável se precisar e aceite.</p>' : ''}
+      ${abaPed === 'em_analise' ? '<p class="sub" style="margin:-4px 0 12px">Todo pedido passa pela sua verificação: confira, <b>✏️ ajuste</b> se o cliente montou errado e <b>👥 forme a equipe</b>. Só depois disso o cliente vê quem vai na casa dele e paga.</p>' : ''}
       ${l.length ? l.map(cardPedido).join('') : P.vazio(abaPed === 'em_analise' ? (pf ? `Nenhum pedido para ${pf.nome.split(' ')[0]} agora. 🎉` : 'Nenhum pedido esperando. 🎉') : 'Nenhum pedido recusado.', true)}`;
     $('#ped-perfil').onclick = () => P.trocarPerfil(pf ? 'todos' : (P.eu ? P.eu.id : 'todos'));
     el.onchange = (ev) => { if (ev.target.name === 'aba-ped') { abaPed = ev.target.value; P.telas.pedidos(el); } };
     el.onclick = async (ev) => {
       const b = ev.target.closest('[data-acao]'); if (!b) return; const k = l.find((x) => String(x.id) === b.dataset.id); if (!k) return;
+      if (b.dataset.acao === 'ajustar' && P.formCuidado) return P.formCuidado({ modo: 'ajustar', pedidoId: k.id, depois: () => { P.contadores(); P.telas.pedidos(el); } });
       if (b.dataset.acao === 'aceitar') return aceitar(k, () => { P.contadores(); P.telas.pedidos(el); });
       if (b.dataset.acao === 'passar') return passar(k, () => { P.contadores(); P.telas.pedidos(el); });
       if (b.dataset.acao === 'recusar') return recusar(k, () => { P.contadores(); P.telas.pedidos(el); });
@@ -58,7 +59,7 @@
       <div class="ped-linhas">${linhas.map((x) => `<div>${x}</div>`).join('')}<div>🗓️ ${esc(dias)}</div>${k.obs ? `<div>💬 “${esc(k.obs)}”</div>` : ''}${k.motivo_recusa ? `<div>✖ ${esc(k.motivo_recusa)}</div>` : ''}</div>
       ${k.status === 'em_analise' ? `<div class="ped-resp"><span class="sub">Vai cuidar:</span>${resp.length ? resp.map((e) => `<span class="ped-eq" style="--pf:${esc(e.cor || '#FF8A3D')}">${P.ava(e.nome, e.foto, 'peq')}${esc(e.nome.split(' ')[0])}</span>`).join('') : '<b>ninguém ainda</b>'}</div>
         ${(k.conflitos || []).length ? `<div class="alerta suave" style="margin:8px 0 0">⚠️ Já tem cuidado marcado: ${k.conflitos.map((x) => `${esc(x.nome.split(' ')[0])} ${P.dataBR(x.data).slice(0, 5)} ${esc(P.horaDe(x.horario))}`).join(', ')}</div>` : ''}
-        <div class="linha-bts" style="margin-top:12px"><button class="bt verde" data-acao="aceitar" data-id="${k.id}">✅ Aceitar</button><button class="bt claro" data-acao="passar" data-id="${k.id}">🔁 Passar para…</button><button class="bt perigo peq" data-acao="recusar" data-id="${k.id}">✖ Recusar</button>
+        <div class="linha-bts" style="margin-top:12px"><button class="bt claro" data-acao="ajustar" data-id="${k.id}">✏️ Ajustar pedido</button><button class="bt verde" data-acao="aceitar" data-id="${k.id}">👥 Formar equipe e aceitar</button><button class="bt claro" data-acao="passar" data-id="${k.id}">🔁 Passar para…</button><button class="bt perigo peq" data-acao="recusar" data-id="${k.id}">✖ Recusar</button>
           ${k.telefone ? `<a class="bt peq claro" href="${P.zap(k.telefone, `Olá, ${(k.cliente || '').split(' ')[0]}! Recebemos o seu pedido #${k.id}.`)}" target="_blank" rel="noopener" data-acao="zap" data-id="${k.id}">WhatsApp</a>` : ''}</div>` : ''}
     </div>`;
   }
@@ -82,7 +83,7 @@
       catch (e) { ev.target.disabled = false; msg(f.querySelector('#fr-msg'), e.message); }
     };
   }
-  const aceitar = (k, depois) => folhaResp('Aceitar pedido #' + k.id, k, '✅ Aceitar e mandar o Pix', 'aceitar', depois);
+  const aceitar = (k, depois) => folhaResp('Formar equipe · pedido #' + k.id, k, '✅ Confirmar a equipe e mandar o Pix', 'aceitar', depois);
   const passar = (k, depois) => folhaResp('Passar pedido #' + k.id, k, '🔁 Passar', 'passar', depois);
   function recusar(k, depois) {
     const f = P.folha('Recusar pedido #' + k.id, `<div class="grade"><div class="chips">${['Não temos agenda para esses dias.', 'Esse bairro ainda não é atendido.', 'Precisamos conversar antes de confirmar.'].map((t) => `<button type="button" class="chip" data-m="${esc(t)}"><span>${esc(t)}</span></button>`).join('')}</div>
@@ -206,7 +207,7 @@
   P.telas.equipe.titulo = 'Perfis e equipe';
   function novoPerfil(depois) {
     const f = P.folha('Novo perfil', `<form class="grade" id="fnp"><p class="sub" style="margin:0">Perfil para usar neste mesmo painel (sem senha). Os pedidos dele caem na caixa dele.</p>
-      <label class="campo"><span>Nome</span><input type="text" name="nome" required maxlength="80" placeholder="Ex.: Karina"></label>
+      <label class="campo"><span>Nome</span><input type="text" name="nome" required maxlength="80" placeholder="Ex.: Carina"></label>
       <div class="grade g2"><label class="campo"><span>Cuida de</span><select name="especialidade"><option value="gatos">Gatos</option><option value="caes">Cães</option><option value="ambos">Cães e gatos</option></select></label><label class="campo"><span>Cor</span><input type="color" name="cor" value="#9B7BD8"></label></div>
       <label class="campo"><span>WhatsApp (opcional)</span><input type="tel" name="telefone"></label><div class="msg" id="np-msg"></div><button class="bt laranja cheio">Criar perfil</button></form>`, { aoFechar: depois });
     f.querySelector('#fnp').onsubmit = async (ev) => { ev.preventDefault(); const c = Object.fromEntries(new FormData(ev.target).entries()); c.so_perfil = true;
@@ -220,7 +221,7 @@
     await cfgOrig(el);
     const todo = await P.api('GET', '/admin/config').catch(() => ({}));
     const px = todo.pix || {}, eu = P.eu || {};
-    const passos = [[!!px.chave, 'Cadastre a chave Pix', 'sec-pix'], [!!(eu.foto && eu.nome && eu.nome !== 'Administrador'), 'Coloque o seu nome e foto', 'sec-meu'], [P.equipe.length > 1, 'Crie o perfil da Karina', 'equipe'], [true, 'Confira os preços', 'planos']];
+    const passos = [[!!px.chave, 'Cadastre a chave Pix', 'sec-pix'], [!!(eu.foto && eu.nome && eu.nome !== 'Administrador'), 'Coloque o seu nome e foto', 'sec-meu'], [P.equipe.length > 1, 'Crie o perfil da Carina', 'equipe'], [true, 'Confira os preços', 'planos']];
     const ic = { 'Pix para receber': ['💸', 'Chave, nome e banco'], Site: ['🌐', 'Manutenção e clientes novos'], 'Meu perfil': ['🙂', 'Nome, foto, cor e senha'], 'Aparência do painel': ['🎨', 'Tema escuro e animações'], Aparelho: ['📱', 'Versão, servidor e sair'] };
     const cartoes = [...el.children].filter((c) => c.matches('.cartao') && c.querySelector('h2'));
     cartoes.forEach((c) => {
@@ -245,7 +246,7 @@
           <label class="campo"><span>O restante vence</span><select name="restante"><option value="inicio" ${SN.restante === 'inicio' ? 'selected' : ''}>no primeiro dia</option><option value="meio" ${!SN.restante || SN.restante === 'meio' ? 'selected' : ''}>no meio do período</option><option value="fim" ${SN.restante === 'fim' ? 'selected' : ''}>no último dia</option></select></label></div>
         <h3 style="margin:8px 0 0">🧾 Recibo</h3>
         <div class="grade g2"><label class="campo"><span>Nome no recibo (você ou a empresa)</span><input type="text" name="emissor" maxlength="80" value="${esc(RC.emissor || '')}"></label><label class="campo"><span>CPF ou CNPJ (opcional)</span><input type="text" name="rdoc" maxlength="20" value="${esc(RC.documento || '')}"></label>
-          <label class="campo"><span>Assinatura</span><input type="text" name="assinatura" maxlength="60" value="${esc(RC.assinatura || '')}" placeholder="Ex.: Tutu Rodrigues"></label><label class="campo"><span>Cidade</span><input type="text" name="cidade" maxlength="60" value="${esc(RC.cidade || 'São Paulo')}"></label></div>
+          <label class="campo"><span>Assinatura</span><input type="text" name="assinatura" maxlength="60" value="${esc(RC.assinatura || '')}" placeholder="Ex.: TuTu Rodrigues"></label><label class="campo"><span>Cidade</span><input type="text" name="cidade" maxlength="60" value="${esc(RC.cidade || 'São Paulo')}"></label></div>
         <label class="campo"><span>Endereço (opcional)</span><input type="text" name="endereco" maxlength="120" value="${esc(RC.endereco || '')}"></label>
         <label class="campo"><span>Mensagem no rodapé</span><input type="text" name="mensagem" maxlength="120" value="${esc(RC.mensagem || '')}"></label>
         <div class="msg" id="pag-msg"></div><div class="linha-bts"><button class="bt laranja">Salvar</button><button type="button" class="bt claro" id="recibo-ex">🧾 Ver recibo de exemplo</button></div></form></div>`;

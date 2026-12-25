@@ -10,7 +10,7 @@
 4. Mais › Folha de ponto: agora mostra "📍 no local" ou a distância, e a rotina feita (ex.: 9/9).
 
 ## Site (cliente)
-1. Durante a visita, a Minha área mostra "Tutu está com Thor e Mimi" e a rotina marcando sozinha (atualiza a cada 15 s).
+1. Durante a visita, a Minha área mostra "TuTu está com Thor e Mimi" e a rotina marcando sozinha (atualiza a cada 15 s).
 2. O cliente recebe **um** aviso quando a rotina fica completa, e o "saiu" traz o resumo (ex.: "Rotina: 9 de 9 feitos").
 3. Para o cliente não ver a lista (só que a visita está acontecendo): Mais › Rotinas › desligue "O cliente acompanha a rotina ao vivo".
 
