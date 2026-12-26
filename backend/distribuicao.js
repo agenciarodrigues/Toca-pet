@@ -22,10 +22,10 @@ module.exports = function ({ db, cfg }) {
     return [um].filter(Boolean);
   }
   // (v4.6) com "o TuTu decide" (padrão), o pedido entra na caixa do administrador principal; senão, vai direto para a sugestão
+  // (v5.0) "o Administrador decide" (padrão): o pedido fica no perfil Administrador, sem responsável, até formar a equipe
   async function entrada(sug) {
     const R = await cfg('distribuicao') || {}; if (R.decide === 'auto') return sug;
-    const eq = await equipeAtiva(); const dono = (eq.find((e) => e.papel === 'dono') || {}).id;
-    return dono ? [dono] : sug;
+    return [];
   }
   return { regras, sugerir, entrada, equipeAtiva };
 };

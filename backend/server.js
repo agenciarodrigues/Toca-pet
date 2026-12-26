@@ -23,7 +23,7 @@ const Pix = require('./pix');
 const Bairros = require('./bairros');
 const Padrao = require('./conteudo-padrao');
 
-const VERSAO = '4.9.0';
+const VERSAO = '5.2.0';
 const JWT_SECRET = process.env.JWT_SECRET || '';
 if (JWT_SECRET.length < 16) { console.error('❌ Falta a variável JWT_SECRET (texto longo e secreto, 16+ letras).'); process.exit(1); }
 const CHAVE_CRIPTO = crypto.createHash('sha256').update(String(process.env.CRIPTO_CHAVE || ('pet:' + JWT_SECRET))).digest();
@@ -184,7 +184,8 @@ const autenticar = (tipo) => h(async (req, res, next) => {
   req.usuario = { t: p.t, id: p.id, nome: c.nome, papel: c.papel };
   // (v4.6) perfil da Carina no login do TuTu: age como ela (ponto, rotina e localização vão para ela) e só vê o trabalho dela
   if (p.t === 'equipe' && p.pf) {
-    const k = await perfilAtivo(p.pf); if (!k || c.papel === 'freelancer') return res.status(401).json({ erro: 'Entre na sua conta de novo.' });
+    const k = Number(p.pf) === Number(p.id) ? { id: Number(p.id), nome: c.nome } : await perfilAtivo(p.pf);   // (v5.0) pf = o próprio dono: o perfil de trabalho do TuTu
+    if (!k || c.papel === 'freelancer') return res.status(401).json({ erro: 'Entre na sua conta de novo.' });
     req.usuario = { t: p.t, id: k.id, nome: k.nome, papel: 'perfil', dono_id: p.id, s: p.s || 0 };
     const r = await limiteFreela(req); if (r) return res.json(r);
     return next();
@@ -205,10 +206,11 @@ async function limiteFreela(req) {
   const minha = async (vid) => { const v = await db.get('SELECT cuidador_id, cuidador2_id FROM visitas WHERE id=?', [Number(vid)]); return !!v && (v.cuidador_id === id || v.cuidador2_id === id); };
   const meuCliente = async (cid) => !!(await db.get('SELECT 1 AS ok FROM visitas WHERE cliente_id=? AND (cuidador_id=? OR cuidador2_id=?) AND data > CURRENT_DATE - 30 LIMIT 1', [Number(cid) || 0, id, id]));
   const ePerfil = req.usuario.papel === 'perfil';
-  const nao = () => { throw erro(403, ePerfil ? 'No seu perfil aparecem o seu trabalho e o que o TuTu passar para você. O resto é com o perfil do TuTu.' : 'Seu acesso é de freelancer: ponto, agenda e diário das suas visitas.'); };
+  const nao = () => { throw erro(403, ePerfil ? 'No seu perfil aparecem o seu trabalho e o que o Administrador passar para você. O resto fica no perfil Administrador.' : 'Seu acesso é de freelancer: ponto, agenda e diário das suas visitas.'); };
   if (ePerfil) {
     if (u === '/api/admin/senha') return nao();
     if (u === '/api/admin/perfil/entrar' && m === 'POST') return null;
+    if (u === '/api/admin/perfis' && m === 'GET') return null;
     if (u === '/api/admin/pedidos' && m === 'GET') { req.query.perfil = String(id); return null; }
     if ((x = /^\/api\/admin\/clientes\/(\d+)$/.exec(u)) && m === 'GET') return (await meuCliente(x[1])) ? null : nao();
     if (u === '/api/admin/contadores') return { freelancer: true, perfil: true };
@@ -222,6 +224,7 @@ async function limiteFreela(req) {
   if ((x = /^\/api\/admin\/ponto\/(\d+)\/(entrada|saida)$/.exec(u))) return (await minha(x[1])) ? null : nao();
   if (u === '/api/admin/visitas' && m === 'GET') { req.query.cuidador = String(id); return null; }
   if ((x = /^\/api\/admin\/visitas\/(\d+)(\/checkin|\/checkout|\/rotina|\/rotina\/item|\/rotina\/[0-9a-f]{8})?$/.exec(u)) && ['GET', 'POST', 'DELETE'].includes(m)) return (await minha(x[1])) ? null : nao();
+  if ((x = /^\/api\/admin\/visita\/(\d+)(\/diario)?$/.exec(u)) && ['GET', 'POST'].includes(m)) return (await minha(x[1])) ? null : nao();   // (v5.1) a visita numa tela só (Cheguei → o que fazer → fotos → salvar)
   if (u === '/api/admin/rotinas' && m === 'GET') return null;
   if (u === '/api/admin/diario/clientes' && m === 'GET') return null;
   if ((x = /^\/api\/admin\/diario\/cliente\/(\d+)$/.exec(u))) return (await meuCliente(x[1])) ? null : nao();
@@ -405,6 +408,8 @@ require('./diario')({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth: auten
 ctx.Termos = require('./termos')({ app, db, cfg, salvarCfg, h, erro, txt, auth: autenticar('equipe'), authCli: autenticar('cliente'), auditar });
 require('./v48')(ctx, { rotinaDe: Rotina.rotinaDe, Diario: require('./diario') });
 require('./v49')(ctx);   // (v4.9) perfis estilo Netflix e a página de cada pessoa no site
+require('./v51')(ctx);   // (v5.1) 💬 conversas reais com tutores no site
+require('./v52')(ctx);   // (v5.2) 📣 captação: busca de parceiros no mapa aberto e QR por local
 async function lembrarRestantes() {
   const hojeSP = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   const l = await db.all("SELECT id, cliente_id, valor, vencimento::text AS venc FROM pagamentos WHERE parcela='restante' AND status='pendente' AND lembrado_em IS NULL AND vencimento <= (?::date + 1)", [hojeSP]);

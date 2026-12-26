@@ -60,6 +60,7 @@
       fecharFundo(fundo); setTimeout(() => { location.hash = destino; }, 180);   // depois do "voltar" que fecha a folha
     }, true);
   }
+  P.nfGerenciar = (f) => gerenciar(f);
   function fecharFundo(f) { if (f.fechar) return f.fechar(); const fl = f.querySelector('.folha'); if (fl && fl.fechar) return fl.fechar(); if (history.state && history.state.folha) history.back(); f.remove(); }
   const escolherOrig = P.escolherPerfil;
   P.escolherPerfil = function () {
@@ -158,7 +159,7 @@
         ${agora && prox.rotina_total ? `<div class="nf-barra"><i style="width:${pct(prox)}%"></i></div><small class="nf-sub">${prox.rotina_feitos} de ${prox.rotina_total} itens feitos</small>` : ''}
         <div class="nf-bts"><button type="button" class="nf-play" data-nf-visita="${prox.id}">▶ ${agora ? 'Continuar a visita' : 'Abrir a visita'}</button>${prox.cliente_id ? `<button type="button" class="nf-info" data-nf-ir="clientes/${prox.cliente_id}">ⓘ Ver o cliente</button>` : ''}</div></div></section>`;
     }
-    if (pedidos.length) return `<section class="nf-heroi"><div class="nf-arte" aria-hidden="true">${Ilustra.gato}</div><div class="nf-txt">${chip}<small class="nf-rot">ESPERANDO VOCÊ</small><h2>${pedidos.length} pedido${pedidos.length > 1 ? 's' : ''} para verificar</h2><p>Confira, ajuste se precisar e forme a equipe.</p><div class="nf-bts"><button type="button" class="nf-play" data-nf-ir="pedidos">▶ Verificar agora</button></div></div></section>`;
+    if (pedidos.length && !(P.eu && P.eu.perfil_restrito)) return `<section class="nf-heroi"><div class="nf-arte" aria-hidden="true">${Ilustra.gato}</div><div class="nf-txt">${chip}<small class="nf-rot">ESPERANDO VOCÊ</small><h2>${pedidos.length} pedido${pedidos.length > 1 ? 's' : ''} para verificar</h2><p>Confira, ajuste se precisar e forme a equipe.</p><div class="nf-bts"><button type="button" class="nf-play" data-nf-ir="pedidos">▶ Verificar agora</button></div></div></section>`;
     return `<section class="nf-heroi"><div class="nf-arte" aria-hidden="true">${Ilustra.cao}</div><div class="nf-txt">${chip}<small class="nf-rot">${ola.toUpperCase()}</small><h2>Dia livre por aqui</h2><p>${(d.proximas || []).length ? 'Confira o que vem nos próximos dias.' : 'Nenhuma visita marcada para hoje.'}</p><div class="nf-bts"><button type="button" class="nf-play" data-nf-ir="agenda">▶ Abrir a agenda</button></div></div></section>`;
   }
   const fila = (titulo, itens, ver) => (itens ? `<section class="nf-fila"><div class="nf-fila-cab"><h3>${titulo}</h3>${ver ? `<button type="button" data-nf-ir="${ver}">Ver tudo ›</button>` : ''}</div><div class="nf-trilho-box"><button type="button" class="nf-seta esq" aria-label="Voltar">‹</button><div class="nf-trilho">${itens}</div><button type="button" class="nf-seta dir" aria-label="Avançar">›</button></div></section>` : '');
@@ -179,7 +180,7 @@
     const hoje = d.hoje || []; const prox = (d.proximas || []).filter((v) => !d.agora || v.data !== d.agora.data).slice(0, 14);
     const atalhos = ATALHOS.filter(([k]) => P.MENU.some((m) => m.k === k) || (k === 'visitas' && P.telas.visitas)).map(([k, e, n, g]) => `<button type="button" class="nf-atalho" data-nf-ir="${k}" style="--g1:${g.split(',')[0]};--g2:${g.split(',')[1]}"><i aria-hidden="true">${e}</i><b>${esc(n)}</b></button>`).join('');
     const box = document.createElement('div'); box.className = 'nf';
-    box.innerHTML = heroi(d, ped || []) + fila('Hoje', hoje.length ? hoje.map(cartaoHoje).join('') : '', 'visitas') + fila('Esperando você', (ped || []).length ? ped.slice(0, 12).map(cartaoPedido).join('') : '', 'pedidos')
+    box.innerHTML = heroi(d, ped || []) + fila('Hoje', hoje.length ? hoje.map(cartaoHoje).join('') : '', 'visitas') + fila(P.eu && P.eu.perfil_restrito ? 'Pedidos que o Administrador passou para você' : 'Esperando você', (ped || []).length ? ped.slice(0, 12).map(cartaoPedido).join('') : '', 'pedidos')
       + fila('Próximos dias', prox.length ? prox.map(cartaoProx).join('') : '', 'agenda') + fila('Atalhos', atalhos, null);
     el.prepend(box);
     box.querySelectorAll('.nf-trilho-box').forEach((tb) => { const t = tb.querySelector('.nf-trilho'); const at = () => { tb.classList.toggle('no-inicio', t.scrollLeft < 8); tb.classList.toggle('no-fim', t.scrollLeft + t.clientWidth >= t.scrollWidth - 8); }; t.addEventListener('scroll', at, { passive: true }); at(); });

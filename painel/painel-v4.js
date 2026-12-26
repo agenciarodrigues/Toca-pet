@@ -68,7 +68,8 @@
   }
   function folhaResp(titulo, k, botao, acao, depois) {
     const dois = !!(k.detalhe && k.detalhe.casa && k.detalhe.casa.grupo && k.detalhe.casa.grupo.profissionais > 1) || !!k.cuidador2_id;
-    const f = P.folha(titulo, `<div class="grade">${seletorEquipe(k, dois ? '1º profissional' : 'Quem vai cuidar', k.cuidador_id)}${dois ? seletorEquipe(k, '2º profissional', k.cuidador2_id, true) : ''}
+    const sug = (k.detalhe && k.detalhe.sugestao) || [];   // (v5.0) pedido sem responsável: já vem com a sugestão marcada
+    const f = P.folha(titulo, `<div class="grade">${seletorEquipe(k, dois ? '1º profissional' : 'Quem vai cuidar', k.cuidador_id || sug[0])}${dois ? seletorEquipe(k, '2º profissional', k.cuidador2_id || sug[1], true) : ''}
       <p class="sub" style="margin:0">${acao === 'aceitar' ? 'Ao aceitar, as visitas entram na agenda de quem vai cuidar e o cliente recebe o Pix para pagar. Só agora ele vê quem vai.' : 'O pedido vai para a caixa de quem você escolher.'}</p>
       ${acao === 'aceitar' && P.eu && P.eu.papel === 'dono' ? `<label class="interruptor rd-junto"><span><b>🤝 Pedir também um freelancer na Rodrigues</b><br><small class="sub">Para as visitas deste pedido. Quem aceitar no app Rodrigues Freelancers assume (até lá fica com quem você escolheu acima).</small></span><input type="checkbox" class="chave" id="fr-rd"></label>
         <label class="campo escondido" id="fr-rd-valor"><span>Valor por hora para o freelancer (R$)</span><input type="number" min="10" max="500" step="1" placeholder="Ex.: 35"></label>` : ''}
@@ -103,9 +104,13 @@
     el.innerHTML = `<div class="titulo-tela"><h2>Preços</h2></div>
       <div class="cartao exemplo-preco" id="exemplo"></div>
       <form id="fpl">
-      ${sec('casa', '🏡', 'Cuidado em casa', `🐶 R$ ${K.valor_hora.cao}/h · 🐱 R$ ${K.valor_hora.gato}/h · festivo 🐶 R$ ${K.valor_hora_festivo.cao} · 🐱 R$ ${K.valor_hora_festivo.gato}`, `
+      ${sec('casa', '🏡', 'Cuidado em casa', `🐶 R$ ${K.valor_hora.cao}/h · 🐱 R$ ${K.valor_hora.gato}/h · hora extra 🐶 R$ ${(K.valor_hora_extra || K.valor_hora).cao} · 🐱 R$ ${(K.valor_hora_extra || K.valor_hora).gato}`, `
         <div class="grade g2"><label class="campo"><span>🐶 Cão · R$ por hora</span>${n('k-cao', K.valor_hora.cao)}</label><label class="campo"><span>🐱 Gato · R$ por hora</span>${n('k-gato', K.valor_hora.gato)}</label>
           <label class="campo"><span>🎉 Cão em data festiva · R$/hora</span>${n('k-fcao', K.valor_hora_festivo.cao)}</label><label class="campo"><span>🎉 Gato em data festiva · R$/hora</span>${n('k-fgato', K.valor_hora_festivo.gato)}</label></div>
+        <div class="cartao" style="background:var(--areia);border:0;margin-top:4px"><b>⏱️ Hora extra</b><p class="sub" style="margin:4px 0 10px">É a hora além das ${(K.visitas_dia || {}).min || 2} visitas de 1 hora do dia: o horário extra e, se ligado abaixo, a 2ª hora em diante de cada visita. Deixe um pouco mais barata para incentivar (sugestão: R$ 10 a menos). Em data festiva, o mesmo desconto sai do valor festivo.</p>
+          <div class="grade g2"><label class="campo"><span>🐶 Hora extra do cão · R$</span>${n('k-xcao', (K.valor_hora_extra || {}).cao ?? Math.max(0, K.valor_hora.cao - 10))}</label><label class="campo"><span>🐱 Hora extra do gato · R$</span>${n('k-xgato', (K.valor_hora_extra || {}).gato ?? Math.max(0, K.valor_hora.gato - 10))}</label></div>
+          <label class="interruptor"><span><b>Visita de mais de 1 hora</b><br><small class="sub">A partir da 2ª hora da visita, cobra o valor da hora extra.</small></span><input type="checkbox" class="chave" id="k-xlonga" ${K.hora_extra_visita_longa !== false ? 'checked' : ''}></label>
+          <button type="button" class="bt peq claro" id="k-x10">Usar R$ 10 a menos que a hora normal</button></div>
         <label class="interruptor"><span><b>🦮 Saída de casa com o cão</b><br><small class="sub">Valor por cão, por dia de cuidado. O cliente marca se quiser.</small></span><input type="checkbox" class="chave" id="k-saida-on" ${K.saida_cao.ativo !== false ? 'checked' : ''}></label>
         <div class="grade g2"><label class="campo"><span>Saída · R$ por cão/dia</span>${n('k-saida', K.saida_cao.valor)}</label><label class="campo"><span>Máximo de pets pelo site</span>${n('k-max', K.max_pets, 'max="10"')}</label>
           <label class="campo"><span>Duração de cada visita (opções, em horas)</span><input type="text" id="k-horas" value="${esc((K.horas || []).join(', '))}" placeholder="1, 2, 3"></label>
@@ -146,11 +151,11 @@
     $('#k-per-mais').onclick = () => $('#k-per').insertAdjacentHTML('beforeend', linhaPer({ id: 'p' + Date.now().toString(36), nome: '2 semanas', dias: 14 }));
     $('#s-per-mais').onclick = () => $('#s-per').insertAdjacentHTML('beforeend', linhaSaida({ id: 's' + Date.now().toString(36), nome: 'Fim da tarde', hora: '18:00' }));
     $('#f-mais').onclick = () => $('#f-extras').insertAdjacentHTML('beforeend', linhaFest({ de: hoje, ate: hoje, nome: 'Temporada' }));
-    el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-tirar-linha]'); if (b) { b.parentNode.remove(); previa(); } });
+    el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-tirar-linha]'); if (b) { b.parentNode.remove(); previa(); } if (ev.target.closest('#k-x10')) { $('#k-xcao').value = Math.max(0, Number($('#k-cao').value) - 10); $('#k-xgato').value = Math.max(0, Number($('#k-gato').value) - 10); if (typeof previa === 'function') previa(); } });
     const lista = (id) => $(id).value.split(/[,;\s]+/).map((x) => Number(x.replace(',', '.'))).filter((x) => x > 0);
     const ler = () => {
       const c = JSON.parse(JSON.stringify(cfg));
-      c.casa = { ...K, valor_hora: { cao: Number($('#k-cao').value), gato: Number($('#k-gato').value) }, valor_hora_festivo: { cao: Number($('#k-fcao').value), gato: Number($('#k-fgato').value) },
+      c.casa = { ...K, valor_hora: { cao: Number($('#k-cao').value), gato: Number($('#k-gato').value) }, valor_hora_festivo: { cao: Number($('#k-fcao').value), gato: Number($('#k-fgato').value) }, valor_hora_extra: { cao: Number($('#k-xcao').value), gato: Number($('#k-xgato').value) }, hora_extra_visita_longa: $('#k-xlonga').checked,
         saida_cao: { ...K.saida_cao, ativo: $('#k-saida-on').checked, valor: Number($('#k-saida').value) }, max_pets: Number($('#k-max').value) || 5, horas: lista('#k-horas'),
         visitas_dia: { ...(K.visitas_dia || {}), max: Math.max(1, Math.min(6, Number($('#k-maxv').value) || 3)), texto: $('#k-vtexto').value.trim() }, texto: $('#k-texto').value.trim(),
         periodos: $$('[data-per]', el).map((d, i) => ({ id: d.dataset.per || 'p' + i, nome: d.querySelector('[data-k=nome]').value.trim(), dias: Number(d.querySelector('[data-k=dias]').value) })).filter((p) => p.dias > 0),

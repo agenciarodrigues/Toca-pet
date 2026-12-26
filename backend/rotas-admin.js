@@ -22,7 +22,7 @@ module.exports = function (c) {
   app.get('/api/admin/eu', auth, h(async (req, res) => {
     await db.run('UPDATE equipe SET ultimo_acesso=NOW() WHERE id=?', [req.usuario.id]);
     const eu = await db.get(`SELECT ${EQUIPE_CAMPOS}, (pin_hash IS NOT NULL) AS pin_definido FROM equipe WHERE id=?`, [req.usuario.id]);
-    if (req.usuario.papel === 'perfil') { const d = await db.get('SELECT id, nome, (pin_hash IS NOT NULL) AS pin FROM equipe WHERE id=?', [req.usuario.dono_id]); Object.assign(eu, { perfil_restrito: true, dono_id: d.id, dono_nome: d.nome, pin_definido: !!d.pin }); delete eu.email; }
+    if (req.usuario.papel === 'perfil') { const d = await db.get('SELECT id, nome, (pin_hash IS NOT NULL) AS pin FROM equipe WHERE id=?', [req.usuario.dono_id]); Object.assign(eu, { perfil_restrito: true, dono_id: d.id, dono_nome: 'Administrador', pin_definido: !!d.pin, trabalho_dono: eu.id === d.id }); if (eu.papel === 'dono') eu.papel = 'cuidador'; delete eu.email; }   // (v5.0) quem decide é o perfil Administrador
     res.json(eu);
   }));
   // (v4.6) perfis no mesmo login: TuTu (principal, decide tudo) e Carina (só o trabalho dela).
@@ -33,6 +33,18 @@ module.exports = function (c) {
     const dono = await db.get('SELECT id, nome, papel, sessao, pin_hash FROM equipe WHERE id=?', [donoId]);
     if (!dono || !['dono', 'cuidador'].includes(dono.papel)) throw erro(403, 'Sem perfis neste acesso.');
     const alvo = String(b.perfil || '');
+    // (v5.0) quem está num perfil (Carina ou o TuTu de trabalho) e quer ir para OUTRO perfil: pede o PIN do Administrador, se ele cadastrou
+    const atual = req.usuario.papel === 'perfil' ? (Number(req.usuario.id) === dono.id ? 'meu' : String(req.usuario.id)) : 'principal';
+    const destino = alvo === 'principal' || (Number(alvo) === dono.id && alvo !== 'meu') ? 'principal' : alvo;
+    if (req.usuario.papel === 'perfil' && destino !== atual && destino !== 'principal' && dono.pin_hash) {
+      const trava = travaLogin('pin:' + dono.id);
+      if (!PIN_OK.test(String(b.pin || '')) || !(await bcrypt.compare(String(b.pin), dono.pin_hash))) { trava.falhou(); await auditar(req, 'Errou o PIN ao trocar de perfil', null); throw erro(403, b.pin ? 'PIN errado.' : 'Digite o PIN do Administrador para trocar de perfil.'); }
+      trava.ok();
+    }
+    if (alvo === 'meu') {   // o trabalho do TuTu: as mesmas telas da Carina, com as visitas dele
+      await auditar(req, 'Entrou no perfil de trabalho', dono.nome);
+      return res.json({ token: assinar({ t: 'equipe', id: dono.id, s: dono.sessao, nome: dono.nome, pf: dono.id }), perfil: dono.id });
+    }
     if (alvo === 'principal' || Number(alvo) === dono.id) {
       if ((req.usuario.papel === 'perfil' || b.pin != null) && dono.pin_hash) {   // voltar do perfil da Carina, ou escolher "TuTu" logo depois de entrar
         const trava = travaLogin('pin:' + dono.id);
@@ -46,6 +58,15 @@ module.exports = function (c) {
     if (!k) throw erro(404, 'Perfil não encontrado.');
     await auditar(req, 'Entrou no perfil', k.nome);
     res.json({ token: assinar({ t: 'equipe', id: dono.id, s: dono.sessao, nome: dono.nome, pf: k.id }), perfil: k.id });
+  }));
+  // (v5.0) as bolinhas de "Quem está usando?": Administrador, TuTu (trabalho) e os perfis (Carina…), em qualquer perfil da conta
+  app.get('/api/admin/perfis', auth, h(async (req, res) => {
+    const donoId = req.usuario.papel === 'perfil' ? req.usuario.dono_id : req.usuario.id;
+    const dono = await db.get("SELECT id, nome, foto, cor, papel, (pin_hash IS NOT NULL) AS pin FROM equipe WHERE id=?", [donoId]);
+    if (!dono || !['dono', 'cuidador'].includes(dono.papel)) throw erro(403, 'Sem perfis neste acesso.');
+    const perfis = await db.all('SELECT id, nome, foto, cor, especialidade FROM equipe WHERE ativo AND so_perfil ORDER BY id');
+    const atual = req.usuario.papel === 'perfil' ? (Number(req.usuario.id) === dono.id ? 'meu' : String(req.usuario.id)) : 'principal';
+    res.json({ atual, pin: !!dono.pin, dono: { id: dono.id, nome: dono.nome, foto: dono.foto, cor: dono.cor }, perfis });
   }));
   app.put('/api/admin/perfil/pin', auth, somenteDono, h(async (req, res) => {
     const b = req.body || {}; const u = await db.get('SELECT pin_hash, senha_hash FROM equipe WHERE id=?', [req.usuario.id]);
@@ -280,7 +301,8 @@ module.exports = function (c) {
     const eq = await NOMES_EQ(); await auditar(req, 'Passou o pedido #' + k.id, [a, b2].filter(Boolean).map((x) => (eq[x] || {}).nome).join(' + ')); res.json({ ok: true });
   }));
   app.post('/api/admin/pedidos/:id/aceitar', auth, h(async (req, res) => {
-    const k = await pedidoAberto(req.params.id); const b = req.body || {}; const [a, b2] = await idsEquipe({ cuidador_id: b.cuidador_id || k.cuidador_id, cuidador2_id: 'cuidador2_id' in b ? b.cuidador2_id : k.cuidador2_id });
+    const k = await pedidoAberto(req.params.id); const b = req.body || {}; const sug = ((k.detalhe || {}).sugestao) || [];   // (v5.0) pedido sem responsável: usa a sugestão se ninguém foi escolhido
+    const [a, b2] = await idsEquipe({ cuidador_id: b.cuidador_id || k.cuidador_id || sug[0], cuidador2_id: 'cuidador2_id' in b ? b.cuidador2_id : (k.cuidador2_id || (k.cuidador_id ? null : sug[1] || null)) });
     const r = await db.tx(async (t) => {
       const ct = await t.get("UPDATE contratos SET cuidador_id=?, cuidador2_id=?, status='aguardando_pagamento', analisado_em=NOW(), atualizado_em=NOW() WHERE id=? AND status='em_analise' RETURNING *", [a, b2, k.id]);
       if (!ct) throw erro(400, 'Este pedido já foi respondido.');
@@ -530,6 +552,8 @@ module.exports = function (c) {
       const num = (x, nome, max) => { if (!(Number(x) >= 0 && Number(x) <= (max || 100000))) throw erro(400, 'Valor inválido: ' + nome); return Number(x); };
       if (v.casa) { const K = v.casa; K.valor_hora = { cao: num((K.valor_hora || {}).cao, 'hora do cão'), gato: num((K.valor_hora || {}).gato, 'hora do gato') };
         K.valor_hora_festivo = { cao: num((K.valor_hora_festivo || {}).cao, 'hora festiva do cão'), gato: num((K.valor_hora_festivo || {}).gato, 'hora festiva do gato') };
+        K.valor_hora_extra = { cao: num((K.valor_hora_extra || K.valor_hora).cao, 'hora extra do cão'), gato: num((K.valor_hora_extra || K.valor_hora).gato, 'hora extra do gato') };   // (v5.0)
+        K.hora_extra_visita_longa = K.hora_extra_visita_longa !== false;
         if (K.saida_cao) K.saida_cao.valor = num(K.saida_cao.valor, 'saída do cão');
         K.horas = [...new Set((K.horas || []).map(Number).filter((x) => x >= 1 && x <= 24))].sort((a, b) => a - b); if (!K.horas.length) throw erro(400, 'Cuidado em casa: deixe pelo menos uma opção de horas.');
         K.periodos = (K.periodos || []).filter((x) => x && x.id && Number(x.dias) >= 1 && Number(x.dias) <= 90).map((x) => ({ id: String(x.id).slice(0, 20), nome: txt(x.nome, 30) || x.id, dias: Math.round(Number(x.dias)) })); if (!K.periodos.length) throw erro(400, 'Cuidado em casa: deixe pelo menos um período.');

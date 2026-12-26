@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const P = window.P = {};
-  const VERSAO_APK = '4.9.0';   // o GitHub troca este número a cada APK gerado
+  const VERSAO_APK = '5.2.0';   // o GitHub troca este número a cada APK gerado
   P.versao = VERSAO_APK;
   const CFG = window.PET_PAINEL || {};
   P.api_base = () => { try { return localStorage.getItem('pet_api') || CFG.API_BASE; } catch (e) { return CFG.API_BASE; } };

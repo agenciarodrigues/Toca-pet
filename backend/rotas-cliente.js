@@ -47,6 +47,7 @@ module.exports = function (c) {
     if (codInd) { const q = await db.get('SELECT id FROM clientes WHERE upper(codigo_indicacao)=?', [codInd]); if (!q) throw erro(400, 'Código de indicação não encontrado. Confira ou deixe em branco.'); indicadoPor = q.id; }
     const r = await db.get('INSERT INTO clientes (nome, email, telefone, senha_hash, aceite_termos_em, indicado_por) VALUES (?,?,?,?,NOW(),?) RETURNING id, nome, sessao',
       [nome, email, tel, await bcrypt.hash(senha, 10), indicadoPor]);
+    if (b.origem && c.Captacao) { const o = await c.Captacao.origemValida(b.origem).catch(() => null); if (o) await db.run('UPDATE clientes SET origem=? WHERE id=?', [o, r.id]); }   // (v5.2) veio de qual QR (condomínio, pet shop, flyer)
     await auditar({ usuario: { t: 'cliente', id: r.id, nome }, ip: req.ip }, 'Criou a conta no site', email || tel);
     res.json({ token: assinar({ t: 'cliente', id: r.id, s: r.sessao, nome }), perfil: await db.get(`SELECT ${PERFIL} FROM clientes WHERE id=?`, [r.id]) });
   }));

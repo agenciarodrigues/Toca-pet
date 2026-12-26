@@ -1,5 +1,27 @@
 # Pet sitter — site dos clientes + painel administrador (APK)
 
+> **Versão 5.2 — novidades desta entrega** (detalhes em CHECKLIST-v5-2.md): **📣 Captação** (Administrador › Clientes › Captação)
+> - **🔎 Lugares**: busca no mapa aberto (OpenStreetMap, grátis) pet shops, veterinários, banho e tosa, hotel/creche, cachorródromos e condomínios dos bairros atendidos. Cada lugar ganha uma nota (tipo, celular público, site/Instagram, clientes seus por perto) e o botão de WhatsApp com a proposta de parceria (só para celular público de empresa).
+> - **🗺️ Parceiros**: mapa e funil (novo → contatado → visitado → parceiro), anotações e próximo contato.
+> - **🌐 Grupos e redes**: acha grupos públicos do Facebook, perfis do Instagram e links de grupos de WhatsApp do bairro, maiores primeiro. Você entra e posta **na mão** (o Facebook tirou a ligação de apps com grupos em 2024). Cada grupo ganha um link próprio e o texto pronto para postar; o painel conta cliques e cadastros de cada grupo. Precisa de uma chave grátis (Tavily, 1.000 buscas/mês, sem cartão) em `PET_BUSCA_CHAVE` no Render.
+> - **📱 QR por local**: QR para o balcão do parceiro ou flyer do condomínio, contando leituras, cadastros e pagantes.
+> - Regras: só empresas, lugares e grupos públicos. Nunca copiar número de membro, nunca chamar pessoa no privado sem ela pedir.
+
+> **Versão 5.1 — novidades da entrega anterior:**
+> - **💬 Conversas reais** (Administrador › Site › Conversas reais): suba o print, passe o dedo em cima do nome e do número (vira borrão), confirme que o tutor autorizou e publique. No site aparece no começo da página e na aba **#/conversas**, dentro de um celular, com toque para ampliar.
+> - **Galeria** com cara de álbum: legenda embaixo de cada foto.
+> - **✔ Verificado para o cliente**: no TuTu e na Carina, a visita numa tela só (Cheguei → o que fazer → fotos → Salvar). O cliente vê cada item com ✔ verificado e "Tudo feito e verificado por TuTu às 21:08". Foto não é obrigatória.
+> **Versão 5.1** (detalhes em CHECKLIST-v5-1.md):
+> - **Bolinhas de perfil, como na Netflix** ("Quem está usando?"): **🛠 Administrador**, **TuTu** e **Carina**.
+>   - **Administrador**: 100% do painel (pedidos, escalas, clientes, agenda geral, escala, dinheiro, site, equipe, sistema). **Todo pedido de cliente cai aqui, sem responsável**, até você formar a equipe (TuTu, Carina ou freelancer).
+>   - **TuTu**: o trabalho dele, igual ao perfil da Carina (o dia, as visitas, a agenda, os pedidos que o Administrador passou, o diário, a folha de ponto, Meu perfil).
+>   - **Carina**: o trabalho dela.
+>   - Com PIN cadastrado: de um perfil de trabalho para outro perfil (ou para o Administrador) só com o PIN.
+> - **⏱️ Hora extra** (Preços › Cuidado em casa): valor livre, um pouco mais barato para incentivar (vem R$ 10 a menos). Vale para o horário extra do dia e, se ligado, para a 2ª hora em diante de cada visita.
+> - **Site**: "Como é a visita" logo no começo, com o recado para quem vai viajar e o passeio com o cão à parte; link no menu. Dica para os 2 horários no mesmo período (com estrela nos recomendados).
+> - **🎨 Cores e menu** à vista na área do cliente, com prévia de "Abas em cima" e "Menu ao lado".
+> - **Leitura**: letras apagadas corrigidas no site (todos os temas, inclusive o termo de uso no tema Noite) e no painel (claro e escuro), conferidas com medidor de contraste.
+
 > **Versão 4.9** (detalhes em CHECKLIST-v4-9.md):
 > - **Painel estilo Netflix**: escuro (cinema) por padrão, com "Quem está usando?" em tela cheia, fotos redondinhas com selo ✔ e **✏️ Gerenciar perfis**. O Início abre com a visita de agora (▶ Continuar a visita) e prateleiras: Hoje, Esperando você, Próximos dias e Atalhos. Dá para voltar ao Claro em Configurações.
 > - **👤 Meu perfil** (Mais › Equipe): cada um troca a própria foto, cor, frase e biografia e monta a **página no site** (história, o que mais ama fazer, curiosidades, formação, fotos). O TuTu mexe em todos; a Carina e os freelancers, só no deles.
@@ -245,6 +267,9 @@ O nome **Toca** é provisório: você troca no painel em **Editar o site › Mar
 - `CRIPTO_CHAVE`: outro texto longo inventado por você.
 - `ADMIN_EMAIL`: o seu e-mail (login do painel).
 - `ADMIN_SENHA`: a senha do primeiro acesso, que você troca depois no painel.
+- `PET_BUSCA_CHAVE` (opcional, v5.2): chave grátis do Tavily (tavily.com) para a aba Grupos e redes. Sem ela, o resto da Captação funciona.
+- `PET_BUSCA_PROVEDOR` (opcional): `tavily` (padrão) ou `serper` (serper.dev, 2.500 buscas grátis uma vez só).
+- `PET_BUSCA_LIMITE` (opcional): trava de buscas por mês (padrão 950 no Tavily), para nunca passar do grátis.
 
 ## APK
 - Gerado pelo GitHub Actions a cada mudança no painel (ou em Actions › Run workflow).

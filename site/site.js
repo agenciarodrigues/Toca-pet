@@ -121,8 +121,8 @@
     const lojaBt = loja ? `<a href="#/loja" class="loja-bt" id="loja-bt" aria-label="${esc(L.titulo || 'Lojinha')}${nCar ? ', ' + nCar + ' no carrinho' : ''}"><span class="lb-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></span><span class="lb-txt">${esc(L.titulo || 'Lojinha')}</span>${nCar ? `<i class="lb-cont">${nCar}</i>` : ''}<i class="lb-estrela e1" aria-hidden="true">✦</i><i class="lb-estrela e2" aria-hidden="true">✦</i><i class="lb-estrela e3" aria-hidden="true">✦</i></a>` : '';
     const aparencia = (S.site.geral || {}).cliente_escolhe_aparencia !== false;
     const p = S.perfil || {};
-    const links = logado ? `<a href="#/area">Minha área</a><a href="#/quem-somos">Quem somos</a><a href="#/" data-rolar="planos">Planos</a>`
-      : `<a href="#/quem-somos">Quem somos</a><a href="#/" data-rolar="passos">Como funciona</a><a href="#/" data-rolar="planos">Planos</a><a href="#/" data-rolar="area-atendida">Bairros</a>`;
+    const links = logado ? `<a href="#/area">Minha área</a><a href="#/" data-rolar="como-visita">Como é a visita</a><a href="#/quem-somos">Quem somos</a><a href="#/" data-rolar="planos">Planos</a>`
+      : `<a href="#/" data-rolar="como-visita">Como é a visita</a><a href="#/quem-somos">Quem somos</a><a href="#/" data-rolar="planos">Planos</a><a href="#/" data-rolar="area-atendida">Bairros</a>`;
     const contaCel = logado ? `<div class="nav-conta so-cel"><a href="#/area/avisos">Avisos${bol(S.cont.avisos)}</a><a href="#/area/dados">Meus dados</a>${loja ? '<a href="#/loja/pedidos">Meus pedidos</a>' : ''}${aparencia ? '<a href="#/" data-aparencia>Cores do site</a>' : ''}<button class="bt claro cheio" data-sair>Sair</button></div>`
       : `<div class="nav-conta so-cel"><a class="bt claro cheio" href="#/entrar">Entrar</a><a class="bt cheio" href="#/criar">Criar conta</a></div>`;
     $('#nav').innerHTML = links + contaCel;
@@ -137,7 +137,7 @@
       : `<a class="entrar-link so-pc" href="#/entrar">Entrar</a><a class="bt pequeno so-pc" href="#/criar">Criar conta</a>`);
     const c = S.site.site.contato || {}; const m = S.site.site.marca || {};
     $('#rodape').innerHTML = `<div class="rodape-in"><div class="rodape-marca">${m.logo ? `<img src="${imgPub(m.logo)}" alt="" style="height:34px">` : logoDe(m)}<div><b style="font:700 22px var(--serif);color:var(--cacau)">${esc(m.nome)}</b><br>${esc(c.rodape || '')} · ${esc(c.cidade || '')}</div></div>
-      <div style="display:flex;gap:16px;flex-wrap:wrap">${loja ? `<a href="#/loja">${esc(L.titulo || 'Lojinha')}</a>` : ''}<a href="#/quem-somos">Quem somos</a>${zapPrincipal() ? `<a href="${zap('Olá! Vim pelo site.')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${numerosZap().map((n) => `<a href="${zapPara(n.numero)}" target="_blank" rel="noopener">💬 ${esc(n.nome || 'WhatsApp')} ${esc(n.numero)}</a>`).join('')}${c.telefone ? `<a href="tel:${esc(String(c.telefone).replace(/[^\d+]/g, ''))}">📞 ${esc(c.telefone)}</a>` : ''}${linkRede(c.instagram, 'https://instagram.com/') ? `<a href="${esc(linkRede(c.instagram, 'https://instagram.com/'))}" target="_blank" rel="noopener">Instagram</a>` : ''}${linkRede(c.tiktok, 'https://www.tiktok.com/@') ? `<a href="${esc(linkRede(c.tiktok, 'https://www.tiktok.com/@'))}" target="_blank" rel="noopener">TikTok</a>` : ''}<a href="#/galeria">Galeria</a>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}<a href="#/termos">Termos e privacidade</a></div></div>`;
+      <div style="display:flex;gap:16px;flex-wrap:wrap">${loja ? `<a href="#/loja">${esc(L.titulo || 'Lojinha')}</a>` : ''}<a href="#/quem-somos">Quem somos</a>${zapPrincipal() ? `<a href="${zap('Olá! Vim pelo site.')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${numerosZap().map((n) => `<a href="${zapPara(n.numero)}" target="_blank" rel="noopener">💬 ${esc(n.nome || 'WhatsApp')} ${esc(n.numero)}</a>`).join('')}${c.telefone ? `<a href="tel:${esc(String(c.telefone).replace(/[^\d+]/g, ''))}">📞 ${esc(c.telefone)}</a>` : ''}${linkRede(c.instagram, 'https://instagram.com/') ? `<a href="${esc(linkRede(c.instagram, 'https://instagram.com/'))}" target="_blank" rel="noopener">Instagram</a>` : ''}${linkRede(c.tiktok, 'https://www.tiktok.com/@') ? `<a href="${esc(linkRede(c.tiktok, 'https://www.tiktok.com/@'))}" target="_blank" rel="noopener">TikTok</a>` : ''}<a href="#/galeria">Galeria</a><a href="#/conversas">Conversas reais</a>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}<a href="#/termos">Termos e privacidade</a></div></div>`;
     let f = $('#zap-flut'); if (zapPrincipal() && !f) { f = document.createElement('a'); f.id = 'zap-flut'; f.className = 'zap-flut'; f.target = '_blank'; f.rel = 'noopener'; f.setAttribute('aria-label', 'Falar no WhatsApp');
       f.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.7-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3z"/></svg>';
       document.body.appendChild(f); }
@@ -188,7 +188,7 @@
   // (v4.8) "Como é a visita" (entrada · durante · saída), explicado para quem nunca contratou pet sitter
   const CV = [
     { ic: '🚪', nome: 'Entrada', lead: 'A gente chega no horário marcado e você fica sabendo na hora.', itens: ['Ponto de entrada: chega um aviso 🟢 no seu celular', 'Cumprimenta e acalma o seu pet', 'Confere se está tudo bem pela casa'] },
-    { ic: '🐾', nome: 'Durante', lead: 'O tempo da visita é todo do seu pet, na rotina dele.', itens: ['Comida na medida e água fresca', 'Caixinha e xixi limpos', 'Passeio na guia (para cães, se estiver no pedido)', 'Brincadeira, carinho e remédio na hora certa', 'Fotos e vídeos para o Diário do pet'] },
+    { ic: '🐾', nome: 'Durante', lead: 'O tempo da visita é todo do seu pet, na rotina dele.', itens: ['Comida na medida e água fresca', 'Caixinha e xixi limpos', 'Passeio na guia para cães (serviço à parte, se estiver no pedido)', 'Brincadeira, carinho e remédio na hora certa', 'Fotos e vídeos para o Diário do pet'] },
     { ic: '👋', nome: 'Saída', lead: 'Antes de sair, tudo no lugar, e o diário chega para você.', itens: ['Água fresca de novo', 'Portas, janelas e portão conferidos', 'Chave no lugar combinado', 'Ponto de saída 🔴 e o Diário do pet com fotos, vídeos e o que foi feito'] }
   ];
   function telaInicio() {
@@ -216,6 +216,13 @@
       </div>
     </section>
     <div class="faixa" aria-hidden="true"><div class="faixa-in">${[0, 1].map(() => (s.faixa || []).map((t) => `<span>${esc(t)}</span>`).join('')).join('')}</div></div>
+    <section class="sec revela" id="como-visita"><div class="viagem"><div><span class="selo">🧳 Vai viajar ou passar o dia fora?</span><h2>Seu pet fica em casa,<em>no cantinho dele, com a gente.</em></h2>
+        <p>Cuidamos dos seus cães e gatos dentro da sua casa enquanto você viaja ou trabalha: comida, água, caixinha, remédio, carinho e companhia, com fotos no Diário.</p></div>
+        <ul class="viagem-lista"><li><i aria-hidden="true">🏡</i><span><b>Sem estresse de hotelzinho</b>O pet fica no ambiente que conhece.</span></li><li><i aria-hidden="true">🦮</i><span><b>Passeio com o cão, à parte</b>É só incluir no pedido: a gente leva para passear na guia.</span></li><li><i aria-hidden="true">📸</i><span><b>Você acompanha de longe</b>Aviso de chegada e saída e o Diário com fotos e vídeos.</span></li></ul></div>
+      <div class="titulo-sec"><h2>Como é a visita<em>Toque para ver cada parte</em></h2></div>
+      <div class="cv"><div class="cv-abas" role="tablist">${CV.map((f, i) => `<button type="button" role="tab" aria-selected="${i === 0}" data-cv="${i}"><span>${f.ic}</span>${f.nome}</button>`).join('')}</div>
+        ${CV.map((f, i) => `<div class="cv-painel" role="tabpanel" data-cvp="${i}" ${i ? 'hidden' : ''}><p class="cv-lead">${f.lead}</p><ul>${f.itens.map((t) => `<li><i aria-hidden="true">✓</i>${t}</li>`).join('')}</ul></div>`).join('')}
+        <div class="cv-trilha" aria-hidden="true"><i data-cvt="0" class="on"></i><i data-cvt="1"></i><i data-cvt="2"></i></div></div></section>
     ${sec.casal !== false ? `<section class="sec revela"><div class="casal"><div class="casal-fotos">${eq.length ? eq.slice(0, 3).map(ava).join('') : (s.casal.foto ? `<img src="${imgPub(s.casal.foto)}" alt="">` : `<span style="background:#FFD45C">${Ilustra.pata}</span>`)}</div>
       <div><h2>${esc(s.casal.titulo)}</h2><p>${esc(s.casal.texto)}</p>${sec.quem_somos !== false ? `<p class="casal-links"><a class="bt pequeno claro" href="#/quem-somos">Conheça a gente</a>${eq.filter((e) => e.slug && e.tem_pagina !== false).slice(0, 4).map((e) => `<a class="bt pequeno claro pessoa-bt" href="#/equipe/${esc(e.slug)}" style="--pc:${esc(e.cor || '#FF8A3D')}">${avaEq(e, 26)}${esc(e.nome.split(' ')[0])} <small>· ${e.especialidade === 'gatos' ? 'gatos' : e.especialidade === 'caes' ? 'cães' : 'cães e gatos'}</small> ›</a>`).join('')}</p>` : ''}${eq.length ? `${eq.some((e) => e.slug && e.tem_pagina !== false) ? '' : `<div class="equipe-lista">${eq.map((e) => `<span title="${esc(e.bio || '')}">${esc(e.nome.split(' ')[0])} · ${e.especialidade === 'gatos' ? 'gatos' : e.especialidade === 'caes' ? 'cães' : 'cães e gatos'}</span>`).join('')}</div>`}${eq.filter((e) => e.bio).map((e) => `<p style="margin-top:8px;font-size:15px"><b>${esc(e.nome.split(' ')[0])}:</b> ${esc(e.bio)}</p>`).join('')}` : ''}</div></div></section>` : ''}
     ${sec.frases !== false && (s.frases || []).length ? `<section class="sec revela frases-sec" aria-label="Frases"><div class="frase-rot" id="frase-rot">${s.frases.map((f, i) => `<blockquote class="${i ? '' : 'on'}">“${esc(f)}”</blockquote>`).join('')}</div></section>` : ''}
@@ -225,11 +232,8 @@
       <div class="passos">${(s.passos.itens || []).map((p) => `<div class="passo"><h3>${esc(p.titulo)}</h3><p>${esc(p.texto)}</p></div>`).join('')}</div></section>` : ''}
     ${sec.dia !== false && s.dia ? `<section class="sec revela"><div class="titulo-sec"><h2>${esc(s.dia.titulo)}<em>${esc(s.dia.subtitulo)}</em></h2></div>
       <div class="linha-tempo">${(s.dia.itens || []).map((m) => `<div class="momento"><small>${esc(m.hora)}</small><h3>${esc(m.titulo)}</h3><p>${esc(m.texto)}</p></div>`).join('')}</div></section>` : ''}
-    <section class="sec revela" id="como-visita"><div class="titulo-sec"><h2>Como é a visita<em>Toque para ver cada parte</em></h2></div>
-      <div class="cv"><div class="cv-abas" role="tablist">${CV.map((f, i) => `<button type="button" role="tab" aria-selected="${i === 0}" data-cv="${i}"><span>${f.ic}</span>${f.nome}</button>`).join('')}</div>
-        ${CV.map((f, i) => `<div class="cv-painel" role="tabpanel" data-cvp="${i}" ${i ? 'hidden' : ''}><p class="cv-lead">${f.lead}</p><ul>${f.itens.map((t) => `<li><i aria-hidden="true">✓</i>${t}</li>`).join('')}</ul></div>`).join('')}
-        <div class="cv-trilha" aria-hidden="true"><i data-cvt="0" class="on"></i><i data-cvt="1"></i><i data-cvt="2"></i></div></div></section>
     <section class="sec revela escondido" id="galeria-home"></section>
+    <section class="sec revela escondido" id="conversas-home"></section>
     ${sec.especies !== false ? `<section class="sec revela"><div class="especies">
       ${['gatos', 'caes'].map((k) => { const e = s[k]; const eq = (S.site.equipe || []).filter((x) => cuidaDe(x, k === 'gatos' ? 'gato' : 'cao')); return `<article class="esp ${k} ${e.foto ? 'tem-foto' : ''}"><div class="esp-img">${e.foto ? `<img src="${imgPub(e.foto)}" alt="">` : (k === 'gatos' ? Ilustra.gato : Ilustra.cao)}</div><div><small>${esc(e.selo).toUpperCase()}</small><h3>${esc(e.titulo)}</h3><p>${esc(e.texto)}</p>${eq.length ? `<div class="esp-equipe">${eq.map((x) => `<span>${avaEq(x, 30)}${esc(x.nome.split(' ')[0])}</span>`).join('')}<a href="#/quem-somos">Quem cuida →</a></div>` : ''}</div></article>`; }).join('')}
     </div></section>` : ''}
@@ -242,6 +246,7 @@
       </div></div></div></section>` : ''}
     ${sec.planos !== false && P.casa && P.casa.ativo !== false ? `<section class="sec revela" id="planos"><div class="titulo-sec"><div><h2>${esc(s.planos_chamada.titulo)}</h2><p class="sub-sec">${esc(s.planos_chamada.texto)}</p></div></div>
       <div class="precos-hora"><div class="ph-item"><span>🐶</span><b>${brl0(P.casa.valor_hora.cao)}</b><small>por hora, por cão</small></div><div class="ph-item"><span>🐱</span><b>${brl0(P.casa.valor_hora.gato)}</b><small>por hora, por gato</small></div>
+        ${P.casa.valor_hora_extra ? `<div class="ph-item extra"><span>⏱️</span><b>${brl0(P.casa.valor_hora_extra.cao)}${P.casa.valor_hora_extra.gato !== P.casa.valor_hora_extra.cao ? ` · ${brl0(P.casa.valor_hora_extra.gato)}` : ''}</b><small>hora extra (🐶${P.casa.valor_hora_extra.gato !== P.casa.valor_hora_extra.cao ? ' · 🐱' : ''}), mais barata</small></div>` : ''}
         ${P.passeio_hora && P.passeio_hora.ativo !== false ? `<div class="ph-item"><span>🦮</span><b>${brl0(P.passeio_hora.valor_hora)}</b><small>por hora de passeio (só passeio)</small></div>` : ''}</div>
       <div class="grupos-prev">${(P.casa.grupos || []).map((g) => `<div class="grupo-p" style="--g:${esc(g.cor || '#FFD45C')}"><span class="gp-n">${g.pets} pet${g.pets > 1 ? 's' : ''}</span><h3>${esc(g.nome)}</h3><p>${esc(g.texto || '')}</p>${Number(g.profissionais) > 1 ? '<small>👥 2 profissionais</small>' : ''}</div>`).join('')}</div>
       <p class="sub-sec" style="font-size:16px">Usamos os brinquedos e produtos da sua casa${(P.extras || {}).itens_nossos && P.extras.itens_nossos.ativo !== false ? `; se quiser os nossos, + ${brl0(P.extras.itens_nossos.valor_cao)} por item de cão e ${brl0(P.extras.itens_nossos.valor_gato)} por item de gato` : ''}.${P.casa.saida_cao && P.casa.saida_cao.ativo !== false ? ` Saída com o cão durante o cuidado: + ${brl0(P.casa.saida_cao.valor)} por dia.` : ''} Em datas festivas o valor por hora muda.</p>
@@ -260,7 +265,7 @@
     const cv = $('#como-visita'); if (cv) { let i0 = 0; const ir = (i) => { i0 = i; $$('[data-cv]', cv).forEach((b) => b.setAttribute('aria-selected', String(Number(b.dataset.cv) === i))); $$('[data-cvp]', cv).forEach((p2) => { p2.hidden = Number(p2.dataset.cvp) !== i; }); $$('[data-cvt]', cv).forEach((t) => t.classList.toggle('on', Number(t.dataset.cvt) <= i)); };
       cv.addEventListener('click', (ev) => { const b = ev.target.closest('[data-cv]'); if (b) { ir(Number(b.dataset.cv)); clearInterval(S.tmCv); } });
       clearInterval(S.tmCv); if (animOk('trilha')) S.tmCv = setInterval(() => { if (!cv.isConnected) return clearInterval(S.tmCv); if (!document.hidden) ir((i0 + 1) % CV.length); }, 6000); }
-    carregarGaleriaHome().catch(() => {});
+    carregarGaleriaHome().catch(() => {}); carregarConversasHome().catch(() => {});
     // trilha de patinhas: o único movimento de entrada da página
     const t = $('#trilha'); if (t && animOk('trilha')) { for (let i = 0; i < 7; i++) { const p = document.createElement('span'); p.innerHTML = Ilustra.pata; p.style.left = (6 + i * 13) + '%'; p.style.top = (i % 2 ? 10 : 0) + 'px'; p.style.animationDelay = (0.3 + i * 0.18) + 's'; t.appendChild(p); } }
     const obs = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('on'); obs.unobserve(e.target); } }), { threshold: 0.12 }) : null;
@@ -308,7 +313,7 @@
     f.onsubmit = async (ev) => {
       ev.preventDefault(); m.className = 'msg'; m.textContent = ''; const bt = f.querySelector('[type=submit]'); bt.disabled = true;
       try {
-        const j = modo === 'criar' ? await api('POST', '/cliente/cadastro', { nome: $('#c-nome').value, contato: $('#c-contato').value, senha: $('#c-senha').value, aceite: $('#c-aceite').checked, indicacao: $('#c-ind').value })
+        const j = modo === 'criar' ? await api('POST', '/cliente/cadastro', { nome: $('#c-nome').value, contato: $('#c-contato').value, senha: $('#c-senha').value, aceite: $('#c-aceite').checked, indicacao: $('#c-ind').value, origem: (() => { try { return localStorage.getItem('pet_origem') || undefined; } catch (e) { return undefined; } })() })
           : await api('POST', '/cliente/entrar', { login: $('#e-login').value, senha: $('#e-senha').value });
         guardarToken(j.token); S.perfil = j.perfil;
         let volta = null; try { volta = sessionStorage.getItem('pet_voltar'); sessionStorage.removeItem('pet_voltar'); } catch (e) {}
@@ -348,10 +353,11 @@
     const links = lateral ? GRUPOS.map(([g, ks]) => { const it = abas.filter(([k]) => ks.includes(k)); return it.length ? `<div class="grupo-lado"><small>${g}</small>${it.map(lk).join('')}</div>` : ''; }).join('') : abas.map(lk).join('');
     const dica = DICAS[atual] ? `<div class="dica">${Ilustra.pata}<span>${esc(DICAS[atual])}</span></div>` : '';
     const aviso = p.senha_provisoria ? '<a class="bt pequeno mel" href="#/area/dados">Troque a senha provisória</a>' : '';
+    const apar = ((S.site || {}).geral || {}).cliente_escolhe_aparencia !== false ? '<button type="button" class="bt pequeno claro bt-aparencia" data-aparencia aria-label="Escolher as cores do site e o lugar do menu">🎨 Cores e menu</button>' : '';   // (v4.9) bem à vista
     const nv = S.nivel && S.nivel.atual && FID() ? `<a class="nivel-mini" href="#/area/patinhas" style="--nv:${esc(S.nivel.atual.cor || '#C98B5B')}"><i></i>${esc(S.nivel.atual.nome)}</a>` : '';
     if (lateral) return `<div class="area lateral" id="area"><aside class="area-lado" aria-label="Minha área"><div class="ola"><small style="color:var(--texto2)">Olá,</small><b>${esc((p.nome || '').split(' ')[0])}</b>${nv}</div>${links}</aside>
-      <div><div class="area-topo"><button class="bt pequeno claro abrir-menu-area" data-menu-area>☰ Menu</button>${aviso}</div>${dica}<div id="area-corpo" class="entra">${corpo}</div></div></div>`;
-    return `<div class="area"><div class="area-topo"><h1>Olá, ${esc((p.nome || '').split(' ')[0])}!</h1>${nv}${aviso}</div>
+      <div><div class="area-topo"><button class="bt pequeno claro abrir-menu-area" data-menu-area>☰ Menu</button>${apar}${aviso}</div>${dica}<div id="area-corpo" class="entra">${corpo}</div></div></div>`;
+    return `<div class="area"><div class="area-topo"><h1>Olá, ${esc((p.nome || '').split(' ')[0])}!</h1>${nv}${apar}${aviso}</div>
       <nav class="area-abas" aria-label="Minha área">${links}</nav>${dica}<div id="area-corpo" class="entra">${corpo}</div></div>`;
   }
   const fotoPet = (p, cls) => p.foto ? `<img src="${img(p.foto)}" alt="${esc(p.nome)}">` : (p.especie === 'gato' ? Ilustra.gato : Ilustra.cao);
@@ -584,10 +590,17 @@
       if (!H) return '<p class="carregando-hor">Carregando os horários…</p>'; if (H.erro) return `<p class="msg erro">${esc(H.erro)}</p>`;
       const hs = H.horarios || []; if (!hs.length) return '<p style="color:var(--texto2)">Não atendemos neste dia. Escolha outro no calendário.</p>';
       const ic = { manha: '🌅', tarde: '☀️', noite: '🌙' };
-      return (H.periodos || []).map((p) => { const l = hs.filter((h) => h.periodo === p.id); if (!l.length) return ''; const n = l.filter((h) => h.livre).length;
+      // (v4.9) de preferência os 2 horários no mesmo período: marca os do mesmo período do 1º escolhido
+      const perDe = (hh) => (hs.find((h) => h.hora === hh) || {}).periodo; const perSel = [...new Set(E.chegadas.map(perDe).filter(Boolean))];
+      const nomePer = (id) => ((H.periodos || []).find((p) => p.id === id) || {}).nome || id;
+      const dicaPer = minV > 1 ? `<div class="dica-per ${perSel.length > 1 ? 'aviso' : ''}">${perSel.length > 1 ? `💡 Você escolheu horários em períodos diferentes (${perSel.map(nomePer).join(' e ').toLowerCase()}). Pode, sim! Se der, prefira os ${minV} no mesmo período: fica mais fácil garantir o horário certinho.`
+        : perSel.length === 1 && E.chegadas.length < minV ? `⭐ Os horários marcados com estrela são da ${esc(nomePer(perSel[0]).toLowerCase())}, o mesmo período do seu 1º horário. É o jeito que mais recomendamos.`
+        : `💡 De preferência, escolha os ${minV} horários no mesmo período: manhã, tarde ou noite (até as 21h).`}<small>Horário riscado = já está com outro cliente ou não dá tempo de chegar de uma casa até a outra. O site confere isso na hora.</small></div>` : '';
+      return dicaPer + (H.periodos || []).map((p) => { const l = hs.filter((h) => h.periodo === p.id); if (!l.length) return ''; const n = l.filter((h) => h.livre).length;
         const ord = E.chegadas.slice().sort();
         return `<div class="per-bloco"><h4>${ic[p.id] || '🕘'} ${esc(p.nome)}${p.de ? ` <span class="per-faixa">${hTxt(p.de)} às ${hTxt(p.ate)}</span>` : ''} <small>${n ? n + ' livre' + (n > 1 ? 's' : '') : 'lotado'}</small></h4><div class="horas-vivo">${l.map((h) => { const sel = E.chegadas.includes(h.hora); const bloq = !sel && h.livre && sobrepoe(h.hora);
-          return `<button type="button" class="hora-bt ${h.livre ? '' : 'ocupado'} ${bloq ? 'junto' : ''}" data-hora="${h.hora}" ${h.livre && !bloq ? '' : 'disabled'} aria-pressed="${sel}" aria-label="${h.hora}${h.livre ? '' : ', ocupado'}">${h.hora}${sel ? `<small>${ord.indexOf(h.hora) >= minV ? 'extra' : ord.indexOf(h.hora) + 1 + 'º horário'}</small>` : ''}</button>`; }).join('')}</div></div>`; }).join('');
+          const rec = perSel.length === 1 && !sel && h.livre && !bloq && h.periodo === perSel[0] && E.chegadas.length < minV;
+          return `<button type="button" class="hora-bt ${h.livre ? '' : 'ocupado'} ${bloq ? 'junto' : ''} ${rec ? 'recomendado' : ''}" data-hora="${h.hora}" ${h.livre && !bloq ? '' : 'disabled'} aria-pressed="${sel}" aria-label="${h.hora}${h.livre ? '' : ', ocupado'}${rec ? ', recomendado' : ''}">${rec ? '<i class="estrela-rec" aria-hidden="true">⭐</i>' : ''}${h.hora}${sel ? `<small>${ord.indexOf(h.hora) >= minV ? 'extra' : ord.indexOf(h.hora) + 1 + 'º horário'}</small>` : ''}</button>`; }).join('')}</div></div>`; }).join('');
     }
     function desenhar() {
       const esps = especies(); const nC = esps.filter((x) => x === 'cao').length, nG = esps.length - nC; const g = grupoDe(esps.length);
@@ -596,7 +609,7 @@
       const casa = `
         <div class="cartao passo-c"><h3>Quais pets ficam com a gente?</h3><div class="opcoes">${S.pets.map((p) => `<label class="opcao"><input type="checkbox" data-pet="${p.id}" ${E.pets.includes(p.id) ? 'checked' : ''}><span>${p.especie === 'gato' ? '🐱' : '🐶'} ${esc(p.nome)}</span></label>`).join('')}</div>
           ${g ? `<div class="grupo-chip" style="--g:${esc(g.cor || '#FFD45C')}"><b>${esc(g.nome)}</b><span>${esc(g.texto || '')}${Number(g.profissionais) > 1 ? ' · <b>2 profissionais</b>' : ''}</span></div>` : esps.length > (K.max_pets || 5) ? `<div class="alerta suave"><span>Mais de ${K.max_pets || 5} pets? Fale com a gente no WhatsApp que montamos junto.</span><a class="bt pequeno" href="${zap('Olá! Tenho ' + esps.length + ' pets e quero um orçamento.')}" target="_blank" rel="noopener">WhatsApp</a></div>` : ''}
-          <small class="nota-preco">${nC ? `🐶 ${brl0(K.valor_hora.cao)} por hora por cão` : ''}${nC && nG ? ' · ' : ''}${nG ? `🐱 ${brl0(K.valor_hora.gato)} por hora por gato` : ''}. Todos os pets da casa juntos, como família.</small></div>
+          <small class="nota-preco">${nC ? `🐶 ${brl0(K.valor_hora.cao)} por hora por cão` : ''}${nC && nG ? ' · ' : ''}${nG ? `🐱 ${brl0(K.valor_hora.gato)} por hora por gato` : ''}. Todos os pets da casa juntos, como família.</small>${K.valor_hora_extra ? `<small class="nota-preco extra">⏱️ Hora extra mais barata: ${nC ? `🐶 ${brl0(K.valor_hora_extra.cao)}` : ''}${nC && nG ? ' · ' : ''}${nG ? `🐱 ${brl0(K.valor_hora_extra.gato)}` : ''} por hora${K.hora_extra_visita_longa !== false ? ' (horário extra e a 2ª hora em diante de cada visita)' : ' (horário extra do dia)'}.</small>` : ''}</div>
         <div class="cartao passo-c"><h3>Por quanto tempo?</h3><div class="seg" role="group">${(K.periodos || []).map((p) => `<button type="button" data-per="${p.id}" aria-pressed="${p.id === E.periodo}">${esc(p.nome)}</button>`).join('')}</div>
           ${multi() ? `<h4 style="margin:14px 0 8px">Em quais dias da semana?</h4><div class="opcoes">${DSEM.map((d, i) => `<label class="opcao"><input type="checkbox" data-dow="${i}" ${E.dias.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>` : ''}
           <h4 style="margin:14px 0 8px">Cada visita dura</h4><div class="seg" role="group">${(K.horas || []).map((h) => `<button type="button" data-horas="${h}" aria-pressed="${Number(E.horas) === Number(h)}">${String(h).replace('.', ',')}h</button>`).join('')}</div></div>
@@ -743,6 +756,18 @@
     el.innerHTML = `<div class="cartao"><h2>Pagamentos</h2>${l.length ? `${pend.length ? `<h3 class="pag-h">Para pagar</h3>${pend.map(cartao).join('')}` : ''}${resto.length ? `<h3 class="pag-h">Histórico e recibos</h3>${resto.map(cartao).join('')}` : ''}` : '<div class="vazio">Nenhum pagamento ainda.</div>'}</div>`;
   }
   // 📷 diário: fotos e vídeos de cada visita, ao vivo
+  // (v5.1) o que foi feito, item por item, com o ✔ de verificado (não precisa de foto)
+  function listaVerificada(itens, v) {
+    const FASE = { chegada: '🚪 Ao chegar', durante: '🐾 Durante', saida: '👋 Antes de sair' };
+    const hora = (t) => (t ? new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+    const feitos = itens.filter((x) => x.ok).length; const tudo = feitos === itens.length;
+    const quem = v && v.cuidador ? esc(String(v.cuidador).split(' ')[0]) : 'a equipe';
+    const grupos = {}; for (const x of itens) (grupos[FASE[x.fase] ? x.fase : 'outros'] = grupos[FASE[x.fase] ? x.fase : 'outros'] || []).push(x);
+    const ordem = ['chegada', 'durante', 'saida', 'outros'].filter((k) => grupos[k]);
+    const selo = v && v.status === 'feita' ? (tudo ? `<div class="vf-selo ok">✔ Tudo feito e verificado por ${quem}${v.checkout_em ? ' às ' + hora(v.checkout_em) : ''}</div>` : `<div class="vf-selo">✔ ${feitos} de ${itens.length} itens feitos, verificados por ${quem}</div>`)
+      : `<div class="vf-selo andamento">⏳ ${feitos} de ${itens.length} feitos até agora</div>`;
+    return `<div class="vf">${selo}${ordem.map((k) => `<div class="vf-g">${ordem.length > 1 || k !== 'outros' ? `<small>${FASE[k] || 'O que fazer'}</small>` : ''}<ul>${grupos[k].map((x) => `<li class="${x.ok ? 'ok' : ''}"><i aria-hidden="true">${x.ok ? '✔' : ''}</i><span>${esc(x.t)}</span>${x.ok ? '<b class="vf-v">verificado</b>' : ''}</li>`).join('')}</ul></div>`).join('')}</div>`;
+  }
   async function areaDiario(el) {
     // (v4.8) uma página por visita: quem foi, chegada e saída, o que foi feito, fotos, vídeos e recado (+ estrelas)
     const DS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -768,7 +793,7 @@
         const exp = regs.find((r) => r.expira_em);
         return `<article class="dp ${v && v.status === 'em_andamento' ? 'agora' : ''}">
           <header class="dp-cab"><div><b>${esc(quando)}</b>${quem}</div>${v && v.status === 'em_andamento' ? '<span class="ao-vivo-mini"><i></i>agora</span>' : v && v.checkin_em ? `<small class="dp-hora">🟢 ${hora(v.checkin_em)}${v.checkout_em ? ' · 🔴 ' + hora(v.checkout_em) : ''}</small>` : ''}</header>
-          ${itens.length ? `<div class="dp-feito">${itens.map((x) => `<span class="${x.ok ? 'ok' : ''}">${x.ok ? '✓' : '·'} ${esc(x.t)}</span>`).join('')}</div>` : ''}
+          ${itens.length ? listaVerificada(itens, v) : ''}
           ${midias.length || fotosAntigas.length ? `<div class="reg-midias">${midias.map((m) => midiaBt(m, quando)).join('')}${fotosAntigas.map((fid) => midiaBt({ id: -fid, tipo: 'foto', arquivo_id: fid }, quando)).join('')}</div>` : ''}
           ${v && (v.comeu || v.passeio_min || v.humor) ? `<div class="rel-dados">${v.comeu ? `<span>🍽️ ${esc(v.comeu)}</span>` : ''}${v.passeio_min ? `<span>🦮 ${v.passeio_min} min</span>` : ''}${v.humor ? `<span>💛 ${esc(v.humor)}</span>` : ''}</div>` : ''}
           ${recados.map((t) => `<p class="reg-txt">${esc(t)}</p>`).join('')}
@@ -992,8 +1017,11 @@
   // ------------------------------------------------ aparência (tema e menu)
   function htmlAparencia() {
     const lib = (S.site.geral || {}).temas_liberados || Object.keys(TEMAS); const t = preferencia('tema'), l = preferencia('layout');
-    return `<p style="margin:0 0 10px;color:var(--texto2)">Escolha as cores do site e onde fica o menu da sua área.</p><div class="temas">${lib.filter((k) => TEMAS[k]).map((k) => `<button type="button" class="tema-op" data-tema="${k}" aria-pressed="${k === t}"><div class="amostra">${TEMAS[k].c.map((c) => `<i style="background:${c}"></i>`).join('')}</div>${TEMAS[k].n}</button>`).join('')}</div>
-      <h3 style="margin:16px 0 8px">Menu da minha área</h3><div class="seg" role="group"><button type="button" data-layout="topo" aria-pressed="${l === 'topo'}">Abas em cima</button><button type="button" data-layout="lateral" aria-pressed="${l === 'lateral'}">Menu lateral</button></div>`;
+    return `<p style="margin:0 0 12px;color:var(--texto2)">Deixe do seu jeito: escolha as cores do site e onde fica o menu da sua área. Muda na hora e fica guardado na sua conta.</p>
+      <h3 style="margin:0 0 8px">🎨 Cores</h3><div class="temas">${lib.filter((k) => TEMAS[k]).map((k) => `<button type="button" class="tema-op" data-tema="${k}" aria-pressed="${k === t}"><div class="amostra">${TEMAS[k].c.map((c) => `<i style="background:${c}"></i>`).join('')}</div>${TEMAS[k].n}</button>`).join('')}</div>
+      <h3 style="margin:18px 0 8px">📱 Menu da minha área</h3><div class="layout-ops" role="group" aria-label="Menu da minha área">
+        <button type="button" class="layout-op" data-layout="topo" aria-pressed="${l === 'topo'}"><span class="lo-mini topo" aria-hidden="true"><i></i><i></i><i></i><b></b></span><b>Abas em cima</b><small>Os botões ficam numa faixa no alto</small></button>
+        <button type="button" class="layout-op" data-layout="lateral" aria-pressed="${l === 'lateral'}"><span class="lo-mini lateral" aria-hidden="true"><i></i><i></i><i></i><b></b></span><b>Menu ao lado</b><small>Uma coluna com tudo, do lado esquerdo</small></button></div>`;
   }
   async function salvarPreferencia(k, v) {
     try { localStorage.setItem('pet_' + k, v); } catch (e) {}
@@ -1344,13 +1372,31 @@
   // ------------------------------------------------ (v4.8) 🖼️ galeria do site (só o que a equipe escolheu mostrar)
   const urlGal = (u) => (u ? API.replace(/\/api$/, '') + u : '');
   async function dadosGaleria() { if (!S.gal || Date.now() - (S.galEm || 0) > 120000) { S.gal = await api('GET', '/publico/galeria'); S.galEm = Date.now(); } return S.gal; }
-  const cardGal = (g, i) => `<button type="button" class="gal-c ${g.tipo}" data-gal="${i}" aria-label="${g.tipo === 'video' ? 'Ver vídeo' : 'Ver foto'}${g.legenda ? ': ' + esc(g.legenda) : ''}"><img src="${urlGal(g.tipo === 'video' ? g.capa || g.url : g.url)}" alt="${esc(g.legenda || '')}" loading="lazy">${g.tipo === 'video' ? '<span class="gal-play">▶</span>' : ''}${g.legenda ? `<span class="gal-leg">${esc(g.legenda)}</span>` : ''}</button>`;
+  const cardGal = (g, i) => `<figure class="gal-f"><button type="button" class="gal-c ${g.tipo}" data-gal="${i}" aria-label="${g.tipo === 'video' ? 'Ver vídeo' : 'Ver foto'}${g.legenda ? ': ' + esc(g.legenda) : ''}"><img src="${urlGal(g.tipo === 'video' ? g.capa || g.url : g.url)}" alt="${esc(g.legenda || '')}" loading="lazy">${g.tipo === 'video' ? '<span class="gal-play">▶</span>' : ''}</button>${g.legenda ? `<figcaption>${esc(g.legenda)}</figcaption>` : ''}</figure>`;
   async function carregarGaleriaHome() {
     const box = $('#galeria-home'); if (!box) return; const G = await dadosGaleria(); if (!box.isConnected || !G.ativo || !G.itens.length) return;
     box.innerHTML = `<div class="titulo-sec"><div><h2>${esc(G.titulo)}</h2>${G.subtitulo ? `<p class="sub-sec">${esc(G.subtitulo)}</p>` : ''}</div>${G.itens.length > 8 ? '<a class="bt claro" href="#/galeria">Ver tudo</a>' : ''}</div>
       <div class="gal-mosaico">${G.itens.slice(0, 8).map(cardGal).join('')}</div>${redesHtml()}`;
     box.classList.remove('escondido'); box.classList.add('on');
     box.onclick = (ev) => { const b = ev.target.closest('[data-gal]'); if (b) visorGaleria(G.itens, Number(b.dataset.gal)); };
+  }
+  // ------------------------------------------------ (v5.1) 💬 conversas reais com tutores (prints publicados pelo Administrador)
+  async function dadosConversas() { if (!S.conv || Date.now() - (S.convEm || 0) > 60000) { S.conv = await api('GET', '/publico/conversas'); S.convEm = Date.now(); } return S.conv; }
+  const ROT = [-2.2, 1.6, -1, 2, -1.6, 1];
+  const celPrint = (x, i) => `<figure class="cel-print" style="--r:${ROT[i % ROT.length]}deg"><button type="button" class="cel-frame" data-conv="${i}" aria-label="Ampliar conversa${x.legenda ? ': ' + esc(x.legenda) : ''}"><span class="cel-notch" aria-hidden="true"></span><img src="${urlGal(x.url)}" alt="Print de conversa com tutor${x.legenda ? ': ' + esc(x.legenda) : ''}" loading="lazy"></button>${x.legenda ? `<figcaption>${esc(x.legenda)}</figcaption>` : ''}</figure>`;
+  async function carregarConversasHome() {
+    const box = $('#conversas-home'); if (!box) return; const C = await dadosConversas(); if (!box.isConnected || !C.ativo || !C.itens.length) return;
+    box.innerHTML = `<div class="titulo-sec conv-tit"><div><span class="selo">💬 Do nosso WhatsApp</span><h2>${esc(C.titulo)}</h2>${C.subtitulo ? `<p class="sub-sec">${esc(C.subtitulo)}</p>` : ''}</div><a class="bt claro" href="#/conversas">Ver todas</a></div>
+      <div class="conv-trilho">${C.itens.slice(0, 6).map(celPrint).join('')}</div>`;
+    box.classList.remove('escondido'); box.classList.add('on');
+    box.onclick = (ev) => { const b = ev.target.closest('[data-conv]'); if (b) visorGaleria(C.itens.map((x) => ({ tipo: 'foto', url: x.url, legenda: x.legenda })), Number(b.dataset.conv)); };
+  }
+  async function telaConversas(app) {
+    const C = await dadosConversas();
+    app.innerHTML = `<div class="area conv-pg"><div class="titulo-sec"><div><span class="selo">💬 Do nosso WhatsApp</span><h1 style="font:700 clamp(30px,5vw,46px)/1.05 var(--serif);margin:10px 0 6px">${esc(C.titulo)}</h1>${C.subtitulo ? `<p class="sub-sec">${esc(C.subtitulo)}</p>` : ''}</div></div>
+      ${C.itens.length ? `<div class="conv-grade">${C.itens.map(celPrint).join('')}</div>` : `<div class="cartao vazio">${Ilustra.gato}<p>Em breve, conversas reais com os tutores por aqui. 🐾</p></div>`}
+      <div class="cartao conv-fim"><div><h2>Quer receber fotos assim do seu pet?</h2><p>Durante cada visita você recebe aviso de chegada e saída, o que foi feito e o Diário com fotos e vídeos.</p></div><a class="bt laranja" href="${S.token ? '#/area/contratar' : '#/criar'}">Pedir um cuidado</a></div></div>`;
+    app.onclick = (ev) => { const b = ev.target.closest('[data-conv]'); if (b) visorGaleria(C.itens.map((x) => ({ tipo: 'foto', url: x.url, legenda: x.legenda })), Number(b.dataset.conv)); };
   }
   async function telaGaleria(app) {
     const G = await dadosGaleria();
@@ -1388,6 +1434,7 @@
     if (S.tituloPadrao && partes[0] !== 'equipe') document.title = S.tituloPadrao;
     if (partes[0] === 'equipe' && partes[1]) { app.innerHTML = carregando(); window.scrollTo(0, 0); try { await telaPessoa(app, partes[1]); } catch (e) { app.innerHTML = `<div class="area"><div class="cartao vazio">${Ilustra.gato}<p>${esc(e.message)}</p><a class="bt claro" href="#/quem-somos">Ver quem somos</a></div></div>`; } return; }
     if (partes[0] === 'quem-somos') { app.innerHTML = telaQuemSomos(); window.scrollTo(0, 0); return; }
+    if (partes[0] === 'conversas') { app.innerHTML = carregando(); try { await telaConversas(app); } catch (e) { erroNa(app, e); } window.scrollTo(0, 0); return; }
     if (partes[0] === 'galeria') { app.innerHTML = carregando(); try { await telaGaleria(app); } catch (e) { erroNa(app, e); } window.scrollTo(0, 0); return; }
     if (partes[0] === 'loja') { app.innerHTML = carregando(); try { await telaLoja(app, partes[1]); } catch (e) { erroNa(app, e); } window.scrollTo(0, 0); return; }
     if (partes[0] === 'entrar' || partes[0] === 'criar') { if (S.token) { location.hash = '#/area'; return; } app.innerHTML = telaEntrar(partes[0]); ligarEntrar(partes[0]); window.scrollTo(0, 0); return; }
@@ -1442,6 +1489,8 @@
     catch (e) { $('#app').innerHTML = `<div class="manutencao">${Ilustra.cao}<h1>Não conseguimos carregar</h1><p>${esc(e.message)}</p><button class="bt" onclick="location.reload()">Tentar de novo</button></div>`; return; }
     aplicarTema(); aplicarAnimacoes(); montarMenu(); rotear();
     try { if (!sessionStorage.getItem('pet_v')) { sessionStorage.setItem('pet_v', '1'); api('POST', '/publico/visita').catch(() => {}); } } catch (e) {}
+    // (v5.2) veio por um QR de condomínio, pet shop ou flyer (?o=CODIGO): conta uma vez por aparelho e guarda para o cadastro
+    try { const o = String(new URLSearchParams(location.search).get('o') || '').toUpperCase(); if (/^[A-Z0-9]{4,10}$/.test(o) && localStorage.getItem('pet_origem') !== o) { localStorage.setItem('pet_origem', o); api('POST', '/publico/origem', { codigo: o }).catch(() => {}); } } catch (e) {}
     if (S.token) carregarEu().catch(() => {});
   })();
 })();
