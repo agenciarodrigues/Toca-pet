@@ -96,8 +96,9 @@ jobs:
         run: |
           A=capacitor-admin/android/app/build/outputs/apk/release/app-release.apk
           ls -la capacitor-admin/android/app/build/outputs/apk/release/
-          cp "$A" "pet-admin-v${VER}.apk"
+          cp "$A" "pet-admin-v${VER}.apk"; cp "$A" "pet-admin.apk"   # (v5.4) cópia com nome fixo: o mesmo link baixa sempre o APK mais novo
+          LINK="https://github.com/${{ github.repository }}/releases/download/pet-admin-apk/pet-admin.apk"
           gh release delete "pet-admin-apk" --yes --cleanup-tag --repo "${{ github.repository }}" 2>/dev/null || true
-          gh release create "pet-admin-apk" "pet-admin-v${VER}.apk" --repo "${{ github.repository }}" --title "Pet Admin — APK mais recente (v${VER})" \
-            --notes "Abra este link no celular, toque no arquivo .apk e instale. Na primeira vez o Android pede para permitir 'instalar apps desta fonte'. As próximas versões instalam por cima, sem perder nada." --latest
-          echo "✅ Pronto: Releases › Pet Admin — APK mais recente › pet-admin-v${VER}.apk"
+          gh release create "pet-admin-apk" "pet-admin.apk" "pet-admin-v${VER}.apk" --repo "${{ github.repository }}" --title "Pet Admin — APK mais recente (v${VER})" \
+            --notes "Link fixo (salve nos favoritos, baixa sempre o mais novo): ${LINK} — toque no arquivo .apk e instale. Na primeira vez o Android pede para permitir 'instalar apps desta fonte'. As próximas versões instalam por cima, sem perder nada." --latest
+          echo "✅ Pronto: ${LINK}"

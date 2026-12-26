@@ -5,6 +5,8 @@
 > - Os textos do site agora acompanham os preços. Nos textos, pode escrever {diaria_cao}, {diaria_gato}, {extra_cao}, {extra_gato} ou {horas}: o site mostra o valor de Preços.
 > - **🐶💬🐱 A conta que o Pipoca fez**: logo depois dos planos, o cão e a gata conversam (com "digitando…") e fazem a conta de quanto sai cada hora. Ex.: R$ 120 ÷ 2 = R$ 60,00 por hora. Ao lado vem a tabela: 1 hora, 2 horas (⭐ a que compensa) e 3 horas com hora extra. Tudo com os valores de Preços. Dá para desligar em Site › Mostrar no site.
 
+> - **v5.4b — APK com link fixo**: o robô do GitHub também publica o APK com o nome fixo `pet-admin.apk`. O link `https://github.com/SEU-USUARIO/toca-pet/releases/download/pet-admin-apk/pet-admin.apk` baixa sempre o APK mais novo. Salve nos favoritos ou na tela inicial do celular (o comando do Termux mostra o seu link no fim).
+
 > **Versão 5.3 — novidades da entrega anterior** (detalhes em CHECKLIST-v5-3.md): **📅 a diária**
 > - O preço do pet agora é uma **diária**: 🐶 R$ 90 por cão e 🐱 R$ 80 por gato, com **2 horas de cuidado por dia** (2 horários de 1 hora). Os números que você já tinha salvo continuam os mesmos, só mudou o jeito de contar.
 > - **O melhor jeito: os 2 horários seguidos** (ex.: 9h e 10h). A estrela ⭐ no site marca o horário colado no que o cliente escolheu. Também pode ser um de manhã e outro à tarde ou à noite.
