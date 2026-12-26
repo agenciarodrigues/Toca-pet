@@ -300,10 +300,27 @@ module.exports = function (c) {
     await db.run("UPDATE contratos SET cuidador_id=?, cuidador2_id=?, detalhe=jsonb_set(COALESCE(detalhe,'{}'::jsonb), '{decidido}', 'true') WHERE id=?", [a, b2, k.id]);
     const eq = await NOMES_EQ(); await auditar(req, 'Passou o pedido #' + k.id, [a, b2].filter(Boolean).map((x) => (eq[x] || {}).nome).join(' + ')); res.json({ ok: true });
   }));
+  function semHoraExtra(k, b) {
+    const d = k.detalhe || {}; const C = d.casa; if (!b.sem_hora_extra || !C || !(Number(C.valor_horas_extras) > 0)) return null;
+    const ord = (C.chegadas || []).slice().sort(); const n = Math.max(1, Math.min(ord.length, Number(C.incluidas) || 2));
+    let manter = Array.isArray(b.manter_horarios) ? [...new Set(b.manter_horarios.map(String))].filter((x) => ord.includes(x)).sort() : [];
+    if (manter.length !== n) manter = ord.slice(0, n);
+    const mi = (x) => { const [h1, m1] = x.split(':').map(Number); return h1 * 60 + m1; }; const hh = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    const agenda = (C.agenda || []).filter((x) => manter.includes(x.hora)).map((x) => ({ ...x, minutos: 60 }));
+    const dias = (C.dias || []).map((x) => ({ ...x, cuidado: Math.round((Number(x.cuidado) - Number(x.extra || 0)) * 100) / 100, valor: Math.round((Number(x.valor) - Number(x.extra || 0)) * 100) / 100, extra: 0, horas_extras: 0 }));
+    const total = Math.round((Number(k.valor_total) - Number(C.valor_horas_extras)) * 100) / 100; const faixas = manter.map((x) => `${x} às ${hh(mi(x) + 60)}`);
+    const casa = { ...C, horas: 1, chegadas: manter, chegada: manter[0], fim: hh(mi(manter[manter.length - 1]) + 60), faixas, visitas_dia: manter.length, incluidas: manter.length, extras: 0, horas_dia: manter.length, horas_extras_dia: 0, valor_horas_extras: 0, hora_extra_recusada: true, agenda, dias };
+    const cuid = dias.reduce((a2, x) => a2 + Number(x.cuidado || 0), 0);
+    const detalhe = { ...d, casa, total, bruto: Math.round(cuid * 100) / 100, visitas: agenda.length, valor_visita: agenda.length ? Math.round(cuid / agenda.length * 100) / 100 : 0, horario: { ...(d.horario || {}), id: manter[0], nome: manter.length > 1 ? `${manter.length} visitas por dia` : `Chegada às ${manter[0]}`, faixa: faixas.join(' e ') } };
+    return { total, visitas: agenda.length, valor_visita: detalhe.valor_visita, detalhe, faixas };
+  }
   app.post('/api/admin/pedidos/:id/aceitar', auth, h(async (req, res) => {
     const k = await pedidoAberto(req.params.id); const b = req.body || {}; const sug = ((k.detalhe || {}).sugestao) || [];   // (v5.0) pedido sem responsável: usa a sugestão se ninguém foi escolhido
     const [a, b2] = await idsEquipe({ cuidador_id: b.cuidador_id || k.cuidador_id || sug[0], cuidador2_id: 'cuidador2_id' in b ? b.cuidador2_id : (k.cuidador2_id || (k.cuidador_id ? null : sug[1] || null)) });
+    // (v5.3) ⏱️ hora extra depende da agenda: o Administrador pode aceitar só a diária (2 horas) e o valor da hora extra sai do pedido
+    const semExtra = semHoraExtra(k, b);
     const r = await db.tx(async (t) => {
+      if (semExtra) await t.run('UPDATE contratos SET valor_total=?, visitas_total=?, valor_visita=?, detalhe=? WHERE id=? AND status=\'em_analise\'', [semExtra.total, semExtra.visitas, semExtra.valor_visita, JSON.stringify(semExtra.detalhe), k.id]);
       const ct = await t.get("UPDATE contratos SET cuidador_id=?, cuidador2_id=?, status='aguardando_pagamento', analisado_em=NOW(), atualizado_em=NOW() WHERE id=? AND status='em_analise' RETURNING *", [a, b2, k.id]);
       if (!ct) throw erro(400, 'Este pedido já foi respondido.');
       const ciclo = await criarCiclo(t, ct, String(ct.inicio).slice(0, 10));
@@ -313,8 +330,9 @@ module.exports = function (c) {
     });
     const eq = await NOMES_EQ(); const quem = [a, b2].filter(Boolean).map((x) => (eq[x] || {}).nome).filter(Boolean).join(' e ');
     const br = (v) => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+    if (semExtra) notificar(k.cliente_id, 'Sobre a hora extra ⏱️', `Desta vez a hora extra não coube na nossa agenda. Ficou a diária, com 2 horas por dia (${semExtra.faixas.join(' e ')}). O valor já foi ajustado: ${br(semExtra.total)}.`, '#/area');
     notificar(k.cliente_id, 'Pedido aceito! 🎉', r.restante_id ? `Quem vai cuidar: ${quem}. Pague a entrada de ${br(r.entrada)} para confirmar; o restante vence em ${String(r.restante_vence).split('-').reverse().join('/')}.` : `Quem vai cuidar: ${quem}. Pague pelo Pix ou TED para confirmar.`, '#/area/pagar/' + r.pagamento_id);
-    await auditar(req, 'Aceitou o pedido #' + k.id, quem);
+    await auditar(req, 'Aceitou o pedido #' + k.id, quem + (semExtra ? ' · sem a hora extra' : ''));
     // (v4.7) "pedir freelancer na Rodrigues" junto com o aceite: vai para as visitas deste pedido
     let rodrigues = null;
     if (b.rodrigues && c.Ponte && req.usuario.papel === 'dono') { try { const s = await c.Ponte.criar(req, { contrato_id: k.id, ...b.rodrigues }); const s2 = await c.Ponte.enviar(s.id); rodrigues = { id: s2.id, status: s2.status, ligada: c.Ponte.ligada() }; } catch (e) { rodrigues = { erro: e.message }; } }
@@ -550,16 +568,17 @@ module.exports = function (c) {
       if (!Array.isArray(v.planos) || !v.planos.length) throw erro(400, 'Deixe pelo menos um plano.');
       // (v4) cuidado em casa, passeio por hora, extras e datas festivas
       const num = (x, nome, max) => { if (!(Number(x) >= 0 && Number(x) <= (max || 100000))) throw erro(400, 'Valor inválido: ' + nome); return Number(x); };
-      if (v.casa) { const K = v.casa; K.valor_hora = { cao: num((K.valor_hora || {}).cao, 'hora do cão'), gato: num((K.valor_hora || {}).gato, 'hora do gato') };
-        K.valor_hora_festivo = { cao: num((K.valor_hora_festivo || {}).cao, 'hora festiva do cão'), gato: num((K.valor_hora_festivo || {}).gato, 'hora festiva do gato') };
-        K.valor_hora_extra = { cao: num((K.valor_hora_extra || K.valor_hora).cao, 'hora extra do cão'), gato: num((K.valor_hora_extra || K.valor_hora).gato, 'hora extra do gato') };   // (v5.0)
-        K.hora_extra_visita_longa = K.hora_extra_visita_longa !== false;
+      if (v.casa) { const K = Precos.casaNova(v.casa);   // (v5.3) diária (2 horas por dia) + hora extra
+        K.valor_dia = { cao: num((K.valor_dia || {}).cao, 'diária do cão'), gato: num((K.valor_dia || {}).gato, 'diária do gato') };
+        K.valor_dia_festivo = { cao: num((K.valor_dia_festivo || K.valor_dia).cao, 'diária festiva do cão'), gato: num((K.valor_dia_festivo || K.valor_dia).gato, 'diária festiva do gato') };
+        K.valor_hora_extra = { cao: num((K.valor_hora_extra || {}).cao, 'hora extra do cão'), gato: num((K.valor_hora_extra || {}).gato, 'hora extra do gato') };
+        K.horas_incluidas = Math.round(num(K.horas_incluidas == null ? 2 : K.horas_incluidas, 'horas da diária', 12)); if (K.horas_incluidas < 1) throw erro(400, 'A diária precisa de pelo menos 1 hora.');
         if (K.saida_cao) K.saida_cao.valor = num(K.saida_cao.valor, 'saída do cão');
         K.horas = [...new Set((K.horas || []).map(Number).filter((x) => x >= 1 && x <= 24))].sort((a, b) => a - b); if (!K.horas.length) throw erro(400, 'Cuidado em casa: deixe pelo menos uma opção de horas.');
         K.periodos = (K.periodos || []).filter((x) => x && x.id && Number(x.dias) >= 1 && Number(x.dias) <= 90).map((x) => ({ id: String(x.id).slice(0, 20), nome: txt(x.nome, 30) || x.id, dias: Math.round(Number(x.dias)) })); if (!K.periodos.length) throw erro(400, 'Cuidado em casa: deixe pelo menos um período.');
         K.grupos = (K.grupos || []).filter((g) => Number(g.pets) >= 1).map((g) => ({ ...g, pets: Math.round(Number(g.pets)), nome: txt(g.nome, 40) || ('Plano ' + g.pets), profissionais: Number(g.profissionais) >= 2 ? 2 : 1, texto: txt(g.texto, 140) })); if (!K.grupos.length) throw erro(400, 'Deixe pelo menos um plano por quantidade de pets.');
         K.max_pets = Math.max(1, Math.min(10, Math.round(Number(K.max_pets) || 5)));
-        const VD = K.visitas_dia || {}; const mx = Math.max(1, Math.min(6, Math.round(Number(VD.max) || 3))); K.visitas_dia = { min: Math.max(1, Math.min(mx, Math.round(Number(VD.min) || 2))), max: mx, padrao: Math.max(1, Math.min(6, Math.round(Number(VD.padrao) || 2))), texto: txt(VD.texto, 240) }; }
+        const VD = K.visitas_dia || {}; const mx = Math.max(1, Math.min(6, Math.round(Number(VD.max) || 3))); K.visitas_dia = { min: Math.max(1, Math.min(mx, Math.round(Number(VD.min) || 2))), max: mx, padrao: Math.max(1, Math.min(6, Math.round(Number(VD.padrao) || 2))), texto: txt(VD.texto, 400) }; }
       if (v.passeio_hora) { const S = v.passeio_hora; S.valor_hora = num(S.valor_hora, 'hora do passeio'); S.valor_hora_festivo = num(S.valor_hora_festivo ?? S.valor_hora, 'hora festiva do passeio');
         S.horas = [...new Set((S.horas || []).map(Number).filter((x) => x >= 0.5 && x <= 6))]; if (S.ativo && !S.horas.length) throw erro(400, 'Passeio: deixe pelo menos uma duração.');
         S.semanas = [...new Set((S.semanas || []).map(Number).filter((x) => x >= 1 && x <= 12))].sort((a, b) => a - b); if (S.ativo && !S.semanas.length) throw erro(400, 'Passeio: deixe pelo menos uma opção de semanas.'); }

@@ -23,7 +23,7 @@ const Pix = require('./pix');
 const Bairros = require('./bairros');
 const Padrao = require('./conteudo-padrao');
 
-const VERSAO = '5.2.0';
+const VERSAO = '5.4.0';
 const JWT_SECRET = process.env.JWT_SECRET || '';
 if (JWT_SECRET.length < 16) { console.error('❌ Falta a variável JWT_SECRET (texto longo e secreto, 16+ letras).'); process.exit(1); }
 const CHAVE_CRIPTO = crypto.createHash('sha256').update(String(process.env.CRIPTO_CHAVE || ('pet:' + JWT_SECRET))).digest();
@@ -141,6 +141,24 @@ async function atualizarV43() {
   for (const k of Object.keys(v.dias || {})) { const d = v.dias[k]; if (d && d.de === '07:00' && d.ate === '22:00') { d.de = '09:00'; d.ate = '21:00'; } if (d && d.de === '08:00' && d.ate === '20:00') { d.de = '09:00'; d.ate = '21:00'; } }
   await salvarCfg('escala', v); CACHE_CFG.clear();
 }
+// (v5.3) a diária: o preço do cão (R$ 90) cobre 2 horas por dia. Grava a troca de "valor_hora" para "valor_dia" e os textos de fábrica novos.
+async function atualizarV53() {
+  const r = await db.get("SELECT valor FROM config WHERE chave='planos'");
+  if (r && r.valor && r.valor.casa && (r.valor.casa.valor_hora || r.valor.casa.hora_extra_visita_longa !== undefined)) { Precos.casaNova(r.valor.casa); await salvarCfg('planos', r.valor); }
+  const s = await db.get("SELECT valor FROM config WHERE chave='site'");
+  if (s && s.valor) { const v = s.valor; let mudou = false; const ANT = Padrao.ANTIGOS_V53 || {};
+    if (v.planos_chamada && ANT.planos_chamada_texto.includes(v.planos_chamada.texto)) { v.planos_chamada.texto = Padrao.SITE.planos_chamada.texto; mudou = true; }
+    for (const f of (Array.isArray(v.faq) ? v.faq : [])) { const k = ANT.faq[f.pergunta]; if (k && k.includes(f.resposta)) { f.resposta = Padrao.SITE.faq.find((x) => x.pergunta === f.pergunta).resposta; mudou = true; } }
+    if (Array.isArray(v.faq)) for (const q of Padrao.SITE.faq) if (!v.faq.some((x) => x.pergunta === q.pergunta)) { v.faq.push(q); mudou = true; }
+    if (mudou) await salvarCfg('site', v); }
+  // uma vez só: pedido de última hora (hoje) passa a valer se a agenda tiver horário (quem estava no "1 dia" de fábrica vai para 0)
+  const m = await db.get("SELECT valor FROM config WHERE chave='migracoes'"); const feitas = (m && m.valor) || {};
+  if (!feitas.v53_ultima_hora) {
+    const p2 = await db.get("SELECT valor FROM config WHERE chave='planos'"); if (p2 && p2.valor && Number(p2.valor.antecedencia_dias) === 1) { p2.valor.antecedencia_dias = 0; await salvarCfg('planos', p2.valor); }
+    feitas.v53_ultima_hora = new Date().toISOString(); await db.run("INSERT INTO config (chave, valor) VALUES ('migracoes', ?) ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, atualizado_em=NOW()", [JSON.stringify(feitas)]);
+  }
+  CACHE_CFG.clear();
+}
 async function cfg(chave) {
   const c = CACHE_CFG.get(chave); if (c && Date.now() - c.em < 20000) return c.v;
   const r = await db.get('SELECT valor FROM config WHERE chave=?', [chave]);
@@ -149,6 +167,7 @@ async function cfg(chave) {
   sinal: { ativo: true, a_partir_dias: 5, pct: 50, restante: 'meio' },
   recibo: { emissor: '', documento: '', endereco: '', cidade: 'São Paulo', assinatura: '', mensagem: 'Obrigado por confiar o seu pet à gente!' } };
 const padrao = { pagamento: PAGAMENTO_PADRAO, escala: require('./escala').PADRAO, site: Padrao.SITE, geral: Padrao.GERAL, pix: Padrao.PIX, planos: Precos.PADRAO, loja: Padrao.LOJA, fidelidade: Padrao.FIDELIDADE, tarefas: Padrao.TAREFAS, distribuicao: { caes: null, gatos: null, misto: null, dupla: [] } }[chave] || {};
+  if (chave === 'planos' && r && r.valor && r.valor.casa) Precos.casaNova(r.valor.casa);   // (v5.3) preço por hora salvo → diária
   const v = mesclar(padrao, r ? r.valor : {});
   CACHE_CFG.set(chave, { v, em: Date.now() }); return v;
 }
@@ -450,6 +469,7 @@ async function iniciar() {
   await atualizarV4().catch((e) => console.error('v4:', e.message));
   await atualizarV41().catch((e) => console.error('v4.1:', e.message));
   await atualizarV43().catch((e) => console.error('v4.3:', e.message));
+  await atualizarV53().catch((e) => console.error('v5.3:', e.message));
   app.listen(porta, () => console.log(`🐾 Pet sitter API ${VERSAO} na porta ${porta}`));
   setTimeout(() => { renovarCiclos().catch(() => {}); ctx.rotinaDiaria().catch(() => {}); lembrarRestantes().catch(() => {}); }, 20000);
   setInterval(() => { renovarCiclos().catch(() => {}); ctx.rotinaDiaria().catch(() => {}); lembrarRestantes().catch(() => {}); }, 6 * 3600000);

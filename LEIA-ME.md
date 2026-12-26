@@ -1,6 +1,22 @@
 # Pet sitter — site dos clientes + painel administrador (APK)
 
-> **Versão 5.2 — novidades desta entrega** (detalhes em CHECKLIST-v5-2.md): **📣 Captação** (Administrador › Clientes › Captação)
+> **Versão 5.4 — novidades desta entrega** (detalhes em CHECKLIST-v5-4.md): **o preço do painel vai direto para o site**
+> - Mudou a diária, a hora extra ou as horas da diária em **Preços**? O site muda na hora, para quem ainda não tem conta e para quem já está no Contratar (o site confere os preços sozinho ao abrir a página inicial ou o Contratar, e quando o celular volta para o site).
+> - Os textos do site agora acompanham os preços. Nos textos, pode escrever {diaria_cao}, {diaria_gato}, {extra_cao}, {extra_gato} ou {horas}: o site mostra o valor de Preços.
+> - **🐶💬🐱 A conta que o Pipoca fez**: logo depois dos planos, o cão e a gata conversam (com "digitando…") e fazem a conta de quanto sai cada hora. Ex.: R$ 120 ÷ 2 = R$ 60,00 por hora. Ao lado vem a tabela: 1 hora, 2 horas (⭐ a que compensa) e 3 horas com hora extra. Tudo com os valores de Preços. Dá para desligar em Site › Mostrar no site.
+
+> **Versão 5.3 — novidades da entrega anterior** (detalhes em CHECKLIST-v5-3.md): **📅 a diária**
+> - O preço do pet agora é uma **diária**: 🐶 R$ 90 por cão e 🐱 R$ 80 por gato, com **2 horas de cuidado por dia** (2 horários de 1 hora). Os números que você já tinha salvo continuam os mesmos, só mudou o jeito de contar.
+> - **O melhor jeito: os 2 horários seguidos** (ex.: 9h e 10h). A estrela ⭐ no site marca o horário colado no que o cliente escolheu. Também pode ser um de manhã e outro à tarde ou à noite.
+> - **⏱️ Hora extra**: cada hora a mais no dia (um horário a mais), por pet: 🐶 + R$ 80, 🐱 + R$ 70 (editável). O site mostra a conta (90 + 80 = 170) e avisa que **depende da agenda**.
+> - **Painel**: o pedido mostra "Diária" e "Hora extra" separadas. Em **Formar equipe e aceitar**, o interruptor "Aceitar a hora extra": desmarcado, você escolhe os 2 horários que ficam, o valor cai para a diária e o cliente é avisado.
+> - **Preços** no painel: Diária do cão/gato, diária festiva, horas que a diária cobre e hora extra. O exemplo mostra o que o cliente vê no site.
+> - **Pedido mais rápido**: 1 horário já basta (o valor é o mesmo da diária: serve para o pedido avulso de 1 hora). O cartão **⏱️ Hora extra** fica sempre à vista: um toque no **+** põe 1 hora colada no último horário, se a agenda tiver ("Peça já no pedido: quanto antes, mais fácil de encaixar"). Os extras (saída, itens, banho) ficam recolhidos.
+> - **⚡ Última hora sem taxa**: pedido para hoje ou amanhã sai pelo mesmo valor, se tiver horário livre. A antecedência mínima de fábrica passou de 1 dia para 0 (dá para mudar em Preços › Regras). O painel marca "⚡ Pedido de última hora".
+> - **Cuidadores de animais**: no site e no painel, "profissionais" virou "cuidadores de animais".
+> - **🐾 Patinhas antes da lojinha abrir**: enquanto a lojinha não tem produtos, o cliente já ganha patinhas em todo cuidado pago. Na conta dele aparece "Suas Patinhas já estão sendo guardadas", e a Lojinha mostra "abre em breve".
+
+> **Versão 5.2** (detalhes em CHECKLIST-v5-2.md): **📣 Captação** (Administrador › Clientes › Captação)
 > - **🔎 Lugares**: busca no mapa aberto (OpenStreetMap, grátis) pet shops, veterinários, banho e tosa, hotel/creche, cachorródromos e condomínios dos bairros atendidos. Cada lugar ganha uma nota (tipo, celular público, site/Instagram, clientes seus por perto) e o botão de WhatsApp com a proposta de parceria (só para celular público de empresa).
 > - **🗺️ Parceiros**: mapa e funil (novo → contatado → visitado → parceiro), anotações e próximo contato.
 > - **🌐 Grupos e redes**: acha grupos públicos do Facebook, perfis do Instagram e links de grupos de WhatsApp do bairro, maiores primeiro. Você entra e posta **na mão** (o Facebook tirou a ligação de apps com grupos em 2024). Cada grupo ganha um link próprio e o texto pronto para postar; o painel conta cliques e cadastros de cada grupo. Precisa de uma chave grátis (Tavily, 1.000 buscas/mês, sem cartão) em `PET_BUSCA_CHAVE` no Render.

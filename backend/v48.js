@@ -49,7 +49,7 @@ module.exports = function (c, extra) {
     return { total: calc.total, visitas: calc.visitas, valor_visita: calc.valor_visita, plano: calc.plano, recorrencia: calc.recorrencia, horario: calc.horario,
       datas: calc.datas, primeiro: calc.datas[0], ultimo: calc.datas[calc.datas.length - 1],
       profissionais: C ? C.grupo.profissionais : 1, faixas: C ? C.faixas : null, grupo: C ? C.grupo.nome : null,
-      extras: C ? { saida: C.valor_saida, itens: C.valor_itens, banho: C.valor_banho } : null, festivos: (C || S || {}).dias_festivos || [] };
+      extras: C ? { saida: C.valor_saida, itens: C.valor_itens, banho: C.valor_banho } : null, diaria: C ? { horas: C.horas_incluidas, valor: C.valor_diarias, horas_extras_dia: C.horas_extras_dia, valor_extras: C.valor_horas_extras, dias: [...new Set((C.agenda || []).map((x) => x.data))].length } : null, festivos: (C || S || {}).dias_festivos || [] };
   }
   async function conflitos(calc, ids, ignorar, clienteId) {
     const ag = ((calc.casa || calc.passeio || {}).agenda) || []; const e = ids.filter(Boolean).map(Number);
@@ -64,7 +64,7 @@ module.exports = function (c, extra) {
     const EX = P.extras || Precos.PADRAO.extras || {};
     res.json({
       casa: { ativo: K.ativo !== false, horas: K.horas || [], periodos: (K.periodos || []).map((x) => ({ id: x.id, nome: x.nome, dias: x.dias })), chegada: K.chegada || { de: '06:00', ate: '22:00' },
-        visitas_dia: K.visitas_dia || { min: 1, max: 3 }, saida_cao: (K.saida_cao || {}).ativo !== false ? Number((K.saida_cao || {}).valor || 0) : null, valor_hora: K.valor_hora || {}, max_pets: Number(K.max_pets) || 5 },
+        visitas_dia: K.visitas_dia || { min: 1, max: 3 }, saida_cao: (K.saida_cao || {}).ativo !== false ? Number((K.saida_cao || {}).valor || 0) : null, valor_dia: K.valor_dia || K.valor_hora || {}, valor_hora_extra: K.valor_hora_extra || {}, horas_incluidas: Number(K.horas_incluidas) || 2, max_pets: Number(K.max_pets) || 5 },
       passeio: { ativo: PS.ativo !== false, horas: PS.horas || [], periodos: (PS.periodos_dia || []).map((x) => ({ id: x.id, nome: x.nome, hora: x.hora })), semanas: PS.semanas || [], valor_hora: PS.valor_hora, max_caes: Number(PS.max_caes) || 3 },
       itens: (EX.itens_nossos || {}).ativo === false ? null : { cao: Number((EX.itens_nossos || {}).valor_cao || 0), gato: Number((EX.itens_nossos || {}).valor_gato || 0) },
       banho: (EX.banho || {}).ativo === true && Number((EX.banho || {}).valor) > 0 ? Number(EX.banho.valor) : null,

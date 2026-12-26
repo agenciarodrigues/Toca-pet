@@ -796,3 +796,9 @@ html[data-modo=admin] .barra{ box-shadow:inset 0 -3px 0 #FFC94A; }
 .cp-aviso p{ margin:6px 0 0; color:var(--tinta2); font-size:14px; }
 .cp-plat{ flex:none; width:46px; height:46px; border-radius:50%; background:var(--areia); display:flex; align-items:center; justify-content:center; font-size:22px; }
 .cp-trecho{ margin:0; font-size:13.5px; color:var(--tinta2); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+/* (v5.3) diária + hora extra */
+.ped-extra{ display:inline-block; background:color-mix(in srgb, #FFD45C 35%, transparent); border-radius:10px; padding:4px 8px; }
+.ped-extra i{ font-style:normal; font-size:13px; opacity:.9; }
+.he-box{ background:color-mix(in srgb, #FFD45C 18%, var(--cartao)); border:1px solid color-mix(in srgb, #FFD45C 55%, transparent); margin:0; }
+.he-box .chips{ margin-top:6px; }
+.preco-diaria{ border:1.5px solid var(--linha); margin-top:4px; }
