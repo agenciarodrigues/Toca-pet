@@ -8,7 +8,7 @@ const SITE = {
   },
   inicio: {
     selo: 'Pet sitting de alto padrão · São Paulo',
-    titulo: 'Eles ficam em casa.', titulo2: 'A gente cuida de tudo.',
+    titulo: 'Eles ficam em casa.', titulo2: 'Nós cuidamos de tudo.',
     texto: 'Cuidadores fixos, visitas com hora marcada e relatório com foto. Seu cão ou gato na rotina dele, com padrão de hotel cinco estrelas.',
     botao: 'Criar minha conta', botao2: 'Como funciona', foto: null
   },
@@ -16,7 +16,7 @@ const SITE = {
   casal: { titulo: 'Um casal, dois especialistas.', texto: 'Ele cuida de cães e gatos; ela é especialista em gatos. O seu pet sempre conhece quem chega.', foto: null },
   quem_somos: {
     titulo: 'Quem somos', subtitulo: 'Um casal apaixonado por bichos, cuidando do seu como se fosse nosso.',
-    historia: 'A gente começou cuidando dos pets da família e dos amigos. Virou missão: deixar o seu cão ou gato feliz na própria casa, na rotina dele, enquanto você viaja ou trabalha tranquilo.\n\nCada visita tem hora marcada, carinho sem pressa e um relatório com fotos para você acompanhar de onde estiver.',
+    historia: 'Começamos cuidando dos pets da família e dos amigos. Virou missão: deixar o seu cão ou gato feliz na própria casa, na rotina dele, enquanto você viaja ou trabalha tranquilo.\n\nCada visita tem hora marcada, carinho sem pressa e um relatório com fotos para você acompanhar de onde estiver.',
     foto: null, frase_destaque: 'Seu pet em casa, no colo de quem ama bicho.',
     valores: [
       { icone: '💛', titulo: 'Carinho sem pressa', texto: 'O tempo da visita é do seu pet.' },
@@ -30,7 +30,7 @@ const SITE = {
     titulo: 'Simples como deve ser.', subtitulo: 'Três passos.',
     itens: [
       { titulo: 'Crie sua conta', texto: 'Em um minuto. Depois, o perfil completo do seu pet.' },
-      { titulo: 'A gente se conhece', texto: 'Uma visita de apresentação para conhecer o pet, a casa e combinar a chave.' },
+      { titulo: 'Visita de apresentação', texto: 'Uma visita de apresentação para conhecer o pet, a casa e combinar a chave.' },
       { titulo: 'Escolha os dias', texto: 'Monte o cuidado do seu jeito e acompanhe cada visita pelo celular.' }
     ]
   },
@@ -45,18 +45,18 @@ const SITE = {
     ]
   },
   planos_chamada: { titulo: 'Todos os pets da casa, como família.', texto: 'O valor é uma diária por pet ({diaria_cao} por cão, {diaria_gato} por gato), com até {horas} horas de cuidado por dia. Do Individual ao Grande Família, com dois cuidadores de animais a partir de 4 pets. O preço aparece na hora, quando você monta o cuidado.' },
-  depoimentos_titulo: 'Quem já deixou o pet com a gente',
+  depoimentos_titulo: 'Quem já confiou o pet a nós',
   faq: [
     { pergunta: 'Como funciona a chave da casa?', resposta: 'Combinamos tudo na visita de apresentação: chave entregue em mãos, portaria ou fechadura com senha. Você escolhe.' },
     { pergunta: 'O que acontece em cada visita?', resposta: 'Comida e água frescas, limpeza (caixinha ou xixi), passeio ou brincadeira, carinho e um relatório com foto no seu celular.' },
-    { pergunta: 'E se o meu pet precisar de veterinário?', resposta: 'A gente avisa você na hora e segue o que estiver no perfil do pet: veterinário de confiança e o limite de gasto que você deixou.' },
+    { pergunta: 'E se o meu pet precisar de veterinário?', resposta: 'Avisamos você na hora e segue o que estiver no perfil do pet: veterinário de confiança e o limite de gasto que você deixou.' },
     { pergunta: 'Vocês fazem só passeio?', resposta: 'Fazemos! Para cães, tem a aba Só passeio: valor por hora de saída, de 1 a 4 saídas por dia, quantas vezes por semana você quiser. É à parte do cuidado em casa.' },
     { pergunta: 'Vocês dão banho?', resposta: 'Banho de pet shop, não. O nosso trabalho é o cuidado em casa: comida, água, limpeza, passeio, brincadeira, remédio e companhia.' },
     { pergunta: 'Como funciona o preço?', resposta: 'É uma diária por pet: {diaria_cao} por cão e {diaria_gato} por gato. Cada diária dá direito a até {horas} horas de cuidado no dia (horários de 1 hora). De preferência, os horários seguidos (ex.: 9h e 10h); se preferir, um de manhã e outro à tarde ou à noite. Precisa só de 1 hora, num dia avulso ou de última hora? Pode pedir: o valor é o mesmo da diária. Todos os pets da casa entram juntos, como família: 2 pets é o Plano Irmãos, 3 o Amigos, 4 o Família e 5 o Grande Família (a partir de 4 pets vão dois cuidadores de animais). Em feriados e datas festivas a diária muda, e o site já mostra na conta.' },
-    { pergunta: 'E se eu precisar de mais tempo? (hora extra)', resposta: 'Peça já no pedido: cada hora a mais no dia é a hora extra, por pet ({extra_cao} por cão, {extra_gato} por gato). Ex.: 1 cão, {horas_mais_1} horas no dia = diária {diaria_cao} + 1 hora extra {extra_cao}. A hora extra depende da nossa agenda: a gente confere e confirma no app. Se não couber, avisamos e você paga só a diária.' },
+    { pergunta: 'E se eu precisar de mais tempo? (hora extra)', resposta: 'Peça já no pedido: cada hora a mais no dia é a hora extra, por pet ({extra_cao} por cão, {extra_gato} por gato). Ex.: 1 cão, {horas_mais_1} horas no dia = diária {diaria_cao} + 1 hora extra {extra_cao}. A hora extra depende da nossa agenda: conferimos e confirmamos pelo app. Se não couber, avisamos e você paga só a diária.' },
     { pergunta: 'Dá para pedir de última hora?', resposta: 'Dá, se tiver horário livre na agenda (o site mostra ao vivo). Pedido de última hora costuma ser mais caro, mas aqui é promoção: o valor é o mesmo da diária, mesmo que seja só 1 hora.' },
-    { pergunta: 'Vocês levam brinquedos e coleira?', resposta: 'A gente usa tudo o que é do seu pet: brinquedos, coleira, caminha e produtos. É mais seguro para a saúde dele. Se você quiser que a gente leve os nossos, é cobrado por item.' },
-    { pergunta: 'Quem vai cuidar do meu pet?', resposta: 'Assim que você faz o pedido, a gente confere a agenda e confirma. Aí aparece no site quem vai até a sua casa, com foto.' },
+    { pergunta: 'Vocês levam brinquedos e coleira?', resposta: 'Usamos tudo o que é do seu pet: brinquedos, coleira, caminha e produtos. É mais seguro para a saúde dele. Se você preferir que levemos os nossos, é cobrado por item.' },
+    { pergunta: 'Quem vai cuidar do meu pet?', resposta: 'Assim que você faz o pedido, conferimos a agenda e confirmamos. Aí aparece no site quem vai até a sua casa, com foto.' },
     { pergunta: 'Posso cancelar?', resposta: 'Pode. O cancelamento é grátis até 48 horas antes da primeira visita.' }
   ],
   contato: { whatsapp: '', numeros: [{ nome: 'TuTu', numero: '(11) 94044-0572' }, { nome: 'Carina', numero: '(11) 94902-1003' }], telefone: '', horario: '', instagram: '', tiktok: '', email: '', cidade: 'São Paulo · SP', rodape: 'Cuidado com cães e gatos na casa deles.' },

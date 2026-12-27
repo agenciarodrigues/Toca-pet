@@ -802,3 +802,9 @@ html[data-modo=admin] .barra{ box-shadow:inset 0 -3px 0 #FFC94A; }
 .he-box{ background:color-mix(in srgb, #FFD45C 18%, var(--cartao)); border:1px solid color-mix(in srgb, #FFD45C 55%, transparent); margin:0; }
 .he-box .chips{ margin-top:6px; }
 .preco-diaria{ border:1.5px solid var(--linha); margin-top:4px; }
+/* (v5.5) 💲 Valores */
+.vl-bloco h2, .vl-previa h2{ margin:0 0 4px; font-size:19px; }
+.vl-in{ display:flex; align-items:center; gap:8px; } .vl-in i{ font-style:normal; font-weight:700; color:var(--tinta2); } .vl-in input{ font-size:22px; font-weight:700; }
+.vl-chat{ display:grid; gap:8px; margin:6px 0 12px; } .vl-chat p{ margin:0; padding:8px 12px; border-radius:16px 16px 16px 5px; background:color-mix(in srgb, #FFD45C 30%, var(--cartao)); max-width:92%; font-size:14.5px; line-height:1.4; }
+.vl-chat p.g{ justify-self:end; border-radius:16px 16px 5px 16px; background:color-mix(in srgb, #9ED9A8 35%, var(--cartao)); } .vl-chat small{ display:block; font-weight:700; font-size:11.5px; opacity:.85; }
+.vl-tab{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:4px; } .vl-tab span{ padding:6px 12px; border-radius:999px; border:1px solid var(--linha); font-size:14px; } .vl-tab span.top{ background:#FFC94A; color:#2B1B12; border-color:#FFC94A; }

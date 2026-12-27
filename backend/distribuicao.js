@@ -1,8 +1,9 @@
 // (v4) Para quem cai cada pedido: só cães → quem cuida de cães (TuTu), só gatos → Carina, cão + gato → TuTu,
 // 4 ou 5 pets → os dois. Tudo trocável no painel (Perfis › Distribuição) e na hora de aceitar o pedido.
 'use strict';
-module.exports = function ({ db, cfg }) {
-  async function equipeAtiva() { return db.all("SELECT id, nome, papel, especialidade, cor, foto, so_perfil FROM equipe WHERE ativo ORDER BY CASE papel WHEN 'dono' THEN 0 ELSE 1 END, id"); }
+module.exports = function ({ db, cfg, tutuId }) {
+  // (v5.5) com o Administrador separado, ele não cuida de pet: só o TuTu, a Carina e a equipe entram na distribuição
+  async function equipeAtiva() { return db.all(`SELECT id, nome, papel, especialidade, cor, foto, so_perfil FROM equipe WHERE ativo ${tutuId && tutuId() ? "AND papel<>'dono'" : ''} ORDER BY CASE papel WHEN 'dono' THEN 0 ELSE 1 END, id`); }
   async function regras() {
     const eq = await equipeAtiva(); const R = await cfg('distribuicao') || {};
     const ok = (id) => (id && eq.some((e) => e.id === Number(id)) ? Number(id) : null);

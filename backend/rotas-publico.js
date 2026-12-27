@@ -36,7 +36,7 @@ module.exports = function (c) {
   app.post('/api/publico/espera', h(async (req, res) => {
     const b = req.body || {};
     const tel = telefoneBR(b.telefone), email = String(b.email || '').trim();
-    if (!tel && !emailOk(email)) throw erro(400, 'Deixe um WhatsApp ou e-mail para a gente te avisar.');
+    if (!tel && !emailOk(email)) throw erro(400, 'Deixe um WhatsApp ou e-mail para avisarmos você.');
     await db.run('INSERT INTO lista_espera (nome, telefone, email, bairro, cep, mensagem) VALUES (?,?,?,?,?,?)', [txt(b.nome, 80), tel, emailOk(email) ? email : null, txt(b.bairro, 80), so(b.cep).slice(0, 8) || null, txt(b.mensagem, 500)]);
     res.json({ ok: true });
   }));

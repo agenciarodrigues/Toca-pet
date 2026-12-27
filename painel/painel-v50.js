@@ -52,7 +52,7 @@
     const fotoDe = (e) => (P.fotoV ? P.fotoV(e, 96) : P.ava(e.nome, e.foto));
     const f = P.folha('Quem está usando?', `<div class="perfis-grade">
         ${bola('principal', '<span class="admin-ico" aria-hidden="true">🛠</span>', ehAdmin() && c.pedidos ? `<i class="bol">${c.pedidos}</i>` : '', 'Administrador', pin ? '🔒 pedidos, escalas e tudo' : 'pedidos, escalas e tudo', '#FFC94A')}
-        ${bola('meu', fotoDe(d.dono), '', nome1(d.dono.nome), 'o meu trabalho' + (pin && d.atual !== 'meu' ? ' · 🔒' : ''), d.dono.cor)}
+        ${d.separado ? '' : bola('meu', fotoDe(d.dono), '', nome1(d.dono.nome), 'o meu trabalho' + (pin && d.atual !== 'meu' ? ' · 🔒' : ''), d.dono.cor)}
         ${d.perfis.map((e) => bola(String(e.id), fotoDe(e), '', nome1(e.nome), 'o trabalho ' + (/a$/i.test(nome1(e.nome)) ? 'dela' : 'dele') + (pin && d.atual !== String(e.id) ? ' · 🔒' : ''), e.cor)).join('')}</div>
       <div id="nf-pin"></div>
       <div class="nf-acoes"><button type="button" class="bt claro nf-gerenciar">✏️ Gerenciar perfis</button></div><p class="nf-dica escondido">Toque no perfil para trocar a foto, a frase e a página no site.</p>
@@ -93,7 +93,10 @@
     const q = document.querySelector('.quem-usa'); if (!q) return r;
     q.classList.add('netflix');
     const pr = q.querySelector('[data-quem="principal"]');
-    if (pr) {
+    if (pr && P.eu && P.eu.admin_separado) {   // (v5.5) o TuTu já é um perfil próprio: só ajeita a bolinha do Administrador
+      const ava = pr.querySelector('.foto-v, .ava'); if (ava) ava.outerHTML = '<span class="admin-ico" aria-hidden="true">🛠</span>';
+      pr.querySelector('b').textContent = 'Administrador'; const ps = pr.querySelector('small'); if (ps) ps.textContent = 'pedidos, escalas e tudo' + (P.eu.pin_definido ? ' · PIN' : ''); pr.style.setProperty('--pf', '#FFC94A');
+    } else if (pr) {
       const tutu = pr.cloneNode(true); tutu.dataset.quem = 'meu'; const s = tutu.querySelector('small'); if (s) s.textContent = 'o meu trabalho';
       const ava = pr.querySelector('.foto-v, .ava'); if (ava) ava.outerHTML = '<span class="admin-ico" aria-hidden="true">🛠</span>';
       pr.querySelector('b').textContent = 'Administrador'; const ps = pr.querySelector('small'); if (ps) ps.textContent = 'pedidos, escalas e tudo' + (P.eu && P.eu.pin_definido ? ' · PIN' : '');

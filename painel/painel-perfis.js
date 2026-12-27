@@ -56,7 +56,7 @@
     const fundo = document.createElement('div'); fundo.className = 'folha-fundo quem-usa';
     fundo.innerHTML = `<div class="folha" role="dialog" aria-modal="true" aria-label="Quem vai usar este celular?"><div class="folha-cab"><h2>Quem vai usar este celular?</h2></div><div class="folha-corpo">
       <div class="perfis-grade"><button class="perfil-op" data-quem="principal" style="--pf:${esc(P.eu.cor || '#FF8A3D')}">${P.ava(P.eu.nome, P.eu.foto)}<b>${esc(nome1(P.eu.nome))}</b><small>perfil principal${P.eu.pin_definido ? ' · PIN' : ''}</small></button>
-      ${outros.map((e) => `<button class="perfil-op" data-quem="${e.id}" style="--pf:${esc(e.cor || '#9B7BD8')}">${P.ava(e.nome, e.foto)}<b>${esc(nome1(e.nome))}</b><small>o trabalho dela</small></button>`).join('')}</div>
+      ${outros.map((e) => `<button class="perfil-op" data-quem="${e.id}" style="--pf:${esc(e.cor || '#9B7BD8')}">${P.ava(e.nome, e.foto)}<b>${esc(nome1(e.nome))}</b><small>o trabalho ${/a$/i.test(nome1(e.nome)) ? 'dela' : 'dele'}</small></button>`).join('')}</div>
       <div id="quem-pin"></div></div></div>`;
     document.body.appendChild(fundo);
     fundo.addEventListener('click', async (ev) => {

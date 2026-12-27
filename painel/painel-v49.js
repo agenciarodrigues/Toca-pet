@@ -169,7 +169,7 @@
   const cartaoProx = (v) => { const dt = new Date(v.data + 'T12:00:00'); return `<button type="button" class="nf-card mini" data-nf-visita="${v.id}"><span class="nf-capa dia"><b>${dt.getDate()}</b><small>${DSEM[dt.getDay()]} · ${esc(v.inicio)}</small></span><span class="nf-legenda"><b>${esc(nome1(v.cliente))}</b></span></button>`; };
   const cartaoPedido = (k) => `<button type="button" class="nf-card pedido" data-nf-ir="pedidos"><span class="nf-capa ped">${P.ava(k.cliente, k.cliente_foto)}<i class="nf-st">${k.plano === 'passeio' ? 'Passeio' : 'Em casa'}</i></span><span class="nf-legenda"><b>${esc(nome1(k.cliente))}</b><small>a partir de ${esc(P.dataBR ? P.dataBR(k.inicio) : k.inicio)}${k.valor_total ? ' · ' + (P.brl0 ? P.brl0(k.valor_total) : k.valor_total) : ''}</small></span></button>`;
   const ATALHOS = [['agenda', '🗓️', 'Agenda', '#FF8A3D,#FFC94A'], ['clientes', '🏡', 'Clientes', '#9B7BD8,#E85D75'], ['visitas', '🐾', 'Visitas de hoje', '#2FA37A,#7BD3A8'], ['diario', '📸', 'Diário', '#4C9BE8,#9AD0FF'],
-    ['financeiro', '💰', 'Dinheiro', '#C9A227,#FFE08A'], ['galeria', '🖼️', 'Galeria do site', '#E85D75,#FFB4C0'], ['site', '🌐', 'Editar o site', '#7A5C48,#D9B79A'], ['meuperfil', '👤', 'Meu perfil', '#FF8A3D,#E85D75'],
+    ['financeiro', '💰', 'Dinheiro', '#C9A227,#FFE08A'], ['valores', '💲', 'Valores', '#FFC94A,#FF8A3D'], ['galeria', '🖼️', 'Galeria do site', '#E85D75,#FFB4C0'], ['site', '🌐', 'Editar o site', '#7A5C48,#D9B79A'], ['meuperfil', '👤', 'Meu perfil', '#FF8A3D,#E85D75'],
     ['equipe', '👥', 'Perfis e equipe', '#4C9BE8,#9B7BD8'], ['ponto', '⏱️', 'Folha de ponto', '#2FA37A,#4C9BE8'], ['termos', '📜', 'Termo de uso', '#9B7BD8,#CDB8FF']];
   async function montarNetflix(el) {
     if (!el.isConnected || el.querySelector('.nf')) return;

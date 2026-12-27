@@ -23,7 +23,7 @@ const Pix = require('./pix');
 const Bairros = require('./bairros');
 const Padrao = require('./conteudo-padrao');
 
-const VERSAO = '5.4.0';
+const VERSAO = '5.5.0';
 const JWT_SECRET = process.env.JWT_SECRET || '';
 if (JWT_SECRET.length < 16) { console.error('❌ Falta a variável JWT_SECRET (texto longo e secreto, 16+ letras).'); process.exit(1); }
 const CHAVE_CRIPTO = crypto.createHash('sha256').update(String(process.env.CRIPTO_CHAVE || ('pet:' + JWT_SECRET))).digest();
@@ -142,6 +142,69 @@ async function atualizarV43() {
   await salvarCfg('escala', v); CACHE_CFG.clear();
 }
 // (v5.3) a diária: o preço do cão (R$ 90) cobre 2 horas por dia. Grava a troca de "valor_hora" para "valor_dia" e os textos de fábrica novos.
+// (v5.5) 🛠 Administrador separado do TuTu: o login principal vira só "Administrador" (a empresa) e o TuTu ganha um perfil
+// próprio, igual ao da Carina, levando a foto, a bio, a página no site e o trabalho dele (visitas, pedidos, diário, folgas).
+let TUTU_ID = null;
+async function atualizarV55() {
+  const m = await db.get("SELECT valor FROM config WHERE chave='migracoes'"); const feitas = (m && m.valor) || {};
+  if (feitas.v55_admin_separado) TUTU_ID = Number(feitas.v55_admin_separado.tutu_id) || null;
+  const d = feitas.v55_admin_separado ? null : await db.get("SELECT * FROM equipe WHERE papel='dono' ORDER BY id LIMIT 1");
+  const pessoal = !!d && (d.nome !== 'Administrador' || d.foto || d.bio || d.bio_caes || d.bio_gatos || d.frase || d.slug);
+  let novo = TUTU_ID;
+  if (pessoal) {
+    await db.tx(async (t) => {
+      const email = `perfil-${String(d.nome || 'tutu').toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').slice(0, 12) || 'tutu'}-${Date.now().toString(36)}@perfil.local`;
+      await t.run('UPDATE equipe SET slug=NULL WHERE id=?', [d.id]);   // o endereço da página (#/equipe/tutu) passa para o perfil dele
+      const r = await t.get(`INSERT INTO equipe (nome, email, telefone, senha_hash, papel, especialidade, foto, cor, bio, bio_caes, bio_gatos, frase, so_perfil, ativo, slug, pagina, foto_origem, em_servico, lat, lng, local_em, ultimo_acesso)
+        VALUES (?,?,?,?, 'cuidador', ?,?,?,?,?,?,?, TRUE, TRUE, ?, ?::jsonb, ?, ?, ?, ?, ?, ?) RETURNING id`,
+        [d.nome === 'Administrador' ? 'TuTu' : d.nome, email, d.telefone, await bcrypt.hash(senhaProvisoria() + senhaProvisoria(), 10), d.especialidade || 'ambos', d.foto, d.cor, d.bio, d.bio_caes, d.bio_gatos, d.frase,
+          d.slug, JSON.stringify(d.pagina || {}), d.foto_origem, !!d.em_servico, d.lat, d.lng, d.local_em, d.ultimo_acesso]);
+      novo = r.id;
+      for (const [tab, col] of [['contratos', 'cuidador_id'], ['contratos', 'cuidador2_id'], ['visitas', 'cuidador_id'], ['visitas', 'cuidador2_id'], ['escala_bloqueios', 'cuidador_id'], ['diario', 'equipe_id']])
+        await t.run(`UPDATE ${tab} SET ${col}=? WHERE ${col}=?`, [novo, d.id]).catch((e) => { if (!/does not exist/.test(e.message)) throw e; });
+      await t.run("UPDATE arquivos SET dono_id=? WHERE dono_tipo='equipe' AND dono_id=?", [novo, d.id]);
+      await t.run("UPDATE equipe SET nome='Administrador', foto=NULL, bio=NULL, bio_caes=NULL, bio_gatos=NULL, frase=NULL, pagina='{}'::jsonb, foto_origem=NULL, cor='#FFC94A', em_servico=FALSE, lat=NULL, lng=NULL, local_em=NULL WHERE id=?", [d.id]);
+      const dist = await t.get("SELECT valor FROM config WHERE chave='distribuicao'");
+      if (dist && dist.valor) { const v = dist.valor; const tr = (x) => (Number(x) === d.id ? novo : x); for (const k of ['caes', 'gatos', 'misto']) if (k in v) v[k] = tr(v[k]); if (Array.isArray(v.dupla)) v.dupla = v.dupla.map(tr);
+        await t.run("UPDATE config SET valor=?::jsonb WHERE chave='distribuicao'", [JSON.stringify(v)]); }
+    });
+  }
+  if (!feitas.v55_admin_separado && d) feitas.v55_admin_separado = { em: new Date().toISOString(), tutu_id: novo };
+  // (v5.5) valores novos que o TuTu passou (26/12/2026): diária cão R$ 100, gato R$ 90; hora extra cão R$ 80, gato R$ 70 (por animal). Uma vez só: depois, vale o que ele mudar no painel.
+  if (!feitas.v55_precos) {
+    const pl = await db.get("SELECT valor FROM config WHERE chave='planos'");
+    if (pl && pl.valor && pl.valor.casa) { const K = Precos.casaNova(pl.valor.casa); const F = K.valor_dia_festivo || {};
+      K.valor_dia = { cao: 100, gato: 90 }; K.valor_hora_extra = { cao: 80, gato: 70 };
+      K.valor_dia_festivo = { cao: Math.max(Number(F.cao) || 0, 120), gato: Math.max(Number(F.gato) || 0, 110) }; await salvarCfg('planos', pl.valor); }
+    feitas.v55_precos = new Date().toISOString();
+  }
+  // (v5.5) textos de fábrica sem tanto "a gente": troca só o que ainda está igual ao texto de fábrica antigo (o que você editou fica)
+  try {
+    const ANT = require('./textos-antigos-v54.json');
+    const troca = (atual, velho, novo) => {
+      if (typeof atual === 'string') return atual === velho && typeof novo === 'string' ? novo : atual;
+      if (Array.isArray(atual) && Array.isArray(velho) && Array.isArray(novo)) {
+        if (atual.some((x) => x && typeof x === 'object' && 'pergunta' in x)) return atual.map((x) => { if (!x || !x.pergunta) return x; const v = velho.find((y) => y && y.pergunta === x.pergunta), n = novo.find((y) => y && y.pergunta === x.pergunta); return v && n ? troca(x, v, n) : x; });
+        return atual.length === velho.length && velho.length === novo.length ? atual.map((x, i) => troca(x, velho[i], novo[i])) : atual;
+      }
+      if (atual && typeof atual === 'object' && velho && typeof velho === 'object' && novo && typeof novo === 'object') { const o = { ...atual }; for (const k of Object.keys(o)) if (k in velho && k in novo) o[k] = troca(o[k], velho[k], novo[k]); return o; }
+      return atual;
+    };
+    for (const [chave, velho, novo] of [['site', ANT.site, Padrao.SITE], ['planos', ANT.planos, Precos.PADRAO]]) {
+      const r = await db.get('SELECT valor FROM config WHERE chave=?', [chave]); if (!r || !r.valor) continue;
+      const v2 = troca(r.valor, velho, novo); if (JSON.stringify(v2) !== JSON.stringify(r.valor)) await salvarCfg(chave, v2);
+    }
+    // termo de uso salvo no painel: troca só as frases de fábrica com "a gente" (a versão não muda: é correção de texto)
+    const TR = [["'O que a gente faz'", "'O que fazemos'"], ['O que a gente faz', 'O que fazemos'], ['quando acontecer, a gente avisa.', 'quando acontecer, avisamos.'], ['Você recebe um aviso quando a gente chega e quando sai', 'Você recebe um aviso na chegada e na saída'],
+      ['conte para a gente antes.', 'conte antes para a equipe.'], ['• Mudanças no cuidado: fale com a gente pela Conversa ou pelo WhatsApp.', '• Mudanças no cuidado: chame na Conversa ou no WhatsApp.'], ['• Dúvidas? Fale com a gente pela Conversa do site ou pelo WhatsApp.', '• Dúvidas? Fale conosco pela Conversa do site ou pelo WhatsApp.']];
+    const tu = await db.get("SELECT valor FROM config WHERE chave='termos_uso'");
+    if (tu && tu.valor) { let j2 = JSON.stringify(tu.valor); const antes = j2; for (const [x, y] of TR) j2 = j2.split(x).join(y); if (j2 !== antes) await salvarCfg('termos_uso', JSON.parse(j2)); }
+  } catch (e) { console.error('textos v5.5:', e.message); }
+  await db.run("INSERT INTO config (chave, valor) VALUES ('migracoes', ?) ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, atualizado_em=NOW()", [JSON.stringify(feitas)]);
+  TUTU_ID = novo; CACHE_CFG.clear();
+  if (d) await db.run("INSERT INTO auditoria (quem, quem_id, acao, detalhe) VALUES ('Sistema', NULL, 'Separou o Administrador do perfil do TuTu', ?)", [novo ? 'perfil #' + novo : 'sem dados pessoais']).catch(() => {});
+}
+const tutuId = () => TUTU_ID;
 async function atualizarV53() {
   const r = await db.get("SELECT valor FROM config WHERE chave='planos'");
   if (r && r.valor && r.valor.casa && (r.valor.casa.valor_hora || r.valor.casa.hora_extra_visita_longa !== undefined)) { Precos.casaNova(r.valor.casa); await salvarCfg('planos', r.valor); }
@@ -203,7 +266,7 @@ const autenticar = (tipo) => h(async (req, res, next) => {
   req.usuario = { t: p.t, id: p.id, nome: c.nome, papel: c.papel };
   // (v4.6) perfil da Carina no login do TuTu: age como ela (ponto, rotina e localização vão para ela) e só vê o trabalho dela
   if (p.t === 'equipe' && p.pf) {
-    const k = Number(p.pf) === Number(p.id) ? { id: Number(p.id), nome: c.nome } : await perfilAtivo(p.pf);   // (v5.0) pf = o próprio dono: o perfil de trabalho do TuTu
+    const k = Number(p.pf) === Number(p.id) ? (TUTU_ID ? await perfilAtivo(TUTU_ID) : { id: Number(p.id), nome: c.nome }) : await perfilAtivo(p.pf);   // (v5.0) pf = o próprio dono: o trabalho do TuTu (v5.5: o perfil próprio dele)
     if (!k || c.papel === 'freelancer') return res.status(401).json({ erro: 'Entre na sua conta de novo.' });
     req.usuario = { t: p.t, id: k.id, nome: k.nome, papel: 'perfil', dono_id: p.id, s: p.s || 0 };
     const r = await limiteFreela(req); if (r) return res.json(r);
@@ -403,11 +466,11 @@ async function renovarCiclos() {
 }
 
 // ---------------------------------------------------------------- rotas
-const Distribuicao = require('./distribuicao')({ db, cfg });
+const Distribuicao = require('./distribuicao')({ db, cfg, tutuId });
 const Escala = require('./escala')({ db, cfg });
 const Ponto = require('./ponto')({ app, db, cfg, salvarCfg, h, erro, txt, auth: autenticar('equipe'), authCli: autenticar('cliente'), cifrar, decifrar, auditar });
 const avisar = Ponto.avisar; const janelasHoje = Ponto.janelasHoje;
-const ctx = { avisar, janelasHoje, app, db, h, erro, so, txt, ipDe, cifrar, decifrar, senhaProvisoria, validarCPF, telefoneBR, emailOk, auditar, cfg, salvarCfg,
+const ctx = { tutuId, avisar, janelasHoje, app, db, h, erro, so, txt, ipDe, cifrar, decifrar, senhaProvisoria, validarCPF, telefoneBR, emailOk, auditar, cfg, salvarCfg,
   assinar, autenticar, somenteDono, somenteAdminMapa, semLocalEquipe, travaLogin, esquecerSessao, guardarArquivo, buscarCep, localizarCliente, bairroAtendido, recarregarBairros, geocodificar, cobrancaPix,
   criarCiclo, Precos, Pix, Bairros, bcrypt, VERSAO, Distribuicao, Escala };
 app.get('/api/health', (req, res) => res.json({ ok: true, servico: 'Pet sitter API', versao: VERSAO }));
@@ -421,7 +484,7 @@ require('./recibo')({ app, db, cfg, h, erro, auth: autenticar('equipe'), authCli
   urlSite: async () => { const G = await cfg('geral'); const u = String((G || {}).site_url || '').trim(); return /^https:\/\/[^\s<>"']+$/i.test(u) ? u : 'https://toca-pet.pages.dev'; } });
 const Ponte = require('./ponte-rodrigues')({ app, db, h, erro, txt, auth: autenticar('equipe'), somenteDono, auditar, avisar, assinar, Bairros, guardarArquivo });   // (v4.7) ponte com o Grupo Rodrigues Freelancers
 ctx.Ponte = Ponte;
-const Rotina = require('./rotina')({ app, db, cfg, salvarCfg, h, erro, txt, somenteAdminMapa, janelasHoje, auth: autenticar('equipe'), authCli: autenticar('cliente'), avisar, auditar });
+const Rotina = require('./rotina')({ tutuId, app, db, cfg, salvarCfg, h, erro, txt, somenteAdminMapa, janelasHoje, auth: autenticar('equipe'), authCli: autenticar('cliente'), avisar, auditar });
 require('./diario')({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth: autenticar('equipe'), authCli: autenticar('cliente'), guardarArquivo, auditar });
 // (v4.8) termo de uso com aceite + fluxo simples (ajustar pedido, visita numa tela só, galeria do site)
 ctx.Termos = require('./termos')({ app, db, cfg, salvarCfg, h, erro, txt, auth: autenticar('equipe'), authCli: autenticar('cliente'), auditar });
@@ -470,6 +533,7 @@ async function iniciar() {
   await atualizarV41().catch((e) => console.error('v4.1:', e.message));
   await atualizarV43().catch((e) => console.error('v4.3:', e.message));
   await atualizarV53().catch((e) => console.error('v5.3:', e.message));
+  await atualizarV55().catch((e) => console.error('v5.5:', e.message));
   app.listen(porta, () => console.log(`🐾 Pet sitter API ${VERSAO} na porta ${porta}`));
   setTimeout(() => { renovarCiclos().catch(() => {}); ctx.rotinaDiaria().catch(() => {}); lembrarRestantes().catch(() => {}); }, 20000);
   setInterval(() => { renovarCiclos().catch(() => {}); ctx.rotinaDiaria().catch(() => {}); lembrarRestantes().catch(() => {}); }, 6 * 3600000);

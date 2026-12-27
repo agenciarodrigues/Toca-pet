@@ -1,6 +1,16 @@
 # Pet sitter — site dos clientes + painel administrador (APK)
 
-> **Versão 5.4 — novidades desta entrega** (detalhes em CHECKLIST-v5-4.md): **o preço do painel vai direto para o site**
+> **Versão 5.5 — novidades desta entrega** (detalhes em CHECKLIST-v5-5.md)
+> - **🛠 Administrador separado do TuTu**: o login principal virou só "Administrador" (a empresa: site, pedidos, dinheiro, equipe), sem foto e sem página no site. O TuTu ganhou um perfil próprio, igual ao da Carina, e levou a foto, a bio, a página (#/equipe/tutu) e o trabalho dele (visitas, pedidos, diário). Acontece sozinho na primeira vez que o servidor sobe, e fica registrado na auditoria.
+> - **Valores novos**: diária cão R$ 100, gato R$ 90; hora extra cão R$ 80, gato R$ 70 (por animal). Datas festivas: R$ 120 e R$ 110.
+> - **💲 Valores** (Administrador › Mais › Dinheiro, e atalho no início): a tela rápida para mudar a diária e a hora extra, com a prévia da conversa do Pipoca. Salvou, o site muda na hora.
+> - **Site mais curto**: o início ficou com metade do tamanho. Logo depois do topo vem a chamada do Pipoca e da Mia com os valores. Os detalhes foram para duas abas: **Quanto custa** (a conversa primeiro, os valores embaixo) e **Como funciona** (os passos, o dia da visita, o que você acompanha).
+> - **Boas-vindas**: logo depois de criar a conta, o cliente vê a conversa do Pipoca e da Mia (uma vez só). O termo de uso vem depois.
+> - **Cadastro do pet enxuto**: na frente só cão/gato, foto, nome, idade e porte. "Só o nome é obrigatório". O resto fica em 3 partes opcionais que abrem com um toque.
+> - **Presença do pet organizada**: resumo (feitas e marcadas) e a lista das próximas e das últimas visitas, no lugar do quadrado de números.
+> - **Menos "a gente"** no site, nas perguntas, no termo de uso e nos avisos. Textos que você já tinha editado ficam como estão.
+
+> **Versão 5.4** (detalhes em CHECKLIST-v5-4.md): **o preço do painel vai direto para o site**
 > - Mudou a diária, a hora extra ou as horas da diária em **Preços**? O site muda na hora, para quem ainda não tem conta e para quem já está no Contratar (o site confere os preços sozinho ao abrir a página inicial ou o Contratar, e quando o celular volta para o site).
 > - Os textos do site agora acompanham os preços. Nos textos, pode escrever {diaria_cao}, {diaria_gato}, {extra_cao}, {extra_gato} ou {horas}: o site mostra o valor de Preços.
 > - **🐶💬🐱 A conta que o Pipoca fez**: logo depois dos planos, o cão e a gata conversam (com "digitando…") e fazem a conta de quanto sai cada hora. Ex.: R$ 120 ÷ 2 = R$ 60,00 por hora. Ao lado vem a tabela: 1 hora, 2 horas (⭐ a que compensa) e 3 horas com hora extra. Tudo com os valores de Preços. Dá para desligar em Site › Mostrar no site.

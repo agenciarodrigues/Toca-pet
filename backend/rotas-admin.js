@@ -17,11 +17,11 @@ module.exports = function (c) {
     if (!u || !u.ativo || !(await bcrypt.compare(senha, u.senha_hash))) { trava.falhou(); await auditar({ ip: req.ip }, 'Tentativa de entrar no painel (errou)', email); throw erro(401, 'E-mail ou senha não conferem.'); }
     trava.ok(); await db.run('UPDATE equipe SET ultimo_acesso=NOW() WHERE id=?', [u.id]);
     req.usuario = { t: 'equipe', id: u.id, nome: u.nome }; await auditar(req, 'Entrou no painel', null);
-    res.json({ token: assinar({ t: 'equipe', id: u.id, s: u.sessao, nome: u.nome }), eu: await db.get(`SELECT ${EQUIPE_CAMPOS} FROM equipe WHERE id=?`, [u.id]) });
+    res.json({ token: assinar({ t: 'equipe', id: u.id, s: u.sessao, nome: u.nome }), eu: { ...(await db.get(`SELECT ${EQUIPE_CAMPOS} FROM equipe WHERE id=?`, [u.id])), admin_separado: !!c.tutuId() } });
   }));
   app.get('/api/admin/eu', auth, h(async (req, res) => {
     await db.run('UPDATE equipe SET ultimo_acesso=NOW() WHERE id=?', [req.usuario.id]);
-    const eu = await db.get(`SELECT ${EQUIPE_CAMPOS}, (pin_hash IS NOT NULL) AS pin_definido FROM equipe WHERE id=?`, [req.usuario.id]);
+    const eu = await db.get(`SELECT ${EQUIPE_CAMPOS}, (pin_hash IS NOT NULL) AS pin_definido FROM equipe WHERE id=?`, [req.usuario.id]); eu.admin_separado = !!c.tutuId();   // (v5.5)
     if (req.usuario.papel === 'perfil') { const d = await db.get('SELECT id, nome, (pin_hash IS NOT NULL) AS pin FROM equipe WHERE id=?', [req.usuario.dono_id]); Object.assign(eu, { perfil_restrito: true, dono_id: d.id, dono_nome: 'Administrador', pin_definido: !!d.pin, trabalho_dono: eu.id === d.id }); if (eu.papel === 'dono') eu.papel = 'cuidador'; delete eu.email; }   // (v5.0) quem decide é o perfil Administrador
     res.json(eu);
   }));
@@ -32,7 +32,7 @@ module.exports = function (c) {
     const b = req.body || {}; const donoId = req.usuario.papel === 'perfil' ? req.usuario.dono_id : req.usuario.id;
     const dono = await db.get('SELECT id, nome, papel, sessao, pin_hash FROM equipe WHERE id=?', [donoId]);
     if (!dono || !['dono', 'cuidador'].includes(dono.papel)) throw erro(403, 'Sem perfis neste acesso.');
-    const alvo = String(b.perfil || '');
+    let alvo = String(b.perfil || ''); if (alvo === 'meu' && c.tutuId()) alvo = String(c.tutuId());   // (v5.5) o trabalho do TuTu agora é o perfil dele
     // (v5.0) quem está num perfil (Carina ou o TuTu de trabalho) e quer ir para OUTRO perfil: pede o PIN do Administrador, se ele cadastrou
     const atual = req.usuario.papel === 'perfil' ? (Number(req.usuario.id) === dono.id ? 'meu' : String(req.usuario.id)) : 'principal';
     const destino = alvo === 'principal' || (Number(alvo) === dono.id && alvo !== 'meu') ? 'principal' : alvo;
@@ -66,7 +66,7 @@ module.exports = function (c) {
     if (!dono || !['dono', 'cuidador'].includes(dono.papel)) throw erro(403, 'Sem perfis neste acesso.');
     const perfis = await db.all('SELECT id, nome, foto, cor, especialidade FROM equipe WHERE ativo AND so_perfil ORDER BY id');
     const atual = req.usuario.papel === 'perfil' ? (Number(req.usuario.id) === dono.id ? 'meu' : String(req.usuario.id)) : 'principal';
-    res.json({ atual, pin: !!dono.pin, dono: { id: dono.id, nome: dono.nome, foto: dono.foto, cor: dono.cor }, perfis });
+    res.json({ atual, pin: !!dono.pin, separado: !!c.tutuId(), dono: { id: dono.id, nome: dono.nome, foto: dono.foto, cor: dono.cor }, perfis });
   }));
   app.put('/api/admin/perfil/pin', auth, somenteDono, h(async (req, res) => {
     const b = req.body || {}; const u = await db.get('SELECT pin_hash, senha_hash FROM equipe WHERE id=?', [req.usuario.id]);
@@ -697,7 +697,8 @@ module.exports = function (c) {
   }));
 
   // ------------------------------------------------ equipe
-  app.get('/api/admin/equipe', auth, h(async (req, res) => res.json(semLocalEquipe(req, await db.all(`SELECT ${EQUIPE_CAMPOS} FROM equipe ORDER BY ativo DESC, CASE papel WHEN 'dono' THEN 0 ELSE 1 END, id`)))));
+  // (v5.5) com o Administrador separado, ele não aparece para escolher quem cuida (só em Perfis e equipe, com ?todos=1)
+  app.get('/api/admin/equipe', auth, h(async (req, res) => res.json(semLocalEquipe(req, await db.all(`SELECT ${EQUIPE_CAMPOS} FROM equipe ${c.tutuId() && req.query.todos !== '1' ? "WHERE papel<>'dono'" : ''} ORDER BY ativo DESC, CASE papel WHEN 'dono' THEN 0 ELSE 1 END, id`)))));
   app.post('/api/admin/equipe', auth, somenteDono, h(async (req, res) => {
     const b = req.body || {}; const nome = txt(b.nome, 80); const soPerfil = !!b.so_perfil;
     // (v4) perfil sem login: fica dentro do mesmo painel (troca com um toque), não precisa de e-mail nem senha
@@ -763,6 +764,8 @@ module.exports = function (c) {
     // (v4.5) perfil sem login (ex.: Carina no mesmo login): o celular dela manda a posição para o perfil dela, não para o do TuTu
     let quem = req.usuario.id;
     if (b.perfil && Number(b.perfil) !== quem && ['dono', 'cuidador'].includes(req.usuario.papel)) { const p = await db.get('SELECT id FROM equipe WHERE id=? AND so_perfil AND ativo', [Number(b.perfil) || 0]); if (p) quem = p.id; }
+    // (v5.5) Administrador separado: o celular no perfil Administrador é o do TuTu; a posição vai para o perfil dele (o Administrador não aparece no mapa)
+    if (quem === req.usuario.id && req.usuario.papel === 'dono' && c.tutuId()) quem = c.tutuId();
     if ('em_servico' in b) await db.run('UPDATE equipe SET em_servico=? WHERE id=?', [!!b.em_servico, quem]);
     if (b.lat != null && b.lng != null && isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0)) await db.run('UPDATE equipe SET lat=?, lng=?, local_em=NOW() WHERE id=?', [lat, lng, quem]);
     res.json({ ok: true });

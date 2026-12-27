@@ -16,7 +16,7 @@ const PADRAO = {
 const km = (a, b) => { const R = 6371, r = Math.PI / 180; const dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r; return 2 * R * Math.asin(Math.sqrt(Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2)); };
 const numOk = (x) => x != null && x !== '' && isFinite(Number(x));
 
-module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, somenteAdminMapa, janelasHoje, auth, authCli, avisar, auditar }) {
+module.exports = function ({ tutuId, app, db, cfg, salvarCfg, h, erro, txt, somenteAdminMapa, janelasHoje, auth, authCli, avisar, auditar }) {
   async function modelos() {
     const R = Object.assign({}, PADRAO, (await cfg('rotinas')) || {}); const T = (await cfg('tarefas')) || {};
     for (const k of ['cao', 'gato']) { R[k] = Object.assign({ chegada: [], durante: [], saida: [] }, R[k] || {}); if (!R[k].durante.length && Array.isArray(T[k])) R[k].durante = T[k].slice(); }
@@ -84,7 +84,7 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, somenteAdmin
   // ------------------------------------------------ 📍 equipe ao vivo
   app.get('/api/admin/ao-vivo', auth, somenteAdminMapa, h(async (req, res) => {
     const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
-    const equipe = await db.all("SELECT id, nome, foto, cor, papel, em_servico, lat, lng, local_em FROM equipe WHERE ativo ORDER BY CASE papel WHEN 'dono' THEN 0 ELSE 1 END, nome");
+    const equipe = await db.all(`SELECT id, nome, foto, cor, papel, em_servico, lat, lng, local_em FROM equipe WHERE ativo ${tutuId && tutuId() ? "AND papel<>'dono'" : ''} ORDER BY CASE papel WHEN 'dono' THEN 0 ELSE 1 END, nome`);   // (v5.5) o Administrador não aparece no mapa da equipe
     const vis = await db.all(`SELECT v.id, v.horario, v.duracao_min, v.status, v.cuidador_id, v.cuidador2_id, v.checkin_em, v.checkout_em, v.checkin_dist_m, v.rotina,
         c.id AS cliente_id, c.nome AS cliente, c.lat, c.lng, c.bairro FROM visitas v JOIN clientes c ON c.id=v.cliente_id WHERE v.data=? AND v.status NOT IN ('cancelada','falta') ORDER BY v.horario`, [hoje]);
     // perfis sem login (ex.: Carina no mesmo celular do TuTu) também têm visitas: aparecem junto com quem tem login

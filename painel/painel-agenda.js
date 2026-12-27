@@ -82,7 +82,7 @@
   P.telas.inicio = async (el) => {
     const [d, cfg] = await Promise.all([P.api('GET', '/admin/painel'), P.api('GET', '/admin/config')]); const n = d.numeros;
     const lembretes = [];
-    if (P.eu && P.eu.nome === 'Administrador') lembretes.push(['Coloque o seu nome e a sua foto: aparecem no site em "Quem cuida".', 'config', 'Meu perfil']);
+    if (P.eu && P.eu.nome === 'Administrador' && !P.eu.admin_separado) lembretes.push(['Coloque o seu nome e a sua foto: aparecem no site em "Quem cuida".', 'config', 'Meu perfil']);
     if ((P.cont.pedidos || 0) > 0) lembretes.unshift([`${P.cont.pedidos} pedido${P.cont.pedidos > 1 ? 's' : ''} esperando resposta. Aceite para o cliente poder pagar.`, 'pedidos', 'Ver pedidos']);
     if (!cfg.pix.chave) lembretes.push(['Cadastre a chave Pix para os clientes conseguirem pagar.', 'config', 'Pix']);
     if (!(cfg.site.contato || {}).whatsapp) lembretes.push(['Coloque o WhatsApp de contato do site.', 'site', 'Editar o site']);

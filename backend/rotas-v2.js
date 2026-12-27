@@ -95,7 +95,7 @@ module.exports = function (c) {
     const d = hoje(); const F = await cfg('fidelidade');
     const vac = await db.all(`SELECT v.id, v.nome, v.proxima::text AS proxima, p.nome AS pet, p.cliente_id FROM pet_vacinas v JOIN pets p ON p.id=v.pet_id
       WHERE p.ativo AND NOT v.avisado AND v.proxima IS NOT NULL AND v.proxima <= ?::date + 7`, [d]);
-    for (const x of vac) { await notificar(x.cliente_id, `💉 Vacina de ${x.pet} chegando`, `${x.nome}: ${x.proxima.split('-').reverse().join('/')}. Quer que a gente lembre na próxima visita?`, '#/area/pets'); await db.run('UPDATE pet_vacinas SET avisado=TRUE WHERE id=?', [x.id]); }
+    for (const x of vac) { await notificar(x.cliente_id, `💉 Vacina de ${x.pet} chegando`, `${x.nome}: ${x.proxima.split('-').reverse().join('/')}. Quer que lembremos na próxima visita?`, '#/area/pets'); await db.run('UPDATE pet_vacinas SET avisado=TRUE WHERE id=?', [x.id]); }
     const aniv = await db.all("SELECT id, nome, cliente_id FROM pets WHERE ativo AND aniversario IS NOT NULL AND to_char(aniversario, 'MM-DD') = to_char(?::date, 'MM-DD')", [d]);
     for (const p of aniv) {
       const ok = await darPatinhas(p.cliente_id, F.bonus_aniversario, `Feliz aniversário, ${p.nome}! 🎂`, `aniv:${p.id}:${d.slice(0, 4)}`);
@@ -301,7 +301,7 @@ module.exports = function (c) {
     if (!OK.includes(st)) throw erro(400, 'Situação inválida.');
     if (st === 'cancelado') { const pg = await db.get('SELECT * FROM pagamentos WHERE pedido_id=? ORDER BY id DESC LIMIT 1', [ped.id]); if (pg && pg.status !== 'pago') await db.run("UPDATE pagamentos SET status='cancelado' WHERE id=?", [pg.id]); await c.aoCancelarPagamento({ pedido_id: ped.id }); }
     else await db.run('UPDATE loja_pedidos SET status=?, atualizado_em=NOW() WHERE id=?', [st, ped.id]);
-    const msg = { separando: ['🛍️ Seu pedido está sendo separado', 'Vai junto na próxima visita (ou como você escolheu).'], entregue: ['🛍️ Pedido entregue!', 'Esperamos que o seu pet ame. 💛'], cancelado: ['Pedido cancelado', 'Fale com a gente se tiver dúvida.'] }[st];
+    const msg = { separando: ['🛍️ Seu pedido está sendo separado', 'Vai junto na próxima visita (ou como você escolheu).'], entregue: ['🛍️ Pedido entregue!', 'Esperamos que o seu pet ame. 💛'], cancelado: ['Pedido cancelado', 'Fale conosco se tiver dúvida.'] }[st];
     if (msg) notificar(ped.cliente_id, `${msg[0]} (#${ped.id})`, msg[1], '#/loja/pedidos');
     await auditar(req, 'Pedido da lojinha #' + ped.id, ped.status + ' → ' + st); res.json({ ok: true });
   }));

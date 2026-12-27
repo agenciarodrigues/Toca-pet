@@ -65,7 +65,7 @@ module.exports = function (c) {
   const { app, db, h, erro, txt, cfg, salvarCfg, auditar, autenticar } = c;
   const auth = autenticar('equipe');
   const adm = (req) => { if (!(req.usuario && req.usuario.papel === 'dono')) throw erro(403, 'A captação fica no perfil Administrador.'); };
-  const MSG_PADRAO = 'Olá, tudo bem? Aqui é da Toca Pet, pet sitter de cães e gatos aqui do bairro. Vi o {nome} no mapa e queria propor uma parceria: a gente indica vocês para os nossos clientes e deixa um QR no balcão com um presente para os seus. Posso passar aí para conversar 5 minutinhos?';
+  const MSG_PADRAO = 'Olá, tudo bem? Aqui é da Toca Pet, pet sitter de cães e gatos aqui do bairro. Vi o {nome} no mapa e queria propor uma parceria: indicamos vocês para os nossos clientes e deixa um QR no balcão com um presente para os seus. Posso passar aí para conversar 5 minutinhos?';
   const conf = async () => Object.assign({ mensagem: MSG_PADRAO }, (await cfg('captacao')) || {});
 
   (async () => {

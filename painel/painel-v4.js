@@ -239,7 +239,7 @@
     await cfgOrig(el);
     const todo = await P.api('GET', '/admin/config').catch(() => ({}));
     const px = todo.pix || {}, eu = P.eu || {};
-    const passos = [[!!px.chave, 'Cadastre a chave Pix', 'sec-pix'], [!!(eu.foto && eu.nome && eu.nome !== 'Administrador'), 'Coloque o seu nome e foto', 'sec-meu'], [P.equipe.length > 1, 'Crie o perfil da Carina', 'equipe'], [true, 'Confira os preços', 'planos']];
+    const passos = [[!!px.chave, 'Cadastre a chave Pix', 'sec-pix'], [!!(eu.admin_separado || (eu.foto && eu.nome && eu.nome !== 'Administrador')), 'Coloque o seu nome e foto', 'sec-meu'], [P.equipe.length > 1, 'Crie o perfil da Carina', 'equipe'], [true, 'Confira os preços', 'planos']];
     const ic = { 'Pix para receber': ['💸', 'Chave, nome e banco'], Site: ['🌐', 'Manutenção e clientes novos'], 'Meu perfil': ['🙂', 'Nome, foto, cor e senha'], 'Aparência do painel': ['🎨', 'Tema escuro e animações'], Aparelho: ['📱', 'Versão, servidor e sair'] };
     const cartoes = [...el.children].filter((c) => c.matches('.cartao') && c.querySelector('h2'));
     cartoes.forEach((c) => {

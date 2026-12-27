@@ -51,12 +51,12 @@ const PADRAO = {
   // ===== v4: 🏡 cuidado em casa por pet e por hora (todos os pets da casa juntos, como família)
   casa: {
     ativo: true, nome: 'Cuidado em casa',
-    texto: 'A gente vai até a sua casa e cuida de todos os pets juntos, como família: comida, água, limpeza, brincadeira, carinho e relatório com foto.',
+    texto: 'Vamos até a sua casa e cuidamos de todos os pets juntos, como família: comida, água, limpeza, brincadeira, carinho e relatório com foto.',
     // (v5.3) 📅 DIÁRIA por pet: cobre 2 horas por dia (2 horários de 1h; de preferência seguidos, ex.: 9h e 10h).
     // ⏱️ Hora extra: cada hora a mais no dia (um horário a mais), por pet. Depende da agenda: a equipe confirma ao aceitar.
     // Em data festiva a diária muda e a hora extra sobe a mesma diferença.
-    valor_dia: { cao: 90, gato: 80 },
-    valor_dia_festivo: { cao: 110, gato: 100 },
+    valor_dia: { cao: 100, gato: 90 },   // (v5.5) valores do TuTu, 26/12/2026
+    valor_dia_festivo: { cao: 120, gato: 110 },
     horas_incluidas: 2,
     valor_hora_extra: { cao: 80, gato: 70 },
     saida_cao: { ativo: true, valor: 25, texto: 'Saída de casa com o cão durante o cuidado (passeio no quarteirão)' },
@@ -82,7 +82,7 @@ const PADRAO = {
   },
   // ===== v4: extras
   extras: {
-    itens_nossos: { ativo: true, valor_gato: 10, valor_cao: 20, texto: 'A gente usa os brinquedos, coleiras e produtos do próprio pet: é mais seguro para a saúde dele. Se quiser que a gente leve os nossos, é cobrado por item.' },
+    itens_nossos: { ativo: true, valor_gato: 10, valor_cao: 20, texto: 'Usamos os brinquedos, coleiras e produtos do próprio pet: é mais seguro para a saúde dele. Se preferir que levemos os nossos, é cobrado por item.' },
     banho: { ativo: false, valor: 0, texto: 'Banho em casa, na área externa, com os produtos do próprio pet.' }
   },
   // ===== v4: datas festivas (valor fixo por pet/hora). auto = feriados nacionais + São Paulo
@@ -205,7 +205,7 @@ function calcularCasa(C, pedido) {
   const pets = pedido.pets || [];
   if (!pets.length) throw erro400('Escolha pelo menos um pet.');
   const max = Number(K.max_pets) || 5;
-  if (pets.length > max) throw erro400(`Para mais de ${max} pets, fale com a gente pelo WhatsApp que montamos o cuidado da sua casa.`);
+  if (pets.length > max) throw erro400(`Para mais de ${max} pets, chame no WhatsApp que montamos o cuidado da sua casa.`);
   const caes = pets.filter((p) => p.especie === 'cao').length, gatos = pets.length - caes;
   const grupos = (K.grupos || []).slice().sort((a, b) => a.pets - b.pets);
   const grupo = grupos.find((g) => Number(g.pets) === pets.length) || grupos.filter((g) => Number(g.pets) <= pets.length).pop() || { id: 'individual', nome: 'Individual', profissionais: 1 };
@@ -219,7 +219,7 @@ function calcularCasa(C, pedido) {
   const inis = [...new Set(brutas.map(minutos))].sort((a, b) => a - b);
   const de = minutos((K.chegada || {}).de) ?? 300, ate = minutos((K.chegada || {}).ate) ?? 1380;
   if (!inis.length || inis.some((m) => m == null)) throw erro400('Escolha o horário da visita.');
-  if (inis.length > maxV) throw erro400(`São no máximo ${maxV} horários por dia. Para mais, fale com a gente pelo WhatsApp.`);
+  if (inis.length > maxV) throw erro400(`São no máximo ${maxV} horários por dia. Para mais, chame no WhatsApp.`);
   // (v5.3) 1 horário já vale: a diária é a mesma com 1 ou 2 horas (pedido rápido, de última hora). A partir da 3ª hora, hora extra.
   const minV = Math.max(1, Math.min(maxV, Number(K.horas_incluidas) || 2));
   for (const m of inis) if (m < de || m > ate) throw erro400(`Escolha horários entre ${hhmm(de)} e ${hhmm(ate)}.`);
@@ -273,7 +273,7 @@ function calcularPasseioHora(C, pedido) {
   const caes = pets.filter((p) => p.especie === 'cao');
   if (!caes.length) throw erro400('O passeio é só para cães. Escolha pelo menos um cão.');
   if (pets.some((p) => p.especie !== 'cao')) throw erro400('Para gatos, escolha o cuidado em casa (o passeio é só para cães).');
-  if (caes.length > (Number(PS.max_caes) || 3)) throw erro400(`Para mais de ${Number(PS.max_caes) || 3} cães no passeio, fale com a gente pelo WhatsApp.`);
+  if (caes.length > (Number(PS.max_caes) || 3)) throw erro400(`Para mais de ${Number(PS.max_caes) || 3} cães no passeio, chame no WhatsApp.`);
   const horas = Number(pedido.horas);
   if (!(PS.horas || []).map(Number).includes(horas)) throw erro400('Escolha quanto tempo dura cada saída.');
   const ids = [...new Set((Array.isArray(pedido.periodos) ? pedido.periodos : []).map(String))];

@@ -58,7 +58,7 @@ module.exports = function (c) {
     const trava = travaLogin('c:' + login.toLowerCase());
     const cli = emailOk(login) ? await db.get('SELECT * FROM clientes WHERE lower(email)=?', [login.toLowerCase()]) : await db.get('SELECT * FROM clientes WHERE telefone=?', [telefoneBR(login) || so(login)]);
     if (!cli || !(await bcrypt.compare(senha, cli.senha_hash))) { trava.falhou(); throw erro(401, 'WhatsApp/e-mail ou senha não conferem.'); }
-    if (cli.status === 'bloqueado') throw erro(403, 'Esta conta está bloqueada. Fale com a gente pelo WhatsApp.');
+    if (cli.status === 'bloqueado') throw erro(403, 'Esta conta está bloqueada. Fale conosco pelo WhatsApp.');
     trava.ok(); await db.run('UPDATE clientes SET ultimo_acesso=NOW() WHERE id=?', [cli.id]);
     res.json({ token: assinar({ t: 'cliente', id: cli.id, s: cli.sessao, nome: cli.nome }), perfil: await db.get(`SELECT ${PERFIL} FROM clientes WHERE id=?`, [cli.id]) });
   }));
@@ -68,7 +68,7 @@ module.exports = function (c) {
     const cli = login && (emailOk(login) ? await db.get('SELECT id FROM clientes WHERE lower(email)=?', [login.toLowerCase()]) : await db.get('SELECT id FROM clientes WHERE telefone=?', [telefoneBR(login) || so(login)]));
     if (cli) await db.run("INSERT INTO mensagens (cliente_id, de, texto) VALUES (?, 'cliente', ?)", [cli.id, '🔑 Esqueci minha senha. Podem me mandar uma senha nova?']);
     const site = await cfg('site');
-    res.json({ ok: true, whatsapp: site.contato && site.contato.whatsapp || null, mensagem: 'Pedido enviado. A gente te manda uma senha nova pelo WhatsApp ou e-mail cadastrado.' });
+    res.json({ ok: true, whatsapp: site.contato && site.contato.whatsapp || null, mensagem: 'Pedido enviado. Você vai receber uma senha nova pelo WhatsApp ou e-mail cadastrado.' });
   }));
 
   app.get('/api/cliente/eu', auth, h(async (req, res) => {
@@ -145,7 +145,7 @@ module.exports = function (c) {
   app.put('/api/cliente/pets/:id', auth, h(async (req, res) => res.json(await salvarPet(req, Number(req.params.id)))));
   app.delete('/api/cliente/pets/:id', auth, h(async (req, res) => {
     const ativo = await db.get("SELECT c.id FROM contratos c WHERE c.cliente_id=? AND c.status IN ('ativo','aguardando_pagamento') AND c.pets @> ?::jsonb", [req.usuario.id, JSON.stringify([Number(req.params.id)])]);
-    if (ativo) throw erro(400, 'Este pet está num cuidado em andamento. Fale com a gente para tirar.');
+    if (ativo) throw erro(400, 'Este pet está num cuidado em andamento. Fale conosco para tirar.');
     await db.run('UPDATE pets SET ativo=FALSE WHERE id=? AND cliente_id=?', [Number(req.params.id), req.usuario.id]); res.json({ ok: true });
   }));
 
@@ -193,7 +193,7 @@ module.exports = function (c) {
     const ct = await db.get(`INSERT INTO contratos (cliente_id, pets, plano, recorrencia, inicio, dias_semana, horario, segunda_visita, pet_extra, visitas_total, valor_visita, valor_total, detalhe, obs, status, cuidador_id, cuidador2_id)
       VALUES (?,?,?,?,?,?,?,FALSE,FALSE,?,?,?,?,?,'em_analise',?,?) RETURNING *`, [id, JSON.stringify(p.pets.map((x) => x.id)), p.calc.plano.id, p.calc.recorrencia.id, p.inicio, JSON.stringify(p.dias), p.calc.horario.id,
       p.calc.visitas, p.calc.valor_visita, p.calc.total, JSON.stringify({ ...p.calc, bairro_conferir: area.distrito ? null : cli.bairro, cupom, sugestao: sug }), txt(p.b.obs, 500), resp[0] || null, resp[1] || null]);
-    await db.run('INSERT INTO notificacoes (cliente_id, titulo, texto, link) VALUES (?,?,?,?)', [id, 'Pedido recebido 🐾', 'A gente confere a agenda e confirma rapidinho. Depois você paga pelo Pix e vê quem vai cuidar.', '#/area']);
+    await db.run('INSERT INTO notificacoes (cliente_id, titulo, texto, link) VALUES (?,?,?,?)', [id, 'Pedido recebido 🐾', 'Vamos conferir a agenda e confirmar rapidinho. Depois você paga pelo Pix e vê quem vai cuidar.', '#/area']);
     await auditar(req, 'Fez um pedido de cuidado', `${p.calc.plano.nome} · ${p.calc.recorrencia.nome} · R$ ${p.calc.total.toFixed(2)}`);
     res.json({ contrato: ct, analise: true, pagamento: null, cashback: c.cashbackPrevisto ? await c.cashbackPrevisto(id, p.calc.plano.id, p.calc.total) : null });
   }));
@@ -217,7 +217,7 @@ module.exports = function (c) {
     const planos = await cfg('planos'); const prim = await db.get("SELECT MIN(data)::text AS d FROM visitas WHERE contrato_id=? AND status='agendada'", [ct.id]);
     const feitas = Number((await db.get("SELECT COUNT(*) AS n FROM visitas WHERE contrato_id=? AND status='feita'", [ct.id])).n);
     const horas = prim.d ? (new Date(prim.d + 'T08:00:00-03:00') - Date.now()) / 3600000 : 0;
-    if (feitas > 0 || horas < Number(planos.cancelamento_horas || 48)) throw erro(400, `O cancelamento pelo site vale até ${planos.cancelamento_horas || 48} horas antes da primeira visita. Fale com a gente pela conversa.`);
+    if (feitas > 0 || horas < Number(planos.cancelamento_horas || 48)) throw erro(400, `O cancelamento pelo site vale até ${planos.cancelamento_horas || 48} horas antes da primeira visita. Chame na Conversa.`);
     await db.tx(async (t) => {
       await t.run("UPDATE contratos SET status='cancelado', atualizado_em=NOW() WHERE id=?", [ct.id]);
       await t.run("UPDATE visitas SET status='cancelada' WHERE contrato_id=? AND status='agendada'", [ct.id]);
