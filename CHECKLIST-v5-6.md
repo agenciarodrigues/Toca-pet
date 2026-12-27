@@ -21,3 +21,8 @@ Veja CHECKLIST-v5-5.md (Administrador separado do TuTu, valores 100/90/80/70, ab
 2. Toque em "↕️ Organizar". Arraste um item pelo ⠿ para outro lugar (ou use ↑ ↓). Leve "Financeiro" para a barra de baixo (tire um antes: no máximo 5).
 3. Renomeie um grupo, suba/desça um grupo, toque em "✅ Pronto, salvar": a barra de baixo e o Mais mudam na hora.
 4. Abra o painel no outro aparelho: a mesma arrumação. Para desfazer: "↺ Voltar à ordem recomendada".
+
+## Painel antigo para de funcionar
+1. Depois de subir, você tem uns 20 minutos com o painel antigo funcionando. Baixe o APK novo pelo link fixo e instale por cima.
+2. Passados os 20 minutos, o APK antigo mostra "Este painel é antigo…" e não entra mais. O novo entra normal.
+3. Se o APK novo não sair no GitHub: no Render › Environment, crie PAINEL_BLOQUEIO = desligado (o antigo volta a funcionar). Depois apague a variável.

@@ -6,6 +6,23 @@
   const P = window.P = {};
   const VERSAO_APK = '5.6.0';   // o GitHub troca este número a cada APK gerado
   P.versao = VERSAO_APK;
+  // (v5.6) versão do código do painel: vai em todo pedido ao servidor (X-Painel). Painel antigo para de funcionar depois de cada atualização.
+  const VERSAO_PAINEL = '5.6.0'; P.VERSAO_PAINEL = VERSAO_PAINEL;
+  const cmpV = (a, b) => { const x = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0), y = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+  P.telaAtualizar = (j) => {
+    if (document.getElementById('atualizar-painel')) return; const link = (j && j.link) || '';
+    const d = document.createElement('div'); d.id = 'atualizar-painel'; d.className = 'atualizar-fundo'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-label', 'Painel novo');
+    d.innerHTML = `<div class="atualizar-caixa"><div class="atualizar-ico" aria-hidden="true">🐾</div><h2>Painel novo disponível</h2>
+      <p>Este painel (${P.VERSAO_PAINEL}) é antigo e parou de funcionar. Baixe o painel novo${j && j.versao ? ` (${String(j.versao).replace(/[^0-9.]/g, '')})` : ''} e instale por cima deste. Nada se perde: os dados ficam no servidor.</p>
+      ${link ? `<a class="bt laranja cheio" id="atualizar-link" href="${String(link).replace(/"/g, '')}" target="_blank" rel="noopener">⬇ Baixar o painel novo</a>` : ''}
+      <small>Acabou de subir a atualização? O GitHub leva uns 6 minutos para gerar o APK. Se baixar o antigo, espere um pouco e toque de novo.</small></div>`;
+    document.body.appendChild(d);
+  };
+  P.conferirVersao = async () => {
+    try { const r = await fetch(P.api_base() + '/publico/painel-versao?v=' + encodeURIComponent(VERSAO_PAINEL), { cache: 'no-store' }); const j = await r.json();
+      if (j && cmpV(j.versao, VERSAO_PAINEL) > 0) { if (j.bloqueado) P.telaAtualizar(j); else if (P.toast) P.toast('🐾 Tem painel novo: baixe e instale por cima. Este para de funcionar em alguns minutos.', 9000); }
+      return j; } catch (e) { return null; }
+  };
   const CFG = window.PET_PAINEL || {};
   P.api_base = () => { try { return localStorage.getItem('pet_api') || CFG.API_BASE; } catch (e) { return CFG.API_BASE; } };
   P.site_url = () => { try { return localStorage.getItem('pet_site') || CFG.SITE_URL || ''; } catch (e) { return CFG.SITE_URL || ''; } };
@@ -102,8 +119,9 @@
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 75000);
     const lento = setTimeout(() => P.toast('Acordando o servidor… (até 1 minuto na primeira vez)', 9000), 5000);
     try {
-      const r = await fetch(P.api_base() + caminho, { method: metodo, headers: Object.assign({ 'Content-Type': 'application/json' }, P.token ? { Authorization: 'Bearer ' + P.token } : {}), body: corpo ? JSON.stringify(corpo) : undefined, signal: ctl.signal });
+      const r = await fetch(P.api_base() + caminho, { method: metodo, headers: Object.assign({ 'Content-Type': 'application/json', 'X-Painel': VERSAO_PAINEL }, P.token ? { Authorization: 'Bearer ' + P.token } : {}), body: corpo ? JSON.stringify(corpo) : undefined, signal: ctl.signal });
       let j = null; try { j = await r.json(); } catch (e) { j = null; }
+      if (r.status === 426 && j && j.atualizar) { P.telaAtualizar(j); throw new Error(j.erro || 'Baixe o painel novo.'); }
       if (r.status === 401 && P.token && caminho !== '/admin/entrar') { P.sair(); throw new Error((j && j.erro) || 'Entre de novo.'); }
       if (!r.ok) throw new Error((j && j.erro) || 'Não deu certo (' + r.status + ').');
       return j;
@@ -263,5 +281,7 @@
     P.rotear();
     P.depoisDeEntrar && P.depoisDeEntrar();
   };
-  document.addEventListener('DOMContentLoaded', () => { if (P.token) P.iniciarApp(); else P.telaLogin(); });
+  document.addEventListener('DOMContentLoaded', () => { if (P.token) P.iniciarApp(); else P.telaLogin(); P.conferirVersao(); });
+  // (v5.6) o app fica aberto dias: ao voltar para ele, confere de novo se tem painel novo (no máximo a cada 10 min)
+  let conferidoEm = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - conferidoEm > 600000) { conferidoEm = Date.now(); P.conferirVersao(); } });
 })();

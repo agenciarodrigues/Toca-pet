@@ -12,6 +12,11 @@
 >   Em **Mais › ↕️ Organizar** você arruma do seu jeito: arrasta pelo ⠿ (ou usa ↑ ↓), muda a barra de baixo (até 5), renomeia e cria grupos.
 >   Fica salvo no servidor (vale no celular e no tablet). "Voltar à ordem recomendada" desfaz.
 >
+> - 🔒 **Painel antigo para de funcionar a cada atualização**: o painel manda a versão dele para o servidor. Quando sobe um painel novo,
+>   os antigos ainda funcionam por **20 minutos** (tempo do GitHub gerar o APK) e depois aparece "Painel novo disponível" com o botão de baixar.
+>   Emergência (o APK novo não saiu): no Render, crie a variável **PAINEL_BLOQUEIO = desligado** e os antigos voltam a funcionar.
+>   Para quem programa: a versão fica em `PAINEL_VERSAO` (backend/server.js) e `VERSAO_PAINEL` (painel/painel-base.js) — suba as duas juntas.
+>
 > **Versão 5.5 — novidades desta entrega** (detalhes em CHECKLIST-v5-5.md)
 > - **🛠 Administrador separado do TuTu**: o login principal virou só "Administrador" (a empresa: site, pedidos, dinheiro, equipe), sem foto e sem página no site. O TuTu ganhou um perfil próprio, igual ao da Carina, e levou a foto, a bio, a página (#/equipe/tutu) e o trabalho dele (visitas, pedidos, diário). Acontece sozinho na primeira vez que o servidor sobe, e fica registrado na auditoria.
 > - **Valores novos**: diária cão R$ 100, gato R$ 90; hora extra cão R$ 80, gato R$ 70 (por animal). Datas festivas: R$ 120 e R$ 110.

@@ -317,7 +317,7 @@
       for (let i = 0; i < arqs.length; i++) {
         try {
           if (t.dataset.gup === 'foto') { linha(`Enviando foto ${i + 1} de ${arqs.length}…`, i / arqs.length); const rf = await P.reduzirFoto(arqs[i], 2000); await P.api('POST', '/admin/galeria/foto', { ...rf, legenda: leg }); }
-          else { await new Promise((ok, falhou) => { const x = new XMLHttpRequest(); x.open('POST', P.api_base() + '/admin/galeria/video'); x.setRequestHeader('Authorization', 'Bearer ' + P.token);
+          else { await new Promise((ok, falhou) => { const x = new XMLHttpRequest(); x.open('POST', P.api_base() + '/admin/galeria/video'); x.setRequestHeader('X-Painel', P.VERSAO_PAINEL || ''); x.setRequestHeader('Authorization', 'Bearer ' + P.token);
             x.setRequestHeader('Content-Type', /^video\//.test(arqs[i].type) ? arqs[i].type : 'video/mp4'); x.setRequestHeader('X-Legenda', encodeURIComponent(leg)); x.timeout = 15 * 60000;
             x.upload.onprogress = (e) => { if (e.lengthComputable) linha(`Enviando vídeo… ${Math.round(e.loaded / e.total * 100)}%`, e.loaded / e.total); };
             x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* vazio */ } if (x.status >= 200 && x.status < 300) ok(j); else falhou(new Error(j.erro || 'O vídeo não subiu.')); };

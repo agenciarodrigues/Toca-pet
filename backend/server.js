@@ -30,9 +30,27 @@ const CHAVE_CRIPTO = crypto.createHash('sha256').update(String(process.env.CRIPT
 
 const app = express();
 app.set('trust proxy', 1);
-app.use(cors({ origin: true, allowedHeaders: ['Content-Type', 'Authorization'], maxAge: 86400 }));
+app.use(cors({ origin: true, allowedHeaders: ['Content-Type', 'Authorization', 'X-Painel'], maxAge: 86400 }));
 app.use(express.json({ limit: '14mb', verify: (req, res, buf) => { if (req.originalUrl.startsWith('/api/ponte/')) req.corpoBruto = buf.toString('utf8'); } }));   // (v4.7) a ponte com a Rodrigues confere a assinatura do corpo exato
 app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); next(); });
+// (v5.6) 🔒 painel antigo para de funcionar a cada atualização. O painel manda a versão dele (X-Painel).
+// Quando o servidor sobe com um painel novo, os painéis antigos ainda funcionam por PAINEL_FOLGA_MIN minutos (padrão 20:
+// o tempo do GitHub gerar o APK novo). Depois, só o painel novo entra. Emergência: no Render, PAINEL_BLOQUEIO=desligado.
+const PAINEL_VERSAO = '5.6.0';   // ⚠️ suba este número sempre que o painel (APK) mudar
+const PAINEL_APK_URL = process.env.PAINEL_APK_URL || 'https://github.com/agenciarodrigues/Toca-pet/releases/download/pet-admin-apk/pet-admin.apk';
+let PAINEL_DESDE = Date.now();
+const cmpVersao = (a, b) => { const x = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0), y = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+const painelFolgaMs = () => Math.max(0, Number(process.env.PAINEL_FOLGA_MIN == null || process.env.PAINEL_FOLGA_MIN === '' ? 20 : process.env.PAINEL_FOLGA_MIN) || 0) * 60000;
+const painelBloqueioLigado = () => String(process.env.PAINEL_BLOQUEIO || '').toLowerCase() !== 'desligado';
+const painelInfo = (v) => { const antigo = cmpVersao(v, PAINEL_VERSAO) < 0; const ate = PAINEL_DESDE + painelFolgaMs();
+  return { versao: PAINEL_VERSAO, link: PAINEL_APK_URL, antigo, bloqueado: antigo && painelBloqueioLigado() && Date.now() >= ate, folga_ate: new Date(ate).toISOString() }; };
+app.get('/api/publico/painel-versao', (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.json(painelInfo(req.query.v || req.get('x-painel'))); });
+app.use('/api/admin', (req, res, next) => {
+  if (req.method === 'OPTIONS') return next();
+  const v = req.get('x-painel'); const i = painelInfo(v);
+  if (!i.bloqueado) return next();
+  res.status(426).json({ erro: `Este painel é antigo${v ? ' (' + String(v).slice(0, 12) + ')' : ''} e parou de funcionar. Baixe o painel novo (${PAINEL_VERSAO}) e instale por cima: ${PAINEL_APK_URL}`, atualizar: true, versao: PAINEL_VERSAO, link: PAINEL_APK_URL });
+});
 
 // ---------------------------------------------------------------- utilidades
 const h = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -209,6 +227,14 @@ const tutuId = () => TUTU_ID;
 // (v5.6) 🐾 patinhas viram PONTOS FIXOS (pedido do TuTu, 27/12/2026): contratou = 2 patinhas; 10 patinhas = R$ 1 na lojinha;
 // nível dá patinhas (não %); sem presente de aniversário. Uma vez só: depois, vale o que ele mudar no painel.
 // O saldo de quem já tinha patinhas é ajustado para valer o MESMO em reais (nada se perde, nada é dado a mais).
+// (v5.6) guarda quando esta versão do painel chegou ao servidor (a folga de 20 min não recomeça quando o Render reinicia)
+async function marcarVersaoPainel() {
+  const m = await db.get("SELECT valor FROM config WHERE chave='migracoes'"); const feitas = (m && m.valor) || {};
+  const pv = feitas.painel_versao;
+  if (!pv || pv.versao !== PAINEL_VERSAO) { feitas.painel_versao = { versao: PAINEL_VERSAO, desde: new Date().toISOString() };
+    await db.run("INSERT INTO config (chave, valor) VALUES ('migracoes', ?) ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, atualizado_em=NOW()", [JSON.stringify(feitas)]); }
+  PAINEL_DESDE = Date.parse(feitas.painel_versao.desde) || Date.now();
+}
 async function atualizarV56() {
   const m = await db.get("SELECT valor FROM config WHERE chave='migracoes'"); const feitas = (m && m.valor) || {};
   if (feitas.v56_patinhas) return;
@@ -565,6 +591,7 @@ async function iniciar() {
   await atualizarV53().catch((e) => console.error('v5.3:', e.message));
   await atualizarV55().catch((e) => console.error('v5.5:', e.message));
   await atualizarV56().catch((e) => console.error('v5.6:', e.message));
+  await marcarVersaoPainel().catch((e) => console.error('painel:', e.message));
   app.listen(porta, () => console.log(`🐾 Pet sitter API ${VERSAO} na porta ${porta}`));
   setTimeout(() => { renovarCiclos().catch(() => {}); ctx.rotinaDiaria().catch(() => {}); lembrarRestantes().catch(() => {}); }, 20000);
   setInterval(() => { renovarCiclos().catch(() => {}); ctx.rotinaDiaria().catch(() => {}); lembrarRestantes().catch(() => {}); }, 6 * 3600000);

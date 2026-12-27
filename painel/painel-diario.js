@@ -24,7 +24,7 @@
   // vídeo vai direto (com barra de progresso); o servidor converte para 480p
   function enviarVideo(rid, arquivo, progresso) {
     return new Promise((ok, falhou) => {
-      const x = new XMLHttpRequest(); x.open('POST', P.api_base() + `/admin/diario/${rid}/video`); x.setRequestHeader('Authorization', 'Bearer ' + P.token);
+      const x = new XMLHttpRequest(); x.open('POST', P.api_base() + `/admin/diario/${rid}/video`); x.setRequestHeader('X-Painel', P.VERSAO_PAINEL || ''); x.setRequestHeader('Authorization', 'Bearer ' + P.token);
       x.setRequestHeader('Content-Type', /^video\//.test(arquivo.type) ? arquivo.type : 'video/mp4'); x.timeout = 15 * 60000;
       x.upload.onprogress = (e) => { if (e.lengthComputable && progresso) progresso(e.loaded / e.total); };
       x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* vazio */ } if (x.status >= 200 && x.status < 300) ok(j); else falhou(new Error(j.erro || 'O vídeo não subiu. Tente de novo.')); };
