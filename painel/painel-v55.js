@@ -46,8 +46,9 @@
         <section class="cartao vl-bloco"><h2>📅 Diária, por animal</h2><p class="sub">Até <b id="vl-h-txt">${Number(K.horas_incluidas) || 2}</b> horas de cuidado no dia.</p>
           <div class="grade g2">${n('vl-dc', VD.cao, '🐶 Cão')}${n('vl-dg', VD.gato, '🐱 Gato')}</div>
           <label class="campo"><span>Horas que a diária cobre</span><input type="number" min="1" max="12" id="vl-h" value="${Number(K.horas_incluidas) || 2}"></label></section>
-        <section class="cartao vl-bloco"><h2>⏱️ Hora extra, por animal</h2><p class="sub">Cada hora a mais no dia. Depende da agenda: ao aceitar o pedido, você pode aceitar só a diária.</p>
-          <div class="grade g2">${n('vl-xc', VX.cao, '🐶 Cão, por hora')}${n('vl-xg', VX.gato, '🐱 Gato, por hora')}</div></section>
+        <section class="cartao vl-bloco"><h2>⏱️ Hora extra, por animal</h2><p class="sub">Só a hora <b>colada</b> no horário, com o cuidador ainda na casa. Horário separado no mesmo dia = diária nova. Depende da agenda: ao aceitar o pedido, você pode aceitar só a diária.</p>
+          <div class="grade g2">${n('vl-xc', VX.cao, '🐶 Cão, por hora')}${n('vl-xg', VX.gato, '🐱 Gato, por hora')}</div>
+          <label class="interruptor"><span><b>Só horários seguidos no site</b><br><small class="sub">Horários separados no mesmo dia, só combinando com o suporte (WhatsApp), conforme a região.</small></span><input type="checkbox" id="vl-seg" ${K.horarios_seguidos !== false ? 'checked' : ''}></label></section>
         <details class="cartao"><summary><b>🎉 Feriados e datas festivas</b></summary><div class="grade g2" style="margin-top:10px">${n('vl-fc', VF.cao, '🐶 Diária do cão')}${n('vl-fg', VF.gato, '🐱 Diária do gato')}</div></details>
         <section class="cartao vl-previa"><h2>👀 Como o cliente vê</h2><div id="vl-prev"></div></section>
         <div class="msg" id="vl-msg"></div><button class="bt laranja cheio barra-salvar">💾 Salvar valores</button>
@@ -58,7 +59,7 @@
       const hr = (v) => brl(Math.round(v / h * 100) / 100);
       el.querySelector('#vl-prev').innerHTML = `<div class="vl-chat"><p class="c"><small>Pipoca, o cão</small>Minha diária é <b>${brl0(dc)}</b>${h > 1 ? `: ${brl0(dc)} ÷ ${h} = <b>${hr(dc)} por hora</b>` : ''}.</p>
           <p class="g"><small>Mia, a gata</small>A minha é <b>${brl0(dg)}</b>${h > 1 ? `, dá <b>${hr(dg)} a hora</b>` : ''}. 😼</p>
-          <p class="c"><small>Pipoca, o cão</small>Hora extra: <b>+ ${brl0(xc)}</b> por hora (gato: + ${brl0(xg)}), se tiver vaga.</p></div>
+          <p class="c"><small>Pipoca, o cão</small>Hora extra: <b>+ ${brl0(xc)}</b> por hora (gato: + ${brl0(xg)}), colada no horário, se tiver vaga.</p></div>
         <div class="vl-tab"><span><b>1 hora</b> ${brl0(dc)}</span>${h > 1 ? `<span class="top"><b>${h} horas</b> ${brl0(dc)}</span>` : ''}<span><b>${h + 1} horas</b> ${brl0(dc + xc)}</span></div><small class="sub">Conta do dia com 1 cão.</small>`;
     };
     el.querySelectorAll('input').forEach((i) => i.addEventListener('input', previa)); previa();
@@ -66,7 +67,7 @@
       ev.preventDefault(); const m = el.querySelector('#vl-msg'); const bt = el.querySelector('.barra-salvar'); bt.disabled = true;
       try {
         const c2 = await P.api('GET', '/admin/config'); const pl = c2.planos;   // lê de novo: não apaga o que mudou em outra tela
-        pl.casa = { ...pl.casa, valor_dia: { cao: $v('vl-dc'), gato: $v('vl-dg') }, valor_hora_extra: { cao: $v('vl-xc'), gato: $v('vl-xg') }, valor_dia_festivo: { cao: $v('vl-fc'), gato: $v('vl-fg') }, horas_incluidas: Math.max(1, $v('vl-h') || 2) };
+        pl.casa = { ...pl.casa, valor_dia: { cao: $v('vl-dc'), gato: $v('vl-dg') }, valor_hora_extra: { cao: $v('vl-xc'), gato: $v('vl-xg') }, valor_dia_festivo: { cao: $v('vl-fc'), gato: $v('vl-fg') }, horas_incluidas: Math.max(1, $v('vl-h') || 2), horarios_seguidos: el.querySelector('#vl-seg').checked };
         await P.api('PUT', '/admin/config/planos', pl); m.className = 'msg ok'; m.textContent = '✅ Salvo! O site já mostra os valores novos.'; P.toast('Valores salvos 💲');
       } catch (e) { m.className = 'msg erro'; m.textContent = e.message; } finally { bt.disabled = false; }
     };

@@ -23,7 +23,7 @@ const Pix = require('./pix');
 const Bairros = require('./bairros');
 const Padrao = require('./conteudo-padrao');
 
-const VERSAO = '5.5.0';
+const VERSAO = '5.6.0';
 const JWT_SECRET = process.env.JWT_SECRET || '';
 if (JWT_SECRET.length < 16) { console.error('❌ Falta a variável JWT_SECRET (texto longo e secreto, 16+ letras).'); process.exit(1); }
 const CHAVE_CRIPTO = crypto.createHash('sha256').update(String(process.env.CRIPTO_CHAVE || ('pet:' + JWT_SECRET))).digest();
@@ -190,7 +190,8 @@ async function atualizarV55() {
       if (atual && typeof atual === 'object' && velho && typeof velho === 'object' && novo && typeof novo === 'object') { const o = { ...atual }; for (const k of Object.keys(o)) if (k in velho && k in novo) o[k] = troca(o[k], velho[k], novo[k]); return o; }
       return atual;
     };
-    for (const [chave, velho, novo] of [['site', ANT.site, Padrao.SITE], ['planos', ANT.planos, Precos.PADRAO]]) {
+    const A55 = require('./textos-antigos-v55.json');   // (v5.6) textos de fábrica da v5.5 → os novos (horários seguidos, hora extra colada, patinhas)
+    for (const [chave, velho, novo] of [['site', ANT.site, Padrao.SITE], ['planos', ANT.planos, Precos.PADRAO], ['site', A55.site, Padrao.SITE], ['planos', A55.planos, Precos.PADRAO]]) {
       const r = await db.get('SELECT valor FROM config WHERE chave=?', [chave]); if (!r || !r.valor) continue;
       const v2 = troca(r.valor, velho, novo); if (JSON.stringify(v2) !== JSON.stringify(r.valor)) await salvarCfg(chave, v2);
     }
@@ -205,6 +206,35 @@ async function atualizarV55() {
   if (d) await db.run("INSERT INTO auditoria (quem, quem_id, acao, detalhe) VALUES ('Sistema', NULL, 'Separou o Administrador do perfil do TuTu', ?)", [novo ? 'perfil #' + novo : 'sem dados pessoais']).catch(() => {});
 }
 const tutuId = () => TUTU_ID;
+// (v5.6) 🐾 patinhas viram PONTOS FIXOS (pedido do TuTu, 27/12/2026): contratou = 2 patinhas; 10 patinhas = R$ 1 na lojinha;
+// nível dá patinhas (não %); sem presente de aniversário. Uma vez só: depois, vale o que ele mudar no painel.
+// O saldo de quem já tinha patinhas é ajustado para valer o MESMO em reais (nada se perde, nada é dado a mais).
+async function atualizarV56() {
+  const m = await db.get("SELECT valor FROM config WHERE chave='migracoes'"); const feitas = (m && m.valor) || {};
+  if (feitas.v56_patinhas) return;
+  const r = await db.get("SELECT valor FROM config WHERE chave='fidelidade'");
+  if (r && r.valor) {
+    const F = r.valor; const antes = Math.max(0.01, Number(F.valor_patinha) || 0.1); const P0 = Padrao.FIDELIDADE;
+    const novoV = P0.valor_patinha;
+    Object.assign(F, { modelo: 'pontos', por_contratacao: P0.por_contratacao, por_compra_loja: P0.por_compra_loja, patinhas_por_real: P0.patinhas_por_real, valor_patinha: novoV, cashback_planos: {}, cashback_loja: 0, bonus_aniversario: 0, por_real_loja: 0 });
+    if (Number(F.bonus_indicacao) === 100) F.bonus_indicacao = P0.bonus_indicacao;
+    F.resgate_valor = Math.round(Number(F.resgate_pontos || 0) * novoV * 100) / 100;
+    const pad = Object.fromEntries(P0.niveis.map((x) => [x.id, x]));
+    F.niveis = (Array.isArray(F.niveis) && F.niveis.length ? F.niveis : P0.niveis).map((x) => ({ ...x, bonus: 0, patinhas: x.patinhas != null ? Number(x.patinhas) || 0 : (pad[x.id] ? pad[x.id].patinhas : 0),
+      beneficio: /anivers|mimo|brinde|presente/i.test(String(x.beneficio || '')) ? (pad[x.id] && !/anivers|mimo|brinde|presente/i.test(pad[x.id].beneficio) ? pad[x.id].beneficio : 'Prioridade máxima na agenda') : x.beneficio }));
+    await salvarCfg('fidelidade', F);
+    if (Math.abs(antes - novoV) > 1e-9) {   // saldo: mesmo valor em reais
+      const sal = await db.all('SELECT cliente_id, SUM(pontos)::int AS s FROM patinhas GROUP BY cliente_id HAVING SUM(pontos) > 0');
+      for (const x of sal) { const alvo = Math.floor(x.s * antes / novoV + 1e-6); const dif = alvo - x.s; if (!dif) continue;
+        await db.run('INSERT INTO patinhas (cliente_id, pontos, motivo, ref) VALUES (?,?,?,?) ON CONFLICT (ref) WHERE ref IS NOT NULL DO NOTHING',
+          [x.cliente_id, dif, `Ajuste: agora ${P0.patinhas_por_real} patinhas = R$ 1. Seu saldo em reais continua o mesmo.`, 'v56conv:' + x.cliente_id]); }
+    }
+  }
+  feitas.v56_patinhas = new Date().toISOString();
+  await db.run("INSERT INTO config (chave, valor) VALUES ('migracoes', ?) ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, atualizado_em=NOW()", [JSON.stringify(feitas)]);
+  CACHE_CFG.clear();
+  await db.run("INSERT INTO auditoria (quem, quem_id, acao, detalhe) VALUES ('Sistema', NULL, 'Patinhas: pontos fixos (2 por cuidado, 10 = R$ 1)', 'sem presente de aniversário')").catch(() => {});
+}
 async function atualizarV53() {
   const r = await db.get("SELECT valor FROM config WHERE chave='planos'");
   if (r && r.valor && r.valor.casa && (r.valor.casa.valor_hora || r.valor.casa.hora_extra_visita_longa !== undefined)) { Precos.casaNova(r.valor.casa); await salvarCfg('planos', r.valor); }
@@ -228,7 +258,7 @@ async function cfg(chave) {
   const PAGAMENTO_PADRAO = { texto: 'Pagamento antecipado, só por Pix ou transferência (TED).', formas: { pix: true, ted: false },
   ted: { banco: '', agencia: '', conta: '', tipo: 'Conta corrente', titular: '', documento: '' },
   sinal: { ativo: true, a_partir_dias: 5, pct: 50, restante: 'meio' },
-  recibo: { emissor: '', documento: '', endereco: '', cidade: 'São Paulo', assinatura: '', mensagem: 'Obrigado por confiar o seu pet à gente!' } };
+  recibo: { emissor: '', documento: '', endereco: '', cidade: 'São Paulo', assinatura: '', mensagem: 'Obrigado pela confiança no cuidado do seu pet!' } };
 const padrao = { pagamento: PAGAMENTO_PADRAO, escala: require('./escala').PADRAO, site: Padrao.SITE, geral: Padrao.GERAL, pix: Padrao.PIX, planos: Precos.PADRAO, loja: Padrao.LOJA, fidelidade: Padrao.FIDELIDADE, tarefas: Padrao.TAREFAS, distribuicao: { caes: null, gatos: null, misto: null, dupla: [] } }[chave] || {};
   if (chave === 'planos' && r && r.valor && r.valor.casa) Precos.casaNova(r.valor.casa);   // (v5.3) preço por hora salvo → diária
   const v = mesclar(padrao, r ? r.valor : {});
@@ -534,6 +564,7 @@ async function iniciar() {
   await atualizarV43().catch((e) => console.error('v4.3:', e.message));
   await atualizarV53().catch((e) => console.error('v5.3:', e.message));
   await atualizarV55().catch((e) => console.error('v5.5:', e.message));
+  await atualizarV56().catch((e) => console.error('v5.6:', e.message));
   app.listen(porta, () => console.log(`🐾 Pet sitter API ${VERSAO} na porta ${porta}`));
   setTimeout(() => { renovarCiclos().catch(() => {}); ctx.rotinaDiaria().catch(() => {}); lembrarRestantes().catch(() => {}); }, 20000);
   setInterval(() => { renovarCiclos().catch(() => {}); ctx.rotinaDiaria().catch(() => {}); lembrarRestantes().catch(() => {}); }, 6 * 3600000);

@@ -1,5 +1,17 @@
 # Pet sitter — site dos clientes + painel administrador (APK)
 
+> **Versão 5.6 — novidades desta entrega** (detalhes em CHECKLIST-v5-6.md; inclui tudo da 5.5)
+> - 🕘 Horários **seguidos, no mesmo local**: a diária cobre até 2 horas seguidas. **Hora extra só colada** no horário (o cuidador já está na casa).
+>   Horário separado no mesmo dia não é hora extra: conta como **diária nova**. No site, separados só **combinando com o suporte** (WhatsApp, conforme a região).
+>   Chave em 💲 Valores: "Só horários seguidos no site" (ligada).
+> - 🐾 **Patinhas por pontos fixos** (sem porcentagem): cuidado contratado e pago = **2 patinhas**; **10 patinhas = R$ 1** na lojinha;
+>   nível novo dá patinhas de bônus (uma vez só); **sem presente de aniversário**. Tudo editável em Mais › Patinhas.
+>   Quem já tinha saldo: ajustado para valer o mesmo em reais.
+>
+> - ↕️ **Menu do painel organizado**: grupos do mais importante para o menos (Dia a dia, Clientes, Dinheiro, Site, Equipe, Sistema).
+>   Em **Mais › ↕️ Organizar** você arruma do seu jeito: arrasta pelo ⠿ (ou usa ↑ ↓), muda a barra de baixo (até 5), renomeia e cria grupos.
+>   Fica salvo no servidor (vale no celular e no tablet). "Voltar à ordem recomendada" desfaz.
+>
 > **Versão 5.5 — novidades desta entrega** (detalhes em CHECKLIST-v5-5.md)
 > - **🛠 Administrador separado do TuTu**: o login principal virou só "Administrador" (a empresa: site, pedidos, dinheiro, equipe), sem foto e sem página no site. O TuTu ganhou um perfil próprio, igual ao da Carina, e levou a foto, a bio, a página (#/equipe/tutu) e o trabalho dele (visitas, pedidos, diário). Acontece sozinho na primeira vez que o servidor sobe, e fica registrado na auditoria.
 > - **Valores novos**: diária cão R$ 100, gato R$ 90; hora extra cão R$ 80, gato R$ 70 (por animal). Datas festivas: R$ 120 e R$ 110.

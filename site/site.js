@@ -36,7 +36,7 @@
     else f.push(['c', `<b>1 hora por dia</b>, com comida, água fresca, brincadeira e carinho.`]);
     if (dg) f.push(['g', `E gato sai ainda mais em conta: a minha diária é <b>${brl0(dg)}</b>${h > 1 ? `, dá <b>${hr(dg, h)} a hora</b>` : ''}. E ainda limpam a caixinha. 😼`]);
     if (h > 1) f.push(['c', `Precisa só de 1 hora? Pode pedir, o valor é o mesmo. Por isso, usa as ${h} horas: é aí que compensa!`]);
-    if (xc) { f.push(['g', `E se o humano demorar para voltar?`]); f.push(['c', `Tem hora extra: <b>+ ${brl0(xc)} por hora</b>, se tiver vaga na agenda. Pede já no pedido, que encaixa mais fácil!`]); }
+    if (xc) { f.push(['g', `E se o humano demorar para voltar?`]); f.push(['c', `Tem hora extra: <b>+ ${brl0(xc)} por hora</b>, colada no horário, com o cuidador ainda aqui em casa. Pede já no pedido, que encaixa mais fácil!`]); }
     f.push(['g', `Fechou. Chama lá, humano! 🐾`]);
     const linhas = [[`1 hora`, dc, h > 1 ? 'mesmo valor da diária' : ''], ...(h > 1 ? [[`${h} horas`, dc, `${hr(dc, h)} a hora`, true]] : []), ...(xc ? [[`${h + 1} horas`, dc + xc, `diária + 1 hora extra`]] : [])];
     return { f, linhas };
@@ -68,8 +68,8 @@
         <span class="dia-rot">📅 Diária, por pet</span>
         <div class="dia-precos"><div><span aria-hidden="true">🐶</span><b>${brl0(d.cao)}</b><small>por cão, por dia</small></div><div><span aria-hidden="true">🐱</span><b>${brl0(d.gato)}</b><small>por gato, por dia</small></div></div>
         <p class="dia-inclui">Cada diária dá direito a <b>até ${h} horas de cuidado no dia</b> (${h} horários de 1 hora).</p>
-        <ul class="dia-regras"><li><i aria-hidden="true">⭐</i><span><b>O melhor jeito:</b> os ${h} horários seguidos, ex.: das 9h às ${9 + h}h. É mais fácil de confirmar.</span></li>
-          <li><i aria-hidden="true">🌅</i><span><b>Também pode:</b> um de manhã e outro à tarde ou à noite (até as 21h).</span></li>
+        <ul class="dia-regras"><li><i aria-hidden="true">⭐</i><span><b>Horários seguidos, no mesmo local:</b> ex.: das 9h às ${9 + h}h.</span></li>
+          ${K.horarios_seguidos !== false ? `<li><i aria-hidden="true">💬</i><span><b>Horários separados no mesmo dia?</b> Só combinando com o suporte, conforme a região. Cada horário separado conta como uma diária nova.</span></li>` : `<li><i aria-hidden="true">🌅</i><span><b>Também pode:</b> um de manhã e outro à tarde ou à noite (até as 21h).</span></li>`}
           <li><i aria-hidden="true">⚡</i><span><b>Só 1 hora ou de última hora?</b> Pode pedir, se tiver horário livre: o valor é o mesmo da diária, sem taxa.</span></li></ul>
       </div>
       ${x ? `<div class="dia-card extra">
@@ -77,7 +77,7 @@
         <div class="dia-precos"><div><span aria-hidden="true">🐶</span><b>+ ${brl0(x.cao)}</b><small>por hora, por cão</small></div><div><span aria-hidden="true">🐱</span><b>+ ${brl0(x.gato)}</b><small>por hora, por gato</small></div></div>
         <div class="dia-conta" aria-label="Exemplo de conta"><small>Exemplo: 1 cão, ${h + 1} horas no dia</small>
           <div><span>Diária (${h} horas)</span><b>${brl0(d.cao)}</b></div><div><span>+ 1 hora extra</span><b>${brl0(x.cao)}</b></div><div class="tot"><span>Total do dia</span><b>${brl0(Number(d.cao) + Number(x.cao))}</b></div></div>
-        <p class="dia-aviso"><b>Depende da nossa agenda.</b> Conferimos e confirmamos no app. Se não couber, você paga só a diária.</p>
+        <p class="dia-aviso"><b>A hora extra é colada no seu horário</b>, com o cuidador de animais ainda na casa. Um horário separado no mesmo dia (ex.: de manhã e outro à noite) não é hora extra: é uma diária nova. Depende da nossa agenda: conferimos e confirmamos no app. Se não couber, você paga só a diária.</p>
       </div>` : ''}
     </div>
     ${PS && PS.ativo !== false ? `<p class="dia-passeio"><span aria-hidden="true">🦮</span> <b>Só passeio</b> (à parte, sem o cuidado em casa): ${brl0(PS.valor_hora)} por hora de saída, por cão.</p>` : ''}`;
@@ -216,9 +216,11 @@
   }
   // ------------------------------------------------ cashback (regras vêm do painel; o servidor é quem credita)
   const FID = () => (S.site && S.site.fidelidade && S.site.fidelidade.ativa ? S.site.fidelidade : null);
-  const pctPlano = (id) => { const F = FID(); return F ? Number((F.cashback_planos || {})[id] || 0) : 0; };
-  const bonusNivel = () => (S.nivel && S.nivel.atual ? Number(S.nivel.atual.bonus) || 0 : 0);
-  function cashbackDe(valor, pct, bonus) { const F = FID(); if (!F || !pct) return null; const v = Number(F.valor_patinha) || 0.1; const pts = Math.floor(Number(valor || 0) * pct / 100 * (1 + (bonus || 0) / 100) / v + 1e-6); return { pts, reais: pts * v, pct }; }
+  // (v5.6) patinhas por PONTOS FIXOS: cuidado contratado = por_contratacao; compra na lojinha = por_compra_loja. Sem porcentagem.
+  const pctPlano = () => { const F = FID(); return F ? Number(F.por_contratacao) || 0 : 0; };
+  const bonusNivel = () => 0;
+  const porReal = () => { const F = FID(); return F ? Number(F.patinhas_por_real) || Math.round(1 / (Number(F.valor_patinha) || 0.1)) : 10; };
+  function cashbackDe(valor, pts) { const F = FID(); pts = Math.round(Number(pts) || 0); if (!F || !pts) return null; const v = Number(F.valor_patinha) || 0.1; return { pts, reais: pts * v, pct: 0 }; }
   const chipCb = (pct) => (pct && FID() ? `<span class="cb-chip">🐾 rende patinhas</span>` : '');
   // (v4.9) WhatsApp oficial (botão verde) + outros números com nome, todos editáveis no painel
   const numZap = (x) => { const n = String(x || '').replace(/\D/g, ''); return n.length >= 10 ? (n.length <= 11 ? '55' + n : n) : ''; };
@@ -337,8 +339,8 @@
     ${sec.loja !== false && S.site.loja && S.site.loja.visivel && S.site.loja.vitrine.length ? `<section class="sec revela"><div class="titulo-sec"><div><h2>${esc((s.loja_chamada || {}).titulo || S.site.loja.titulo)}</h2><p class="sub-sec">${esc((s.loja_chamada || {}).texto || S.site.loja.subtitulo)}</p></div><a class="bt" href="#/loja">Ver a lojinha</a></div>
       <div class="vitrine2 vitrine-home">${S.site.loja.vitrine.slice(0, 4).map((p, i) => cardProduto({ cashback: FID() }, p, i)).join('')}</div></section>` : ''}
     <!--S:preco-->
-    ${S.site.fidelidade && S.site.fidelidade.ativa ? `<section class="sec revela"><div class="patinhas-card" style="display:grid;grid-template-columns:auto 1fr auto"><span style="font-size:42px">🐾</span><div><b style="font:700 24px var(--serif)">${esc(S.site.fidelidade.nome)} em todo cuidado</b><div>${(() => { const F = S.site.fidelidade; const pcts = Object.values(F.cashback_planos || {}).map(Number).filter((x) => x > 0); const mx = pcts.length ? Math.max(...pcts) : 0; const v = Number(F.valor_patinha) || 0.1;
-      return [mx ? `pontos em cada pagamento, que viram desconto na lojinha` : '', (F.niveis || []).length > 1 ? `suba de nível e ganhe mais` : '', F.bonus_indicacao ? `indique um amigo e ganhe ${F.bonus_indicacao} ${esc(F.nome)}` : ''].filter(Boolean).join(' · '); })()}</div></div><a class="bt" href="${S.token ? '#/area/patinhas' : '#/criar'}">${S.token ? 'Ver minhas patinhas' : 'Quero participar'}</a></div></section>` : ''}
+    ${S.site.fidelidade && S.site.fidelidade.ativa ? `<section class="sec revela"><div class="patinhas-card" style="display:grid;grid-template-columns:auto 1fr auto"><span style="font-size:42px">🐾</span><div><b style="font:700 24px var(--serif)">${esc(S.site.fidelidade.nome)} em todo cuidado</b><div>${(() => { const F = S.site.fidelidade; const pc = Number(F.por_contratacao) || 0, pr = Number(F.patinhas_por_real) || 10;
+      return [pc ? `${pc} ${esc(F.nome).toLowerCase()} a cada cuidado contratado` : '', `${pr} = ${brl0(1)} de desconto na lojinha`, F.bonus_indicacao ? `indique um amigo e ganhe ${F.bonus_indicacao}` : ''].filter(Boolean).join(' · '); })()}</div></div><a class="bt" href="${S.token ? '#/area/patinhas' : '#/criar'}">${S.token ? 'Ver minhas patinhas' : 'Quero participar'}</a></div></section>` : ''}
     <!--S:home-->
     ${sec.depoimentos !== false && depo.length ? `<section class="sec revela"><div class="titulo-sec"><h2>${esc(s.depoimentos_titulo)}</h2></div><div class="depo">${depo.map((d) => `<figure><div class="estrelas" aria-label="${d.nota} de 5">${'★'.repeat(d.nota)}${'☆'.repeat(5 - d.nota)}</div><blockquote>${esc(d.texto)}</blockquote><figcaption>${esc(d.nome)}${d.pets ? ', com ' + esc(d.pets) : ''}</figcaption></figure>`).join('')}</div></section>` : ''}
     <!--S:home-->
@@ -493,9 +495,9 @@
     const prog = px ? Math.min(100, Math.round((nv.pedidos - base) / Math.max(1, Number(px.pedidos) - base) * 100)) : 100;
     const tag = link ? 'a' : 'div';
     return `<${tag} class="cartao-fid" ${link ? 'href="#/area/patinhas"' : ''} style="--nv:${esc(at.cor || '#C98B5B')}"><div class="cf-brilho" aria-hidden="true"></div>
-      <div class="cf-topo"><span class="cf-marca">${S.site.site.marca.logo ? `<img src="${imgPub(S.site.site.marca.logo)}" alt="" style="height:28px;border-radius:8px">` : logoDe(S.site.site.marca)}<b>${esc(S.site.site.marca.nome || '')}</b></span><span class="cf-nivel">${esc(at.nome)}${at.bonus ? ` · +${at.bonus}%` : ''}</span></div>
+      <div class="cf-topo"><span class="cf-marca">${S.site.site.marca.logo ? `<img src="${imgPub(S.site.site.marca.logo)}" alt="" style="height:28px;border-radius:8px">` : logoDe(S.site.site.marca)}<b>${esc(S.site.site.marca.nome || '')}</b></span><span class="cf-nivel">${esc(at.nome)}</span></div>
       <div class="cf-saldo"><small>Suas ${esc(F.nome)}</small><b class="contar" data-alvo="${Number(F.saldo || 0)}">${F.saldo || 0}</b><span>≈ ${brl(F.saldo_reais || 0)} de desconto na lojinha${lojaAberta() ? '' : ' · guardadas até ela abrir'}</span></div>
-      <div class="cf-prog"><div class="barra"><i style="width:0" data-largura="${prog}"></i></div><small>${px ? `Faltam <b>${nv.faltam}</b> pedido${nv.faltam > 1 ? 's' : ''} pagos para <b>${esc(px.nome)}</b>${px.bonus ? ` (+${px.bonus}% de patinhas)` : ''}` : 'Você está no nível mais alto. 💎'}</small></div></${tag}>`;
+      <div class="cf-prog"><div class="barra"><i style="width:0" data-largura="${prog}"></i></div><small>${px ? `Faltam <b>${nv.faltam}</b> pedido${nv.faltam > 1 ? 's' : ''} pagos para <b>${esc(px.nome)}</b>${Number(px.patinhas) ? ` (+${px.patinhas} ${esc(F.nome).toLowerCase()} de bônus)` : ''}` : 'Você está no nível mais alto. 💎'}</small></div></${tag}>`;
   }
   // (v5.5) 🐶💬🐱 boas-vindas: logo depois de criar a conta, a conta do Pipoca e da Mia (uma vez só)
   function boasVindasConta() {
@@ -633,7 +635,7 @@
         <div class="grade g3"><label class="campo"><span>Nome do pet *</span><input type="text" name="nome" value="${v('nome')}" maxlength="60" required></label><label class="campo"><span>Idade</span><input type="text" name="nascimento" value="${v('nascimento')}" placeholder="Ex.: 3 anos"></label><label class="campo"><span>Porte</span><select name="porte"><option value="">—</option>${['mini', 'pequeno', 'medio', 'grande', 'gigante'].map((x) => `<option value="${x}" ${sel('porte', x)}>${{ mini: 'Mini', pequeno: 'Pequeno', medio: 'Médio', grande: 'Grande', gigante: 'Gigante' }[x]}</option>`).join('')}</select></label></div>
         <details class="pet-mais"><summary><b>🐾 Mais sobre o pet</b><small>opcional · raça, peso, personalidade…</small></summary><div class="grade">
         <div class="grade g3"><label class="campo"><span>Raça</span><input type="text" name="raca" value="${v('raca')}" placeholder="Ex.: vira-lata, golden, siamês"></label><label class="campo"><span>Peso (kg)</span><input type="text" inputmode="decimal" name="peso" value="${p.peso ? esc(String(p.peso).replace('.', ',')) : ''}"></label><label class="campo"><span>Sexo</span><select name="sexo"><option value="">—</option><option value="macho" ${sel('sexo', 'macho')}>Macho</option><option value="femea" ${sel('sexo', 'femea')}>Fêmea</option></select></label></div>
-        <label class="campo"><span>Data de nascimento <small>(opcional — no aniversário ele ganha patinhas 🎂)</small></span><input type="date" name="aniversario" value="${esc(String(p.aniversario || '').slice(0, 10))}" max="${hojeISO()}"></label>
+        <label class="campo"><span>Data de nascimento <small>(opcional)</small></span><input type="date" name="aniversario" value="${esc(String(p.aniversario || '').slice(0, 10))}" max="${hojeISO()}"></label>
         <div class="grade g2"><label class="campo"><span>Castrado?</span><select name="castrado"><option value="">—</option><option value="sim" ${sel('castrado', 'sim')}>Sim</option><option value="nao" ${sel('castrado', 'nao')}>Não</option><option value="nao_sei" ${sel('castrado', 'nao_sei')}>Não sei</option></select></label>
           <label class="campo"><span>Já mordeu alguém?</span><select name="mordeu"><option value="">—</option><option value="nunca" ${sel('mordeu', 'nunca')}>Nunca</option><option value="ja_mordeu" ${sel('mordeu', 'ja_mordeu')}>Já mordeu</option><option value="nao_sei" ${sel('mordeu', 'nao_sei')}>Não sei</option></select></label></div>
         <div class="campo"><span>Personalidade <small>(toque em tudo que combina)</small></span><div class="opcoes">${PERSONALIDADE.map((t) => `<label class="opcao"><input type="checkbox" name="personalidade" value="${esc(t)}" ${(p.personalidade || []).includes(t) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div></div>
@@ -694,6 +696,11 @@
     const hTxt = (h) => { const [a, b] = String(h || '').split(':'); return b === '00' ? Number(a) + 'h' : Number(a) + 'h' + b; };
     const mi = (h) => { const [a, b] = String(h).split(':').map(Number); return a * 60 + b; };
     const sobrepoe = (h) => E.chegadas.some((c) => c !== h && Math.abs(mi(c) - mi(h)) < E.horas * 60);
+    // (v5.6) horários SEGUIDOS no mesmo local: o cuidador já está na casa. Separados = combinar com o suporte (WhatsApp)
+    const soSeguidos = K.horarios_seguidos !== false;
+    const coladoBloco = (h) => { const o = E.chegadas.slice().sort(); return !o.length || mi(h) === mi(o[o.length - 1]) + E.horas * 60 || mi(h) === mi(o[0]) - E.horas * 60; };
+    const linkSuporte = () => zapPrincipal() ? `<a class="link-suporte" href="${zap('Olá! Preciso de horários separados no mesmo dia para o cuidado do meu pet. Podemos combinar?')}" target="_blank" rel="noopener">💬 Precisa de horários separados no mesmo dia? Combine com o suporte</a>` : '';
+    if (soSeguidos && E.chegadas.length > 1) { const o = E.chegadas.slice().sort(); const b = [o[0]]; for (let i = 1; i < o.length && mi(o[i]) === mi(o[i - 1]) + E.horas * 60; i++) b.push(o[i]); E.chegadas = b; }
     let H = null, O = null, carregando = false, tmO = null, erroO = '';
     const petsSel = () => S.pets.filter((p) => E.pets.includes(p.id));
     const especies = () => petsSel().map((p) => p.especie);
@@ -753,28 +760,28 @@
       const colado = (hh) => E.chegadas.some((c) => Math.abs(mi(c) - mi(hh)) === E.horas * 60);
       const temColado = E.chegadas.length > 0 && hs.some((h) => h.livre && !E.chegadas.includes(h.hora) && !sobrepoe(h.hora) && colado(h.hora));
       const ordSel = E.chegadas.slice().sort(); const seguidos = ordSel.slice(0, minV).every((c, i) => i === 0 || mi(c) - mi(ordSel[i - 1]) === E.horas * 60);
-      const dicaPer = minV > 1 ? `<div class="dica-per ${E.chegadas.length >= minV && !seguidos ? 'aviso' : ''}">${E.chegadas.length >= minV ? (seguidos ? `✅ Horários seguidos: ótimo, é o jeito mais fácil de confirmar.` : `💡 Você escolheu horários separados${perSel.length > 1 ? ` (${perSel.map(nomePer).join(' e ').toLowerCase()})` : ''}. Pode, sim! Se der, prefira seguidos: fica mais fácil garantir o horário certinho.`)
+      const dicaPer = minV > 1 ? `<div class="dica-per ${E.chegadas.length >= minV && !seguidos ? 'aviso' : ''}">${E.chegadas.length >= minV ? (seguidos ? `✅ Horários seguidos, no mesmo local: perfeito.` : `💡 Você escolheu horários separados${perSel.length > 1 ? ` (${perSel.map(nomePer).join(' e ').toLowerCase()})` : ''}. Pode, sim! Se der, prefira seguidos: fica mais fácil garantir o horário certinho.`)
         : E.chegadas.length && temColado ? `⭐ A ${minV}ª hora já está paga na diária. Os horários com estrela ficam colados no que você escolheu (seguidos), o jeito que mais recomendamos. Se não precisar, pode enviar só com 1.`
-        : E.chegadas.length ? `⭐ A ${minV}ª hora já está paga na diária. Não sobrou horário colado neste dia: escolha outro${perSel.length === 1 ? ' (as estrelas marcam os do mesmo período)' : ''}, ou envie só com 1.`
-        : `⭐ ${esc(VD.texto || 'De preferência, escolha os horários seguidos (ex.: 9h e 10h). Também pode ser um de manhã e outro à tarde ou à noite.')}`}<small>Horário riscado = já está com outro cliente ou não dá tempo de chegar de uma casa até a outra. O site confere isso na hora.</small></div>` : '';
+        : E.chegadas.length ? (soSeguidos ? `⭐ A ${minV}ª hora já está paga na diária, mas não sobrou horário colado neste dia. Pode enviar só com 1 hora (mesmo valor) ou escolher outro dia.` : `⭐ A ${minV}ª hora já está paga na diária. Não sobrou horário colado neste dia: escolha outro${perSel.length === 1 ? ' (as estrelas marcam os do mesmo período)' : ''}, ou envie só com 1.`)
+        : `⭐ ${esc(VD.texto || 'De preferência, escolha os horários seguidos (ex.: 9h e 10h). Também pode ser um de manhã e outro à tarde ou à noite.')}`}<small>Horário riscado = já está com outro cliente ou não dá tempo de chegar de uma casa até a outra. O site confere isso na hora.</small>${soSeguidos ? linkSuporte() : ''}</div>` : '';
       return dicaPer + (H.periodos || []).map((p) => { const l = hs.filter((h) => h.periodo === p.id); if (!l.length) return ''; const n = l.filter((h) => h.livre).length;
         const ord = E.chegadas.slice().sort();
         return `<div class="per-bloco"><h4>${ic[p.id] || '🕘'} ${esc(p.nome)}${p.de ? ` <span class="per-faixa">${hTxt(p.de)} às ${hTxt(p.ate)}</span>` : ''} <small>${n ? n + ' livre' + (n > 1 ? 's' : '') : 'lotado'}</small></h4><div class="horas-vivo">${l.map((h) => { const sel = E.chegadas.includes(h.hora); const bloq = !sel && h.livre && sobrepoe(h.hora);
-          const rec = !sel && h.livre && !bloq && E.chegadas.length > 0 && E.chegadas.length < minV && (temColado ? colado(h.hora) : perSel.length === 1 && h.periodo === perSel[0]);
+          const rec = !sel && h.livre && !bloq && E.chegadas.length > 0 && E.chegadas.length < minV && (soSeguidos ? coladoBloco(h.hora) : temColado ? colado(h.hora) : perSel.length === 1 && h.periodo === perSel[0]);
           return `<button type="button" class="hora-bt ${h.livre ? '' : 'ocupado'} ${bloq ? 'junto' : ''} ${rec ? 'recomendado' : ''}" data-hora="${h.hora}" ${h.livre && !bloq ? '' : 'disabled'} aria-pressed="${sel}" aria-label="${h.hora}${h.livre ? '' : ', ocupado'}${rec ? ', recomendado' : ''}">${rec ? '<i class="estrela-rec" aria-hidden="true">⭐</i>' : ''}${h.hora}${sel ? `<small>${ord.indexOf(h.hora) >= minV ? 'hora extra' : ord.indexOf(h.hora) + 1 + 'º horário'}</small>` : ''}</button>`; }).join('')}</div></div>`; }).join('');
     }
     // (v5.3) ⏱️ hora extra sempre à vista: um toque põe 1 hora colada no último horário (se a agenda tiver)
     function livresExtra() {
       const hs = (H && H.horarios) || []; const ord = E.chegadas.slice().sort(); if (!ord.length) return [];
       const fim = mi(ord[ord.length - 1]) + E.horas * 60, ini = mi(ord[0]) - E.horas * 60;
-      const ok = hs.filter((h) => h.livre && !E.chegadas.includes(h.hora) && !sobrepoe(h.hora));
+      const ok = hs.filter((h) => h.livre && !E.chegadas.includes(h.hora) && !sobrepoe(h.hora) && (!soSeguidos || mi(h.hora) === fim || mi(h.hora) === ini));
       return ok.sort((a, b) => { const pa = mi(a.hora) === fim ? 0 : mi(a.hora) === ini ? 1 : mi(a.hora) > fim ? 2 : 3, pb = mi(b.hora) === fim ? 0 : mi(b.hora) === ini ? 1 : mi(b.hora) > fim ? 2 : 3; return pa - pb || mi(a.hora) - mi(b.hora); });
     }
     function cartaoHoraExtra(nC, nG) {
       const { x } = diariaDe(K); if (!x || maxV <= minV) return '';
       const n = Math.max(0, E.chegadas.length - minV), max = maxV - minV; const pode = E.chegadas.length >= minV && n < max && livresExtra().length > 0;
       const preco = [nC || !nG ? `+ ${brl0(x.cao)} por cão` : '', nG || !nC ? `+ ${brl0(x.gato)} por gato` : ''].filter(Boolean).join(' · ');
-      return `<div class="he-card ${n ? 'on' : ''}" id="he-card"><div class="he-txt"><b>⏱️ Quer mais tempo? Hora extra</b><span>${preco}, por hora. <b>Peça já no pedido:</b> quanto antes, mais fácil de encaixar na agenda.</span>
+      return `<div class="he-card ${n ? 'on' : ''}" id="he-card"><div class="he-txt"><b>⏱️ Quer mais tempo? Hora extra</b><span>${preco}, por hora, colada no seu horário (o cuidador de animais já está na casa). <b>Peça já no pedido:</b> quanto antes, mais fácil de encaixar na agenda.</span>
           <small>${E.chegadas.length < minV ? `Primeiro escolha os ${minV} horários da diária (a ${minV}ª hora já está paga).` : n >= max ? `Máximo de ${max} hora${max > 1 ? 's' : ''} extra${max > 1 ? 's' : ''} por dia pelo site. Para mais, chame no WhatsApp.` : !livresExtra().length ? 'Neste dia não sobrou horário livre para a hora extra.' : 'Depende da agenda: a confirmação chega pelo app.'}</small></div>
         <div class="he-ctrl"><button type="button" data-he="-1" aria-label="Tirar 1 hora extra" ${n ? '' : 'disabled'}>−</button><b>${n ? `+${n}h` : '0h'}</b><button type="button" data-he="1" aria-label="Pôr 1 hora extra" ${pode ? '' : 'disabled'}>+</button></div></div>`;
     }
@@ -827,7 +834,7 @@
       a.innerHTML = `<small class="rs-tit">RESUMO</small>
         <dl><dt>Plano</dt><dd>${esc(O.plano.nome)}</dd><dt>Pets</dt><dd>${esc(petsSel().filter((p) => E.tipo === 'casa' || p.especie === 'cao').map((p) => p.nome).join(', '))}</dd>
           ${C ? `<dt>Dias</dt><dd>${dts.length === 1 ? dataBR(dts[0]) : `${dts.length} dias · ${dataBR(dts[0])} a ${dataBR(dts[dts.length - 1])}`}</dd><dt>${(C.visitas_dia || 1) > 1 ? C.visitas_dia + ' horários por dia' : 'Horário'}</dt><dd>${esc((C.faixas || [C.chegada + ' às ' + C.fim]).join(' e '))}</dd>
-            ${C.grupo.profissionais > 1 ? '<dt>Cuidadores de animais</dt><dd>2</dd>' : ''}${C.valor_diarias != null ? `</dl><dl class="rs-valores"><dt>📅 Diária (${C.horas_incluidas} horas por dia) × ${dts.length} dia${dts.length > 1 ? 's' : ''}</dt><dd>${brl(C.valor_diarias)}</dd>
+            ${C.grupo.profissionais > 1 ? '<dt>Cuidadores de animais</dt><dd>2</dd>' : ''}${C.valor_diarias != null ? `</dl><dl class="rs-valores"><dt>📅 ${Number(C.diarias_dia) > 1 ? `${C.diarias_dia} diárias por dia (horários separados)` : `Diária (${C.horas_incluidas} horas por dia)`} × ${dts.length} dia${dts.length > 1 ? 's' : ''}</dt><dd>${brl(C.valor_diarias)}</dd>
             ${C.valor_horas_extras ? `<dt>⏱️ Hora extra (+${C.horas_extras_dia}h por dia)</dt><dd>${brl(C.valor_horas_extras)}</dd>` : ''}` : `<dt>Cuidado</dt><dd>${brl(O.total - (C.valor_saida || 0) - (C.valor_itens || 0) - (C.valor_banho || 0))}</dd>`}
             ${C.valor_saida ? `<dt>Saída com o cão</dt><dd>${brl(C.valor_saida)}</dd>` : ''}${C.valor_itens ? `<dt>Itens nossos</dt><dd>${brl(C.valor_itens)}</dd>` : ''}${C.valor_banho ? `<dt>Banho</dt><dd>${brl(C.valor_banho)}</dd>` : ''}
             ${(C.dias_festivos || []).length ? `<dt>🎉 Data festiva</dt><dd>${C.dias_festivos.map((x) => esc(x.nome)).join(', ')}</dd>` : ''}`
@@ -858,7 +865,11 @@
       if (t.dataset.ph) { E.ph = Number(t.dataset.ph); return muda(true); }
       if (t.dataset.psem) { E.psem = Number(t.dataset.psem); return muda(true); }
       if (t.dataset.dia) { E.inicio = t.dataset.dia; return muda(true); }
-      if (t.dataset.hora) { const h = t.dataset.hora; if (E.chegadas.includes(h)) E.chegadas = E.chegadas.filter((x) => x !== h);
+      if (t.dataset.hora) { const h = t.dataset.hora;
+        if (E.chegadas.includes(h)) { const o = E.chegadas.slice().sort(); const i = o.indexOf(h);
+          // (v5.6) tirar um do meio deixaria horários separados: fica só o que vem antes dele
+          E.chegadas = soSeguidos && i > 0 && i < o.length - 1 ? o.slice(0, i) : E.chegadas.filter((x) => x !== h); }
+        else if (soSeguidos && E.chegadas.length && !coladoBloco(h)) { E.chegadas = [h]; toast(`Os horários do dia são seguidos, no mesmo local. Recomeçamos às ${h}. Precisa de horários separados? Combine com o suporte.`, 5500); }
         else { if (E.chegadas.length >= maxV) { toast(`São no máximo ${maxV} visitas por dia. Toque num horário marcado para trocar.`, 4500); return; } E.chegadas = E.chegadas.concat(h); } return muda(false); }
       if (t.dataset.pper) { const p = t.dataset.pper; E.pper = E.pper.includes(p) ? E.pper.filter((x) => x !== p) : E.pper.concat(p); return muda(false); }
       if (t.dataset.n) { const k = t.dataset.n; E[k] = Math.max(0, Math.min(5, (E[k] || 0) + Number(t.dataset.d))); return muda(false); }
@@ -1220,7 +1231,7 @@
   async function dadosLoja(forcar) { if (!forcar && LJ.dados && Date.now() - LJ.em < 30000) return LJ.dados; LJ.dados = await api('GET', '/publico/loja'); LJ.em = Date.now(); return LJ.dados; }
   const nCarrinho = () => S.carrinho.reduce((a, x) => a + x.qtd, 0);
   const espTxt = { cao: '🐶 Cães', gato: '🐱 Gatos', ambos: '🐶🐱 Cães e gatos' };
-  function cbProduto(L, preco) { const C = L.cashback; if (!C || !C.cashback_loja) return null; return cashbackDe(preco, C.cashback_loja, bonusNivel()); }
+  function cbProduto(L) { const C = L.cashback; if (!C || !Number(C.por_compra_loja)) return null; return cashbackDe(0, C.por_compra_loja); }
   function cardProduto(L, p, i) {
     const f = p.fotos || []; const esgot = p.estoque != null && p.estoque <= 0; const off = p.preco_de ? Math.round((1 - p.preco / p.preco_de) * 100) : 0; const cb = cbProduto(L, p.preco);
     return `<article class="pcard" data-produto="${p.id}" tabindex="0" aria-label="${esc(p.nome)}, ${brl(p.preco)}" style="--i:${Math.min(i, 12)}">
@@ -1230,7 +1241,7 @@
         ${esgot ? '<div class="pc-esgot">Esgotado</div>' : `<button class="pc-add" data-add="${p.id}" aria-label="Adicionar ${esc(p.nome)} ao carrinho"><span>+</span><em>Adicionar</em></button>`}</div>
       <div class="pc-inf"><small>${esc(p.categoria || '')}${p.especie && p.especie !== 'ambos' ? ' · ' + espTxt[p.especie] : ''}</small><h3>${esc(p.nome)}</h3>
         <div class="pc-preco"><b>${brl(p.preco)}</b>${p.preco_de ? `<s>${brl(p.preco_de)}</s>` : ''}</div>
-        ${cb && cb.pts ? `<small class="pc-cb">🐾 ${brl(cb.reais)} de volta</small>` : ''}${p.estoque != null && p.estoque > 0 && p.estoque <= 3 ? `<small class="pc-ult">Últimas ${p.estoque}</small>` : ''}</div></article>`;
+        ${p.estoque != null && p.estoque > 0 && p.estoque <= 3 ? `<small class="pc-ult">Últimas ${p.estoque}</small>` : ''}</div></article>`;
   }
   function voarParaCarrinho(origem) {
     const alvo = $('#loja-bt'); if (!origem || !alvo || !animOk('confete') || !origem.getBoundingClientRect) return;
@@ -1264,9 +1275,9 @@
     el.innerHTML = `<div class="loja">
       <section class="loja-heroi ${L.banner ? 'com-banner' : ''}">${L.banner ? `<img class="lh-fundo" src="${imgPub(L.banner)}" alt="">` : ''}<div class="lh-brilhos" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         <div class="lh-txt"><span class="lh-selo">✦ ${esc(L.titulo || 'Lojinha')}</span><h1>${esc(L.subtitulo || 'Mimos escolhidos a dedo')}</h1>
-          ${C && C.cashback_loja ? `<p>Toda compra devolve <b>${String(C.cashback_loja).replace('.', ',')}% em patinhas</b>${C.uso_max_pct ? ` e você paga até <b>${C.uso_max_pct}%</b> do pedido com o seu cashback` : ''}.</p>` : ''}
+          ${C && Number(C.por_compra_loja) ? `<p>Toda compra paga rende <b>${C.por_compra_loja} ${esc(C.nome).toLowerCase()}</b> (${C.patinhas_por_real || 10} = ${brl0(1)})${C.uso_max_pct ? ` e você paga até <b>${C.uso_max_pct}%</b> do pedido com as suas patinhas` : ''}.</p>` : ''}
           <div class="lh-acoes"><button class="bt laranja" type="button" data-gaveta>🛒 Carrinho${nCarrinho() ? ` · ${nCarrinho()}` : ''}</button>${S.token ? '<a class="bt claro" href="#/loja/pedidos">Meus pedidos</a>' : '<a class="bt claro" href="#/criar">Criar conta e ganhar cashback</a>'}</div>
-          ${saldo ? `<div class="lh-saldo">🐾 Seu cashback: <b>${brl(saldo)}</b></div>` : ''}</div>
+          ${saldo ? `<div class="lh-saldo">🐾 Suas patinhas valem: <b>${brl(saldo)}</b></div>` : ''}</div>
         <div class="lh-arte" aria-hidden="true">${destaques.length ? destaques.map((p, i) => `<div class="lh-prod p${i}"><img src="${imgPub(p.fotos[0])}" alt=""><span>${brl(p.preco)}</span></div>`).join('') : `<div class="lh-bichos">${Ilustra.cao}${Ilustra.gato}</div>`}</div></section>
       ${L.vendas_abertas ? '' : `<div class="alerta suave">${esc(L.aviso_fechada || '')}</div>`}
       <div class="loja-barra"><label class="lb-busca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="lj-q" placeholder="Buscar petisco, brinquedo, cama…" value="${esc(LJ.q)}" aria-label="Buscar na lojinha"></label>
@@ -1306,8 +1317,8 @@
         ${fotos.length > 1 ? `<div class="mini">${fotos.map((f, i) => `<button type="button" data-ft="${f}" aria-pressed="${i === 0}" aria-label="Foto ${i + 1}"><img src="${imgPub(f)}" alt=""></button>`).join('')}</div>` : ''}</div>
       <div class="pm-inf"><small>${esc(p.categoria || '')}${p.especie ? ' · ' + espTxt[p.especie] : ''}</small><h2>${esc(p.nome)}</h2>
         <div class="pm-preco"><b>${brl(p.preco)}</b>${p.preco_de ? `<s>${brl(p.preco_de)}</s><span class="pc-off">-${off}%</span>` : ''}</div>
-        ${cb && cb.pts ? `<div class="pm-cb">🐾 Você ganha <b>${brl(cb.reais)}</b> de volta em patinhas</div>` : ''}
-        ${C && C.uso_max_pct ? `<div class="pm-cb suave">${p.aceita_cashback === false ? 'Este produto não aceita desconto com patinhas.' : `Dá para pagar até ${C.uso_max_pct}% com o seu cashback.`}</div>` : ''}
+        ${cb && cb.pts ? `<div class="pm-cb">🐾 Cada compra paga rende <b>${cb.pts} ${esc(C.nome).toLowerCase()}</b></div>` : ''}
+        ${C && C.uso_max_pct ? `<div class="pm-cb suave">${p.aceita_cashback === false ? 'Este produto não aceita desconto com patinhas.' : `Dá para pagar até ${C.uso_max_pct}% com as suas patinhas.`}</div>` : ''}
         ${p.descricao ? `<p class="pm-desc">${esc(p.descricao)}</p>` : ''}${p.estoque != null && p.estoque > 0 && p.estoque <= 5 ? `<p class="pm-ult">Só ${p.estoque} em estoque</p>` : ''}
         ${esgot ? '<p><b>Esgotado</b></p>' : `<div class="pm-comprar"><div class="qtd"><button type="button" data-q="-1" aria-label="Menos">−</button><span id="gp-q">1</span><button type="button" data-q="1" aria-label="Mais">+</button></div><button class="bt laranja" style="flex:1" id="gp-add">Adicionar ao carrinho</button></div>`}
         <button class="pm-fav ${FAVS.includes(p.id) ? 'on' : ''}" type="button" id="gp-fav">♥ ${FAVS.includes(p.id) ? 'Nos favoritos' : 'Favoritar'}</button></div></div>`, 'largo');
@@ -1325,10 +1336,10 @@
     S.carrinho = S.carrinho.filter((x) => prods[x.id]); salvarCarrinho();
     let g = $('#gaveta'); if (!g) { g = document.createElement('div'); g.id = 'gaveta'; g.className = 'gaveta-fundo'; document.body.appendChild(g); }
     const desenhar = () => {
-      const sub = S.carrinho.reduce((a, x) => a + Number(prods[x.id].preco) * x.qtd, 0); const cb = cbProduto(L, sub);
+      const sub = S.carrinho.reduce((a, x) => a + Number(prods[x.id].preco) * x.qtd, 0); const cb = cbProduto(L);
       g.innerHTML = `<aside class="gaveta" role="dialog" aria-label="Carrinho"><div class="gv-topo"><h2>Seu carrinho</h2><button class="gv-x" data-fechar aria-label="Fechar">✕</button></div>
         ${S.carrinho.length ? `<div class="gv-itens">${S.carrinho.map((x) => { const p = prods[x.id]; const f = (p.fotos || [])[0]; return `<div class="gv-item"><div class="f">${f ? `<img src="${imgPub(f)}" alt="">` : Ilustra.pata}</div><div class="gv-meio"><b>${esc(p.nome)}</b><small>${brl(p.preco)}</small><div class="qtd peq"><button data-gq="-1" data-id="${p.id}" aria-label="Menos">−</button><span>${x.qtd}</span><button data-gq="1" data-id="${p.id}" aria-label="Mais">+</button></div></div><div class="gv-dir"><b>${brl(p.preco * x.qtd)}</b><button class="gv-tirar" data-gtirar="${p.id}">Tirar</button></div></div>`; }).join('')}</div>
-          <div class="gv-fim">${cb && cb.pts ? `<div class="gv-cb">🐾 Esta compra devolve <b>${brl(cb.reais)}</b> em patinhas</div>` : ''}${S.fidCli && S.fidCli.saldo_reais && L.cashback ? `<div class="gv-cb suave">Seu saldo: ${brl(S.fidCli.saldo_reais)} · use no próximo passo</div>` : ''}
+          <div class="gv-fim">${cb && cb.pts ? `<div class="gv-cb">🐾 Esta compra rende <b>${cb.pts} ${esc(L.cashback.nome).toLowerCase()}</b></div>` : ''}${S.fidCli && S.fidCli.saldo_reais && L.cashback ? `<div class="gv-cb suave">Seu saldo: ${brl(S.fidCli.saldo_reais)} · use no próximo passo</div>` : ''}
             <div class="gv-total"><span>Subtotal</span><b>${brl(sub)}</b></div><a class="bt laranja cheio" href="#/loja/carrinho" data-fechar>Finalizar compra</a><button class="bt claro cheio" data-fechar>Continuar comprando</button></div>`
         : `<div class="gv-vazio">${Ilustra.cao}<p>O carrinho está vazio.</p><a class="bt" href="#/loja" data-fechar>Ver a ${esc(L.titulo || 'lojinha')}</a></div>`}</aside>`;
     };
@@ -1363,7 +1374,7 @@
             <label class="campo" style="margin-top:12px"><span style="color:#D9C7B5">Cupom</span><div class="copia"><input type="text" id="cup" value="${esc(cupom)}" placeholder="CÓDIGO" style="text-transform:uppercase"><button class="bt mel pequeno" type="button" id="cup-ok">Aplicar</button></div></label>
             <dl><dt>Produtos</dt><dd>${brl(resumo ? resumo.subtotal : sub)}</dd>${resumo && resumo.desconto ? `<dt>Cupom</dt><dd>- ${brl(resumo.desconto)}</dd>` : ''}${cb && cb.usado ? `<dt>Patinhas usadas</dt><dd>- ${brl(cb.usado)}</dd>` : ''}${resumo && resumo.taxa ? `<dt>Entrega</dt><dd>${brl(resumo.taxa)}</dd>` : ''}</dl>
             <div class="total"><span>Você paga</span><b>${brl(resumo ? resumo.total : sub)}</b></div>
-            ${cb && cb.ganha ? `<div class="cb-ganho"><span class="cb-ico">🐾</span><div><b>Você ganha ${cb.ganha} ${esc(C.nome)}</b><small>${brl(cb.ganha * (C.valor_patinha || 0.1))} de volta${cb.nivel ? ' · nível ' + esc(cb.nivel) : ''}</small></div></div>` : ''}
+            ${cb && cb.ganha ? `<div class="cb-ganho"><span class="cb-ico">🐾</span><div><b>Você ganha ${cb.ganha} ${esc(C.nome)}</b><small>${C.patinhas_por_real || 10} ${esc(C.nome).toLowerCase()} = ${brl0(1)} de desconto${cb.nivel ? ' · nível ' + esc(cb.nivel) : ''}</small></div></div>` : ''}
             <div class="msg erro" id="msg-loja" style="color:#FFB4A8">${esc(erroMsg)}</div>
             ${S.token ? `<button class="bt laranja cheio" id="finalizar" ${L.vendas_abertas ? '' : 'disabled'}>Pagar com Pix</button>` : `<p style="color:#E6D2BC;margin:10px 0">Para finalizar, entre na sua conta. O carrinho fica guardado.</p><a class="bt laranja cheio" href="#/entrar" data-voltar>Entrar</a><a class="bt claro cheio" style="margin-top:8px" href="#/criar" data-voltar>Criar conta e ganhar cashback</a>`}</aside></div>`
         : `<div class="cartao vazio">${Ilustra.cao}<p>O carrinho está vazio.</p><a class="bt" href="#/loja">Ver a lojinha</a></div>`}</div>`;
@@ -1386,7 +1397,7 @@
     const l = await api('GET', '/cliente/loja/pedidos'); const passos = ['aguardando_pagamento', 'pago', 'separando', 'entregue'];
     el.innerHTML = `<div class="area entra"><div class="loja-topo"><h1>Meus pedidos</h1><a class="bt claro pequeno" href="#/loja">← ${esc((S.site.loja || {}).titulo || 'Lojinha')}</a></div>${l.length ? l.map((p) => { const k = passos.indexOf(p.status); return `<div class="cartao pedido-c"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font:700 20px var(--serif)">Pedido #${p.id}</b><span class="st ${p.status === 'entregue' ? 'pago' : p.status === 'cancelado' ? 'cancelado' : 'pendente'}">${ST_PED[p.status]}</span></div>
       ${p.status !== 'cancelado' ? `<div class="trilha-ped">${['Pagamento', 'Pago', 'Separando', 'Entregue'].map((n, i) => `<span class="${i <= k ? 'ok' : ''}"><i></i>${n}</span>`).join('')}</div>` : ''}
-      <p style="margin:8px 0;color:var(--texto2)">${(p.itens || []).map((i) => `${i.qtd}× ${esc(i.nome)}`).join(' · ')}</p><b>${brl(p.total)}</b> <small style="color:var(--texto2)">· ${p.entrega === 'na_visita' ? 'entrega na próxima visita' : p.entrega === 'retirar' ? 'retirada' : 'entrega no endereço'}${Number(p.cashback_usado) ? ` · usou ${brl(p.cashback_usado)} de cashback` : ''}</small>
+      <p style="margin:8px 0;color:var(--texto2)">${(p.itens || []).map((i) => `${i.qtd}× ${esc(i.nome)}`).join(' · ')}</p><b>${brl(p.total)}</b> <small style="color:var(--texto2)">· ${p.entrega === 'na_visita' ? 'entrega na próxima visita' : p.entrega === 'retirar' ? 'retirada' : 'entrega no endereço'}${Number(p.cashback_usado) ? ` · usou ${brl(p.cashback_usado)} em patinhas` : ''}</small>
       ${p.status === 'aguardando_pagamento' && p.pagamento_id ? `<div style="margin-top:10px"><a class="bt pequeno laranja" href="#/area/pagar/${p.pagamento_id}">Pagar com Pix</a></div>` : ''}</div>`; }).join('') : `<div class="cartao vazio">${Ilustra.gato}<p>Nenhum pedido ainda.</p><a class="bt" href="#/loja">Ver a lojinha</a></div>`}</div>`;
   }
 
@@ -1394,23 +1405,23 @@
   async function areaPatinhas(el) {
     const j = await api('GET', '/cliente/patinhas'); S.fidCli = j; S.nivel = j.nivel; S.nivelEm = Date.now(); const R = j.regras || {};
     const link = location.origin + location.pathname + '#/criar?ind=' + encodeURIComponent(j.codigo || '');
-    const planos = [[(S.site.planos.casa || {}).nome || 'Cuidado em casa', (R.cashback_planos || {}).casa || 0]].concat((S.site.planos.passeio_hora || {}).ativo ? [[(S.site.planos.passeio_hora.nome || 'Só passeio'), (R.cashback_planos || {}).passeio || 0]] : []);
+    const pn = esc(j.nome).toLowerCase(); const pr = Number(R.patinhas_por_real) || 10;
     const at = (j.nivel || {}).atual || {};
     el.innerHTML = cartaoFidelidade(j, false) + notaGuardadas(j) + `
-      <div class="cb-passos"><div class="cartao"><span class="cbp-n">1</span><h3>Ganhe</h3><p>Todo pagamento confirmado rende patinhas. Elas viram desconto na lojinha (100 = ${brl((R.valor_patinha || 0.02) * 100)}), nunca dinheiro de volta.</p>
-          <div class="cb-tabela">${planos.map(([n, pct]) => `<div><span>${esc(n)}</span><b>${String(pct).replace('.', ',')}%</b></div>`).join('')}${R.cashback_loja ? `<div><span>${esc((S.site.loja || {}).titulo || 'Lojinha')}</span><b>${String(R.cashback_loja).replace('.', ',')}%</b></div>` : ''}</div></div>
+      <div class="cb-passos"><div class="cartao"><span class="cbp-n">1</span><h3>Ganhe</h3><p>São pontos: cada cuidado contratado e pago rende patinhas. Elas viram desconto na lojinha (<b>${pr} ${pn} = ${brl0(1)}</b>), nunca dinheiro de volta.</p>
+          <div class="cb-tabela">${Number(R.por_contratacao) ? `<div><span>Cada cuidado contratado</span><b>+${R.por_contratacao}</b></div>` : ''}${Number(R.por_compra_loja) ? `<div><span>Cada compra na ${esc((S.site.loja || {}).titulo || 'lojinha')}</span><b>+${R.por_compra_loja}</b></div>` : ''}${Number(R.bonus_indicacao) ? `<div><span>Amigo indicado que contratar</span><b>+${R.bonus_indicacao}</b></div>` : ''}${Number(R.por_visita) ? `<div><span>Cada visita feita</span><b>+${R.por_visita}</b></div>` : ''}</div></div>
         <div class="cartao"><span class="cbp-n">2</span><h3>Suba de nível</h3><p>Conta cada pedido pago nos últimos 12 meses (cuidado ou lojinha).</p>
-          <div class="niveis-lista">${(R.niveis || []).map((n) => `<div class="nv-linha ${n.id === at.id ? 'atual' : ''}" style="--nv:${esc(n.cor || '#C98B5B')}"><i></i><div><b>${esc(n.nome)}</b><small>${n.pedidos ? n.pedidos + '+ pedidos' : 'Ao criar a conta'}${n.bonus ? ` · +${n.bonus}% de patinhas` : ''}</small>${n.beneficio ? `<small>${esc(n.beneficio)}</small>` : ''}</div>${n.id === at.id ? '<span>Você</span>' : ''}</div>`).join('')}</div></div>
+          <div class="niveis-lista">${(R.niveis || []).map((n) => `<div class="nv-linha ${n.id === at.id ? 'atual' : ''}" style="--nv:${esc(n.cor || '#C98B5B')}"><i></i><div><b>${esc(n.nome)}</b><small>${n.pedidos ? n.pedidos + '+ pedidos' : 'Ao criar a conta'}${Number(n.patinhas) ? ` · ganha +${n.patinhas} ${pn} ao chegar` : ''}</small>${n.beneficio ? `<small>${esc(n.beneficio)}</small>` : ''}</div>${n.id === at.id ? '<span>Você</span>' : ''}</div>`).join('')}</div></div>
         <div class="cartao"><span class="cbp-n">3</span><h3>Use na ${esc((S.site.loja || {}).titulo || 'lojinha')}</h3><p>No carrinho, ligue "Usar minhas patinhas". Elas dão desconto de até <b>${R.uso_max_pct || 0}%</b> do pedido; o resto vai no Pix.${R.uso_minimo_reais ? ` Use a partir de ${brl(R.uso_minimo_reais)} de saldo.` : ''}</p>${S.site.loja && S.site.loja.visivel ? '<a class="bt laranja" href="#/loja">Ver produtos</a>' : '<small>A lojinha abre em breve.</small>'}</div></div>
       <div class="pts-topo"><div class="cartao"><h3>Indique e ganhe</h3><p style="margin:6px 0 10px;color:var(--texto2)">Quando o seu amigo fizer o primeiro pagamento, vocês dois ganham ${R.bonus_indicacao} ${esc(j.nome)}. Você já indicou ${j.indicados}.</p><div class="codigo">${esc(j.codigo || '')}</div>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="bt pequeno" id="copiar-ind">Copiar link</button>${navigator.share ? '<button class="bt pequeno claro" id="partilhar">Compartilhar</button>' : ''}<a class="bt pequeno claro" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Conheça a ' + (S.site.site.marca.nome || '') + ', pet sitter que cuida do meu pet em casa! Crie sua conta pelo meu link: ' + link)}">WhatsApp</a></div></div>
-        <div class="cartao"><h3>Presentes</h3><ul style="margin:8px 0 0;padding-left:20px;line-height:1.9"><li><b>${R.bonus_aniversario}</b> ${esc(j.nome)} no aniversário do seu pet 🎂</li>${Number(R.por_visita) ? `<li><b>${R.por_visita}</b> a cada visita feita</li>` : ''}<li>Você já ganhou <b>${j.ganho_total}</b> ${esc(j.nome)} no total</li></ul></div></div>
+        <div class="cartao"><h3>Seu total</h3><ul style="margin:8px 0 0;padding-left:20px;line-height:1.9"><li>Você já ganhou <b>${j.ganho_total}</b> ${pn} no total</li><li><b>${pr} ${pn}</b> valem <b>${brl0(1)}</b> de desconto</li>${Number(R.resgate_pontos) ? `<li>Com <b>${R.resgate_pontos}</b> dá para trocar por um cupom de <b>${brl(R.resgate_valor)}</b></li>` : ''}</ul></div></div>
       ${j.cupons.length ? `<div class="cartao"><h3>Meus cupons</h3>${j.cupons.map((c) => `<div class="cupom-card"><div><b style="font-family:ui-monospace,monospace;font-size:18px">${esc(c.codigo)}</b><br><small style="color:var(--texto2)">${c.tipo === 'percentual' ? c.valor + '%' : brl(c.valor)} de desconto${c.validade ? ' · até ' + dataBR(c.validade) : ''}${c.usos_max != null && c.usos >= c.usos_max ? ' · usado' : ''}</small></div><button class="bt pequeno claro" data-copiar="${esc(c.codigo)}">Copiar</button></div>`).join('')}</div>` : ''}
       <div class="cartao"><h3>Extrato</h3>${j.historico.length ? j.historico.map((h) => `<div class="vacina"><span>${esc(h.motivo)}<br><small style="color:var(--texto2)">${new Date(h.criado_em).toLocaleDateString('pt-BR')}</small></span><b style="color:${h.pontos > 0 ? 'var(--verde)' : 'var(--vermelho)'}">${h.pontos > 0 ? '+' : ''}${h.pontos}</b></div>`).join('') : '<p style="color:var(--texto2);margin:0">As patinhas aparecem aqui depois do primeiro pagamento confirmado.</p>'}</div>`;
     $$('.contar', el).forEach(contar); setTimeout(() => $$('[data-largura]', el).forEach((i) => { i.style.width = i.dataset.largura + '%'; }), 80);
     const copiar = async (t) => { try { await navigator.clipboard.writeText(t); toast('Copiado!'); } catch (e) { prompt('Copie:', t); } };
     $('#copiar-ind').onclick = () => copiar(link);
-    const pt = $('#partilhar'); if (pt) pt.onclick = () => navigator.share({ title: S.site.site.marca.nome, text: 'Crie sua conta pelo meu link e ganhe cashback:', url: link }).catch(() => {});
+    const pt = $('#partilhar'); if (pt) pt.onclick = () => navigator.share({ title: S.site.site.marca.nome, text: 'Crie sua conta pelo meu link e ganhe patinhas:', url: link }).catch(() => {});
     el.onclick = (ev) => { const b = ev.target.closest('[data-copiar]'); if (b) copiar(b.dataset.copiar); };
   }
   function telaQuemSomos() {
@@ -1612,6 +1623,7 @@
     return `<div class="redes-box"><b>Siga nas redes e veja mais do dia a dia 🐾</b><div class="redes-bts">${ig ? `<a class="rede ig" href="${esc(ig)}" target="_blank" rel="noopener">${IG_SVG}Instagram</a>` : ''}${tt ? `<a class="rede tt" href="${esc(tt)}" target="_blank" rel="noopener">${TT_SVG}TikTok</a>` : ''}</div></div>`;
   }
   async function rotear() {
+    if (!S.site) return;   // (v5.6) o site ainda está carregando: o iniciar() abre a tela certa quando chegar
     const app = $('#app'); $('#topo').classList.remove('aberto'); app.onclick = null;
     $$('.modal-fundo').forEach((m) => m.remove());   // (v4.8) trocar de tela fecha a foto/vídeo aberto
     const h = location.hash || '#/'; const [caminho, qs] = h.slice(1).split('?'); const partes = caminho.split('/').filter(Boolean);

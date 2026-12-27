@@ -32,7 +32,7 @@ module.exports = function (c, extra) {
     if (!['casa', 'passeio'].includes(b.plano)) throw erro(400, 'Escolha o cuidado em casa ou o passeio.');
     const chegadas = (Array.isArray(b.chegadas) ? b.chegadas : [b.chegada]).filter((x) => HH.test(String(x || '')));
     const calc = b.plano === 'casa'
-      ? Precos.calcularCasa(planos, { pets, horas: b.horas, periodo: b.periodo, chegadas, inicio, dias_semana: dias, saida_cao: !!b.saida_cao, itens_cao: b.itens_cao, itens_gato: b.itens_gato, banho: !!b.banho, sem_minimo: true })
+      ? Precos.calcularCasa(planos, { pets, horas: b.horas, periodo: b.periodo, chegadas, inicio, dias_semana: dias, saida_cao: !!b.saida_cao, itens_cao: b.itens_cao, itens_gato: b.itens_gato, banho: !!b.banho, sem_minimo: true, permitir_separados: true })   // (v5.6) o Administrador pode montar horários separados combinados com o cliente (cada bloco = diária)
       : Precos.calcularPasseioHora(planos, { pets, horas: b.horas, periodos: b.periodos, dias_semana: dias, semanas: b.semanas, inicio });
     return { calc, pets, inicio, dias };
   }

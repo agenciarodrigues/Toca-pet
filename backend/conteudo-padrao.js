@@ -52,8 +52,8 @@ const SITE = {
     { pergunta: 'E se o meu pet precisar de veterinário?', resposta: 'Avisamos você na hora e segue o que estiver no perfil do pet: veterinário de confiança e o limite de gasto que você deixou.' },
     { pergunta: 'Vocês fazem só passeio?', resposta: 'Fazemos! Para cães, tem a aba Só passeio: valor por hora de saída, de 1 a 4 saídas por dia, quantas vezes por semana você quiser. É à parte do cuidado em casa.' },
     { pergunta: 'Vocês dão banho?', resposta: 'Banho de pet shop, não. O nosso trabalho é o cuidado em casa: comida, água, limpeza, passeio, brincadeira, remédio e companhia.' },
-    { pergunta: 'Como funciona o preço?', resposta: 'É uma diária por pet: {diaria_cao} por cão e {diaria_gato} por gato. Cada diária dá direito a até {horas} horas de cuidado no dia (horários de 1 hora). De preferência, os horários seguidos (ex.: 9h e 10h); se preferir, um de manhã e outro à tarde ou à noite. Precisa só de 1 hora, num dia avulso ou de última hora? Pode pedir: o valor é o mesmo da diária. Todos os pets da casa entram juntos, como família: 2 pets é o Plano Irmãos, 3 o Amigos, 4 o Família e 5 o Grande Família (a partir de 4 pets vão dois cuidadores de animais). Em feriados e datas festivas a diária muda, e o site já mostra na conta.' },
-    { pergunta: 'E se eu precisar de mais tempo? (hora extra)', resposta: 'Peça já no pedido: cada hora a mais no dia é a hora extra, por pet ({extra_cao} por cão, {extra_gato} por gato). Ex.: 1 cão, {horas_mais_1} horas no dia = diária {diaria_cao} + 1 hora extra {extra_cao}. A hora extra depende da nossa agenda: conferimos e confirmamos pelo app. Se não couber, avisamos e você paga só a diária.' },
+    { pergunta: 'Como funciona o preço?', resposta: 'É uma diária por pet: {diaria_cao} por cão e {diaria_gato} por gato. Cada diária dá direito a até {horas} horas de cuidado no dia (horários de 1 hora). Os horários são seguidos, no mesmo local (ex.: 9h e 10h). Precisa de horários separados no mesmo dia? Combine com o suporte pelo WhatsApp, conforme a região: cada horário separado conta como uma diária nova. Precisa só de 1 hora, num dia avulso ou de última hora? Pode pedir: o valor é o mesmo da diária. Todos os pets da casa entram juntos, como família: 2 pets é o Plano Irmãos, 3 o Amigos, 4 o Família e 5 o Grande Família (a partir de 4 pets vão dois cuidadores de animais). Em feriados e datas festivas a diária muda, e o site já mostra na conta.' },
+    { pergunta: 'E se eu precisar de mais tempo? (hora extra)', resposta: 'A hora extra é a hora colada no seu horário, enquanto o cuidador de animais já está na sua casa (ex.: 9h às 11h + 11h às 12h). Cada hora extra é por pet ({extra_cao} por cão, {extra_gato} por gato). Um horário separado no mesmo dia (ex.: de manhã e outro à noite) não é hora extra: conta como uma diária nova. Peça já no pedido. Ex.: 1 cão, {horas_mais_1} horas no dia = diária {diaria_cao} + 1 hora extra {extra_cao}. A hora extra depende da nossa agenda: conferimos e confirmamos pelo app. Se não couber, avisamos e você paga só a diária.' },
     { pergunta: 'Dá para pedir de última hora?', resposta: 'Dá, se tiver horário livre na agenda (o site mostra ao vivo). Pedido de última hora costuma ser mais caro, mas aqui é promoção: o valor é o mesmo da diária, mesmo que seja só 1 hora.' },
     { pergunta: 'Vocês levam brinquedos e coleira?', resposta: 'Usamos tudo o que é do seu pet: brinquedos, coleira, caminha e produtos. É mais seguro para a saúde dele. Se você preferir que levemos os nossos, é cobrado por item.' },
     { pergunta: 'Quem vai cuidar do meu pet?', resposta: 'Assim que você faz o pedido, conferimos a agenda e confirmamos. Aí aparece no site quem vai até a sua casa, com foto.' },
@@ -84,22 +84,20 @@ const LOJA = {
   categorias: ['Petiscos', 'Brinquedos', 'Acessórios', 'Higiene', 'Camas e mantas'],
   entrega_na_visita: true, retirar: false, entrega_endereco: false, taxa_entrega: 0, pedido_minimo: 0, max_itens: 20
 };
-// Cashback em patinhas. Referência de mercado: lojas pet devolvem de 2% a 5% (ex.: nível Ouro da Petz com 5%) e programas de milhas dão
-// bônus de 25% / 50% / 100% por categoria (Prata / Ouro / Diamante). Aqui: % por plano + bônus por nível, e o cashback só ajuda a pagar
-// (teto por pedido), nunca paga o produto inteiro.
-// (v4) Patinhas são PONTOS: nunca viram dinheiro de volta. Só dão desconto na lojinha (com teto por pedido).
-// Padrão: 1 patinha a cada R$ 1 pago (cashback_planos = 2% com patinha valendo R$ 0,02 de desconto na lojinha).
+// (v5.6) 🐾 Patinhas são PONTOS FIXOS (não porcentagem): cada cuidado contratado e pago rende X patinhas, cada compra paga na
+// lojinha rende Y. Elas viram desconto na lojinha: N patinhas = R$ 1 (com teto por pedido). Nunca viram dinheiro de volta.
+// Nível: ao chegar num nível novo, o cliente ganha um bônus fixo de patinhas (uma vez só). Sem presente de aniversário.
 const FIDELIDADE = {
-  ativa: true, nome: 'Patinhas', valor_patinha: 0.02,
-  cashback_planos: { casa: 2, passeio: 2, basico: 2, conforto: 2, premium: 2, elite: 2 },
-  cashback_loja: 1, uso_max_pct: 30, uso_minimo_reais: 5,
+  ativa: true, nome: 'Patinhas', modelo: 'pontos',
+  por_contratacao: 2, por_compra_loja: 1, patinhas_por_real: 10, valor_patinha: 0.1,
+  cashback_planos: {}, cashback_loja: 0, uso_max_pct: 30, uso_minimo_reais: 5,
   niveis: [
-    { id: 'bronze', nome: 'Bronze', pedidos: 0, bonus: 0, cor: '#C98B5B', beneficio: 'Patinhas em todo pedido' },
-    { id: 'prata', nome: 'Prata', pedidos: 3, bonus: 25, cor: '#9AA7B4', beneficio: 'Atendimento prioritário na conversa' },
-    { id: 'ouro', nome: 'Ouro', pedidos: 8, bonus: 50, cor: '#E3B23C', beneficio: 'Prioridade na agenda de feriados' },
-    { id: 'diamante', nome: 'Diamante', pedidos: 15, bonus: 100, cor: '#6FC3DF', beneficio: 'Mimo surpresa no aniversário do pet' }
+    { id: 'bronze', nome: 'Bronze', pedidos: 0, bonus: 0, patinhas: 0, cor: '#C98B5B', beneficio: 'Patinhas em todo cuidado' },
+    { id: 'prata', nome: 'Prata', pedidos: 3, bonus: 0, patinhas: 5, cor: '#9AA7B4', beneficio: 'Atendimento prioritário na conversa' },
+    { id: 'ouro', nome: 'Ouro', pedidos: 8, bonus: 0, patinhas: 10, cor: '#E3B23C', beneficio: 'Prioridade na agenda de feriados' },
+    { id: 'diamante', nome: 'Diamante', pedidos: 15, bonus: 0, patinhas: 20, cor: '#6FC3DF', beneficio: 'Prioridade máxima na agenda' }
   ],
-  por_visita: 0, bonus_indicacao: 100, bonus_aniversario: 50,
+  por_visita: 0, bonus_indicacao: 10, bonus_aniversario: 0,
   por_real_loja: 0, resgate_pontos: 300, resgate_valor: 30, validade_cupom_dias: 60
 };
 const TAREFAS = {

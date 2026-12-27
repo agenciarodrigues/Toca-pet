@@ -808,3 +808,28 @@ html[data-modo=admin] .barra{ box-shadow:inset 0 -3px 0 #FFC94A; }
 .vl-chat{ display:grid; gap:8px; margin:6px 0 12px; } .vl-chat p{ margin:0; padding:8px 12px; border-radius:16px 16px 16px 5px; background:color-mix(in srgb, #FFD45C 30%, var(--cartao)); max-width:92%; font-size:14.5px; line-height:1.4; }
 .vl-chat p.g{ justify-self:end; border-radius:16px 16px 5px 16px; background:color-mix(in srgb, #9ED9A8 35%, var(--cartao)); } .vl-chat small{ display:block; font-weight:700; font-size:11.5px; opacity:.85; }
 .vl-tab{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:4px; } .vl-tab span{ padding:6px 12px; border-radius:999px; border:1px solid var(--linha); font-size:14px; } .vl-tab span.top{ background:#FFC94A; color:#2B1B12; border-color:#FFC94A; }
+/* (v5.6) ↕️ organizar o menu */
+.titulo-tela.com-acao{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.mais-org-bt{ white-space:nowrap; }
+.org{ display:grid; gap:12px; }
+.org-dica{ display:grid; gap:4px; }
+.org-dica span{ color:var(--texto2); font-size:14px; }
+.org-g{ border:1px solid var(--linha); background:var(--cartao); border-radius:18px; padding:12px; display:grid; gap:8px; }
+.org-g.org-barra{ border-color:var(--laranja, #FF8A3D); box-shadow:0 0 0 2px color-mix(in srgb, var(--laranja, #FF8A3D) 25%, transparent); }
+.org-cab{ display:flex; align-items:center; gap:8px; }
+.org-cab b{ flex:1; }
+.org-cab small{ color:var(--texto2); font-weight:700; }
+.org-nome{ flex:1; min-width:0; font:inherit; font-weight:800; border:1px dashed var(--linha); background:transparent; color:inherit; border-radius:10px; padding:6px 10px; }
+.org-lista{ display:grid; gap:6px; min-height:44px; }
+.org-item{ display:flex; align-items:center; gap:10px; padding:6px 8px; border:1px solid var(--linha); border-radius:14px; background:var(--fundo, #fff); }
+.org-item b{ flex:1; font-size:15px; }
+.org-item .ic{ width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex:none; }
+.org-item .ic svg{ width:20px; height:20px; }
+.org-mao{ cursor:grab; touch-action:none; user-select:none; font-size:22px; line-height:1; padding:6px 4px; color:var(--texto2); }
+.org-seta{ width:36px; height:36px; border-radius:10px; border:1px solid var(--linha); background:transparent; color:inherit; font-weight:800; font-size:16px; flex:none; }
+.org-seta:disabled{ opacity:.35; }
+.org-item.arrastando{ box-shadow:0 12px 28px rgba(0,0,0,.25); opacity:.95; pointer-events:none; }
+.org-lugar{ border:2px dashed var(--laranja, #FF8A3D); border-radius:14px; }
+.org-vazio{ margin:0; padding:10px; text-align:center; color:var(--texto2); font-size:14px; border:1px dashed var(--linha); border-radius:12px; }
+.org-acoes{ display:grid; gap:8px; }
+.org-item .ic{ color:#3B2A20; }

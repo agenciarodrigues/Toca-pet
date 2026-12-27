@@ -19,6 +19,20 @@ module.exports = function (c) {
     req.usuario = { t: 'equipe', id: u.id, nome: u.nome }; await auditar(req, 'Entrou no painel', null);
     res.json({ token: assinar({ t: 'equipe', id: u.id, s: u.sessao, nome: u.nome }), eu: { ...(await db.get(`SELECT ${EQUIPE_CAMPOS} FROM equipe WHERE id=?`, [u.id])), admin_separado: !!c.tutuId() } });
   }));
+  // (v5.6) ↕️ ordem do menu do painel (abas), do jeito que cada perfil arrumou. Vale em todos os celulares/tablets.
+  const chaveMenu = (x) => (/^(admin|perfil:\d{1,9}|freela:\d{1,9})$/.test(String(x || '')) ? String(x) : null);
+  app.get('/api/admin/menu', auth, h(async (req, res) => { const k = chaveMenu(req.query.chave); const v = (await cfg('painel_menu')) || {}; res.json({ layout: (k && v[k]) || null }); }));
+  app.put('/api/admin/menu', auth, h(async (req, res) => {
+    const b = req.body || {}; const k = chaveMenu(b.chave); if (!k) throw erro(400, 'Menu inválido.');
+    const so = (x) => String(x || '').replace(/[^a-z0-9_-]/gi, '').slice(0, 24);
+    const ks = (l) => [...new Set((Array.isArray(l) ? l : []).map(so).filter(Boolean))].slice(0, 80);
+    let layout = null;
+    if (b.layout) { const L = b.layout; const barra = ks(L.barra).slice(0, 5); if (!barra.length) throw erro(400, 'Deixe pelo menos 1 item na barra de baixo.');
+      const grupos = (Array.isArray(L.grupos) ? L.grupos : []).slice(0, 12).map((g) => ({ n: txt(g && g.n, 30) || 'Grupo', itens: ks(g && g.itens) }));
+      layout = { barra, grupos, em: new Date().toISOString() }; }
+    const v = { ...((await cfg('painel_menu')) || {}) }; if (layout) v[k] = layout; else delete v[k];
+    await salvarCfg('painel_menu', v); res.json({ ok: true, layout });
+  }));
   app.get('/api/admin/eu', auth, h(async (req, res) => {
     await db.run('UPDATE equipe SET ultimo_acesso=NOW() WHERE id=?', [req.usuario.id]);
     const eu = await db.get(`SELECT ${EQUIPE_CAMPOS}, (pin_hash IS NOT NULL) AS pin_definido FROM equipe WHERE id=?`, [req.usuario.id]); eu.admin_separado = !!c.tutuId();   // (v5.5)
@@ -578,6 +592,7 @@ module.exports = function (c) {
         K.periodos = (K.periodos || []).filter((x) => x && x.id && Number(x.dias) >= 1 && Number(x.dias) <= 90).map((x) => ({ id: String(x.id).slice(0, 20), nome: txt(x.nome, 30) || x.id, dias: Math.round(Number(x.dias)) })); if (!K.periodos.length) throw erro(400, 'Cuidado em casa: deixe pelo menos um período.');
         K.grupos = (K.grupos || []).filter((g) => Number(g.pets) >= 1).map((g) => ({ ...g, pets: Math.round(Number(g.pets)), nome: txt(g.nome, 40) || ('Plano ' + g.pets), profissionais: Number(g.profissionais) >= 2 ? 2 : 1, texto: txt(g.texto, 140) })); if (!K.grupos.length) throw erro(400, 'Deixe pelo menos um plano por quantidade de pets.');
         K.max_pets = Math.max(1, Math.min(10, Math.round(Number(K.max_pets) || 5)));
+        K.horarios_seguidos = K.horarios_seguidos !== false;   // (v5.6)
         const VD = K.visitas_dia || {}; const mx = Math.max(1, Math.min(6, Math.round(Number(VD.max) || 3))); K.visitas_dia = { min: Math.max(1, Math.min(mx, Math.round(Number(VD.min) || 2))), max: mx, padrao: Math.max(1, Math.min(6, Math.round(Number(VD.padrao) || 2))), texto: txt(VD.texto, 400) }; }
       if (v.passeio_hora) { const S = v.passeio_hora; S.valor_hora = num(S.valor_hora, 'hora do passeio'); S.valor_hora_festivo = num(S.valor_hora_festivo ?? S.valor_hora, 'hora festiva do passeio');
         S.horas = [...new Set((S.horas || []).map(Number).filter((x) => x >= 0.5 && x <= 6))]; if (S.ativo && !S.horas.length) throw erro(400, 'Passeio: deixe pelo menos uma duração.');
@@ -614,12 +629,18 @@ module.exports = function (c) {
       v = { caes: ok(v.caes), gatos: ok(v.gatos), misto: ok(v.misto), dupla: (Array.isArray(v.dupla) ? v.dupla : []).map(ok).filter(Boolean).slice(0, 2), decide: v.decide === 'auto' ? 'auto' : 'tutu' }; }
     if (k === 'fidelidade') {
       for (const x of ['por_visita', 'por_real_loja', 'resgate_pontos', 'resgate_valor', 'bonus_indicacao', 'bonus_aniversario', 'validade_cupom_dias', 'cashback_loja', 'uso_max_pct', 'uso_minimo_reais']) if (v[x] != null && !(Number(v[x]) >= 0)) throw erro(400, 'Número inválido: ' + x);
-      if (v.valor_patinha != null && !(Number(v.valor_patinha) >= 0.01 && Number(v.valor_patinha) <= 10)) throw erro(400, 'Valor da patinha: entre R$ 0,01 e R$ 10.');
+      // (v5.6) pontos fixos: cuidado contratado e compra na lojinha rendem X patinhas; N patinhas = R$ 1. Sem %.
+      const inteiro = (x, nome, max) => { const n = Math.round(Number(x)); if (!(n >= 0 && n <= max)) throw erro(400, `${nome}: de 0 a ${max}.`); return n; };
+      v.modelo = 'pontos';
+      v.por_contratacao = inteiro(v.por_contratacao == null ? 2 : v.por_contratacao, 'Patinhas por cuidado contratado', 1000);
+      v.por_compra_loja = inteiro(v.por_compra_loja == null ? 1 : v.por_compra_loja, 'Patinhas por compra na lojinha', 1000);
+      v.patinhas_por_real = inteiro(v.patinhas_por_real == null ? 10 : v.patinhas_por_real, 'Quantas patinhas valem R$ 1', 1000); if (v.patinhas_por_real < 1) throw erro(400, 'Quantas patinhas valem R$ 1: pelo menos 1.');
+      v.valor_patinha = Math.round(1 / v.patinhas_por_real * 10000) / 10000; v.cashback_planos = {}; v.cashback_loja = 0; v.bonus_aniversario = 0; v.por_real_loja = 0;
+      v.bonus_indicacao = inteiro(v.bonus_indicacao || 0, 'Patinhas por indicação', 1000);
+      if (v.resgate_pontos != null) { v.resgate_pontos = inteiro(v.resgate_pontos, 'Patinhas para trocar por cupom', 100000); v.resgate_valor = Math.round(v.resgate_pontos * v.valor_patinha * 100) / 100; }
       if (Number(v.uso_max_pct) > 50) throw erro(400, 'As patinhas podem cobrir no máximo 50% do pedido (para a lojinha sempre ter lucro).');
-      if (Number(v.cashback_loja) > 20) throw erro(400, 'Patinhas da lojinha: no máximo 20%.');
-      for (const [pl, pct] of Object.entries(v.cashback_planos || {})) if (!(Number(pct) >= 0 && Number(pct) <= 20)) throw erro(400, `Patinhas do plano ${pl}: de 0% a 20%.`);
       if (v.niveis != null) { if (!Array.isArray(v.niveis) || !v.niveis.length || v.niveis.length > 8) throw erro(400, 'Deixe de 1 a 8 níveis.');
-        v.niveis = v.niveis.map((n, i) => ({ id: String(n.id || 'n' + i).replace(/[^a-z0-9_-]/gi, '').slice(0, 20) || 'n' + i, nome: txt(n.nome, 24) || 'Nível ' + (i + 1), pedidos: Math.max(0, Math.round(Number(n.pedidos) || 0)), bonus: Math.max(0, Math.min(200, Number(n.bonus) || 0)), cor: /^#[0-9a-f]{6}$/i.test(n.cor || '') ? n.cor : '#C98B5B', beneficio: txt(n.beneficio, 120) || '' }))
+        v.niveis = v.niveis.map((n, i) => ({ id: String(n.id || 'n' + i).replace(/[^a-z0-9_-]/gi, '').slice(0, 20) || 'n' + i, nome: txt(n.nome, 24) || 'Nível ' + (i + 1), pedidos: Math.max(0, Math.round(Number(n.pedidos) || 0)), bonus: 0, patinhas: Math.max(0, Math.min(1000, Math.round(Number(n.patinhas) || 0))), cor: /^#[0-9a-f]{6}$/i.test(n.cor || '') ? n.cor : '#C98B5B', beneficio: txt(n.beneficio, 120) || '' }))
           .sort((a, b) => a.pedidos - b.pedidos); v.niveis[0].pedidos = 0; }
     }
     if (k === 'geral' && v.site_url != null) { v.site_url = String(v.site_url).trim(); if (v.site_url && !/^https:\/\/[^\s<>"']+$/i.test(v.site_url)) throw erro(400, 'Endereço do site: comece com https:// (ex.: https://toca-pet.pages.dev).'); }

@@ -28,10 +28,15 @@ module.exports = function (c) {
   function nivelDe(F, n) { const ns = (F.niveis || []).slice().sort((a, b) => Number(a.pedidos) - Number(b.pedidos)); let at = ns[0] || { id: 'bronze', nome: 'Bronze', pedidos: 0, bonus: 0 }; let prox = null;
     for (const x of ns) { if (n >= Number(x.pedidos)) at = x; else { prox = x; break; } } return { atual: at, proximo: prox, pedidos: n, faltam: prox ? Number(prox.pedidos) - n : 0 }; }
   async function nivelCliente(cliente_id) { const F = await cfg('fidelidade'); return nivelDe(F, await pedidosPagos(cliente_id)); }
-  // quantas patinhas um valor rende (pct = % do plano ou da lojinha)
-  function calcCashback(F, valor, pct, bonus) { const reais = Math.max(0, Number(valor) || 0) * (Number(pct) || 0) / 100 * (1 + (Number(bonus) || 0) / 100); const pts = Math.floor(reais / vp(F) + 1e-6); return { pct: Number(pct) || 0, bonus: Number(bonus) || 0, patinhas: pts, valor: r2(pts * vp(F)) }; }
+  // (v5.6) patinhas por PONTOS FIXOS: cuidado contratado = por_contratacao; compra na lojinha = por_compra_loja (sem % e sem bônus de nível)
+  const ptsFixos = (F, onde) => Math.max(0, Math.round(Number(onde === 'loja' ? F.por_compra_loja : F.por_contratacao) || 0));
+  function ganhoFixo(F, onde) { const pts = ptsFixos(F, onde); return { pct: 0, bonus: 0, patinhas: pts, valor: r2(pts * vp(F)) }; }
+  // (v5.6) ao chegar num nível novo: bônus fixo de patinhas, uma vez só
+  async function bonusNivel(cliente_id) { const F = await cfg('fidelidade'); const nv = await nivelCliente(cliente_id);
+    for (const x of (F.niveis || [])) if (Number(x.patinhas) > 0 && nv.pedidos >= Number(x.pedidos) && Number(x.pedidos) > 0)
+      await darPatinhas(cliente_id, Number(x.patinhas), `Você chegou ao nível ${x.nome}! 🏅`, `nivel:${cliente_id}:${x.id}`); }
   c.cashbackPrevisto = async function (cliente_id, plano, valor) { const F = await cfg('fidelidade'); if (!F.ativa) return null; const nv = await nivelCliente(cliente_id);
-    return { ...calcCashback(F, valor, (F.cashback_planos || {})[plano] || 0, nv.atual.bonus), nivel: nv.atual.nome }; };
+    return { ...ganhoFixo(F, 'cuidado'), nivel: nv.atual.nome }; };
   c.nivelCliente = nivelCliente;
 
   // ------------------------------------------------ cupons
@@ -54,16 +59,15 @@ module.exports = function (c) {
   // pagamento confirmado: pedido da lojinha vira "pago", patinhas da compra e bônus de indicação
   c.aoPagar = async function (p) {
     const F = await cfg('fidelidade');
-    const nv = await nivelCliente(p.cliente_id);
     if (p.pedido_id) {
       await db.run("UPDATE loja_pedidos SET status='pago', atualizado_em=NOW() WHERE id=? AND status='aguardando_pagamento'", [p.pedido_id]);
-      const cb = calcCashback(F, p.valor, F.cashback_loja, nv.atual.bonus); const extra = Math.floor(Number(p.valor) * Number(F.por_real_loja || 0));
-      await darPatinhas(p.cliente_id, cb.patinhas + extra, `Patinhas da compra na lojinha (pedido #${p.pedido_id})${nv.atual.bonus ? ` · bônus ${nv.atual.nome}` : ''}`, 'pedido:' + p.pedido_id);
+      const cb = ganhoFixo(F, 'loja');
+      if (cb.patinhas && Number(p.valor) > 0) await darPatinhas(p.cliente_id, cb.patinhas, `Patinhas da compra na lojinha (pedido #${p.pedido_id})`, 'pedido:' + p.pedido_id);
     } else if (p.contrato_id && Number(p.valor) > 0) {
-      const ct = await db.get('SELECT plano FROM contratos WHERE id=?', [p.contrato_id]);
-      const cb = calcCashback(F, p.valor, (F.cashback_planos || {})[ct ? ct.plano : ''] || 0, nv.atual.bonus);
-      if (cb.patinhas) await darPatinhas(p.cliente_id, cb.patinhas, `Patinhas do cuidado${nv.atual.bonus ? ` · bônus ${nv.atual.nome}` : ''}`, 'pag:' + p.id);
+      const cb = ganhoFixo(F, 'cuidado');
+      if (cb.patinhas) await darPatinhas(p.cliente_id, cb.patinhas, `Patinhas do cuidado contratado (pedido #${p.contrato_id})`, 'ctr:' + p.contrato_id);   // uma vez por contratação
     }
+    if (Number(p.valor) > 0) await bonusNivel(p.cliente_id);
     const cli = await db.get('SELECT id, nome, indicado_por FROM clientes WHERE id=?', [p.cliente_id]);
     if (cli && cli.indicado_por) {
       const pagos = Number((await db.get("SELECT COUNT(*) AS n FROM pagamentos WHERE cliente_id=? AND status='pago'", [cli.id])).n);
@@ -97,9 +101,10 @@ module.exports = function (c) {
       WHERE p.ativo AND NOT v.avisado AND v.proxima IS NOT NULL AND v.proxima <= ?::date + 7`, [d]);
     for (const x of vac) { await notificar(x.cliente_id, `💉 Vacina de ${x.pet} chegando`, `${x.nome}: ${x.proxima.split('-').reverse().join('/')}. Quer que lembremos na próxima visita?`, '#/area/pets'); await db.run('UPDATE pet_vacinas SET avisado=TRUE WHERE id=?', [x.id]); }
     const aniv = await db.all("SELECT id, nome, cliente_id FROM pets WHERE ativo AND aniversario IS NOT NULL AND to_char(aniversario, 'MM-DD') = to_char(?::date, 'MM-DD')", [d]);
+    // (v5.6) aniversário: só os parabéns (sem brinde, sem pontos extras). Uma vez por ano.
     for (const p of aniv) {
-      const ok = await darPatinhas(p.cliente_id, F.bonus_aniversario, `Feliz aniversário, ${p.nome}! 🎂`, `aniv:${p.id}:${d.slice(0, 4)}`);
-      if (ok) await notificar(p.cliente_id, `🎂 Hoje é aniversário do ${p.nome}!`, 'A equipe toda manda um abraço (e umas patinhas de presente).', '#/area/patinhas');
+      const r = await db.run("INSERT INTO patinhas (cliente_id, pontos, motivo, ref) VALUES (?, 0, ?, ?) ON CONFLICT (ref) WHERE ref IS NOT NULL DO NOTHING", [p.cliente_id, `Parabéns, ${p.nome}! 🎂`, `aniv:${p.id}:${d.slice(0, 4)}`]);
+      if (r.linhas) await notificar(p.cliente_id, `🎂 Hoje é aniversário do ${p.nome}!`, 'A equipe toda manda um abraço. 🐾', '#/area/pets');
     }
   };
 
@@ -113,8 +118,9 @@ module.exports = function (c) {
     return { numeros: n, loja: { visivel: !!L.visivel, vendas_abertas: L.vendas_abertas !== false, titulo: L.titulo, subtitulo: L.subtitulo, vitrine }, fidelidade: publicoFid(F) };
   };
   function publicoFid(F) {
-    return { ativa: !!F.ativa, nome: F.nome, valor_patinha: vp(F), cashback_planos: F.cashback_planos || {}, cashback_loja: Number(F.cashback_loja) || 0, uso_max_pct: Number(F.uso_max_pct) || 0, uso_minimo_reais: Number(F.uso_minimo_reais) || 0,
-      niveis: (F.niveis || []).map((x) => ({ id: x.id, nome: x.nome, pedidos: Number(x.pedidos), bonus: Number(x.bonus), cor: x.cor, beneficio: x.beneficio })), bonus_indicacao: F.bonus_indicacao, bonus_aniversario: F.bonus_aniversario, por_visita: F.por_visita };
+    return { ativa: !!F.ativa, nome: F.nome, modelo: 'pontos', por_contratacao: ptsFixos(F, 'cuidado'), por_compra_loja: ptsFixos(F, 'loja'), patinhas_por_real: Math.round(1 / vp(F)), valor_patinha: vp(F), cashback_planos: {}, cashback_loja: 0, uso_max_pct: Number(F.uso_max_pct) || 0, uso_minimo_reais: Number(F.uso_minimo_reais) || 0,
+      niveis: (F.niveis || []).map((x) => ({ id: x.id, nome: x.nome, pedidos: Number(x.pedidos), bonus: 0, patinhas: Number(x.patinhas) || 0, cor: x.cor, beneficio: x.beneficio })), bonus_indicacao: Number(F.bonus_indicacao) || 0, por_visita: Number(F.por_visita) || 0,
+      resgate_pontos: Number(F.resgate_pontos) || 0, resgate_valor: r2((Number(F.resgate_pontos) || 0) * vp(F)) };
   };
 
   // ================================================= QR code do site (para panfletos). Leva ao ENDEREÇO do site, não ao nome.
@@ -175,7 +181,7 @@ module.exports = function (c) {
       cb.saldo = Math.max(0, sal); cb.saldo_reais = r2(cb.saldo * v); cb.max = Math.floor(base * pct / 100 / v) * v; cb.max = r2(cb.max);
       if (b.usar_cashback && cb.saldo_reais >= Number(F.uso_minimo_reais || 0)) { const usar = Math.min(cb.saldo_reais, cb.max); cb.patinhas = Math.floor(usar / v + 1e-6); cb.usado = r2(cb.patinhas * v); }
       const nv = await nivelCliente(clienteId); cb.nivel = nv.atual.nome;
-      cb.ganha = calcCashback(F, Math.max(0, subtotal - desconto - cb.usado + taxa), F.cashback_loja, nv.atual.bonus).patinhas;
+      cb.ganha = Math.max(0, subtotal - desconto - cb.usado + taxa) > 0 ? ptsFixos(F, 'loja') : 0;
     }
     return { itens, subtotal, taxa, desconto, cashback: cb, total: r2(Math.max(0, subtotal - desconto - cb.usado + taxa)), entrega, cupom };
   }
@@ -208,7 +214,7 @@ module.exports = function (c) {
   app.get('/api/cliente/patinhas', authC, h(async (req, res) => {
     const F = await cfg('fidelidade'); let cli = await db.get('SELECT codigo_indicacao FROM clientes WHERE id=?', [req.usuario.id]);
     if (!cli.codigo_indicacao) { for (let i = 0; i < 5 && !cli.codigo_indicacao; i++) { const cod = codigo('PATA'); await db.run('UPDATE clientes SET codigo_indicacao=? WHERE id=? AND codigo_indicacao IS NULL', [cod, req.usuario.id]).catch(() => {}); cli = await db.get('SELECT codigo_indicacao FROM clientes WHERE id=?', [req.usuario.id]); } }
-    const hist = await db.all('SELECT pontos, motivo, criado_em FROM patinhas WHERE cliente_id=? ORDER BY id DESC LIMIT 60', [req.usuario.id]);
+    const hist = await db.all('SELECT pontos, motivo, criado_em FROM patinhas WHERE cliente_id=? AND pontos <> 0 ORDER BY id DESC LIMIT 60', [req.usuario.id]);
     const cupons = await db.all("SELECT codigo, tipo, valor, onde, validade::text AS validade, usos, usos_max FROM loja_cupons WHERE cliente_id=? AND ativo ORDER BY id DESC", [req.usuario.id]);
     const indicados = Number((await db.get('SELECT COUNT(*) AS n FROM clientes WHERE indicado_por=?', [req.usuario.id])).n);
     const sal = await saldo(req.usuario.id); const nv = await nivelCliente(req.usuario.id);
@@ -222,8 +228,8 @@ module.exports = function (c) {
       const s = Number((await t.get('SELECT COALESCE(SUM(pontos),0) AS s FROM patinhas WHERE cliente_id=?', [req.usuario.id])).s);
       if (s < Number(F.resgate_pontos)) throw erro(400, `Faltam ${Number(F.resgate_pontos) - s} ${F.nome} para trocar.`);
       const cod = codigo('PATA'); const val = Precos.somaDias(hoje(), Number(F.validade_cupom_dias || 60));
-      const cp = await t.get("INSERT INTO loja_cupons (codigo, tipo, valor, onde, validade, usos_max, cliente_id, origem) VALUES (?, 'valor', ?, 'tudo', ?, 1, ?, 'patinhas') RETURNING *", [cod, F.resgate_valor, val, req.usuario.id]);
-      await t.run('INSERT INTO patinhas (cliente_id, pontos, motivo, ref) VALUES (?,?,?,?)', [req.usuario.id, -Number(F.resgate_pontos), `Trocou por cupom de R$ ${Number(F.resgate_valor).toFixed(2).replace('.', ',')}`, 'resgate:' + cp.id]);
+      const cp = await t.get("INSERT INTO loja_cupons (codigo, tipo, valor, onde, validade, usos_max, cliente_id, origem) VALUES (?, 'valor', ?, 'tudo', ?, 1, ?, 'patinhas') RETURNING *", [cod, r2(Number(F.resgate_pontos) * vp(F)), val, req.usuario.id]);
+      await t.run('INSERT INTO patinhas (cliente_id, pontos, motivo, ref) VALUES (?,?,?,?)', [req.usuario.id, -Number(F.resgate_pontos), `Trocou por cupom de R$ ${Number(cp.valor).toFixed(2).replace('.', ',')}`, 'resgate:' + cp.id]);
       return cp;
     });
     await auditar(req, 'Trocou patinhas por cupom', r.codigo); res.json({ codigo: r.codigo, valor: Number(r.valor), validade: r.validade });

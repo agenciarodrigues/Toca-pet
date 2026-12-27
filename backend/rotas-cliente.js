@@ -239,7 +239,7 @@ module.exports = function (c) {
   }));
 
   // ------------------------------------------------ pagamentos
-  app.get('/api/cliente/pagamentos', auth, h(async (req, res) => res.json(await db.all("SELECT g.*, (SELECT pontos FROM patinhas x WHERE x.ref = 'pag:' || g.id OR (g.pedido_id IS NOT NULL AND x.ref = 'pedido:' || g.pedido_id) ORDER BY x.id LIMIT 1) AS cashback, (SELECT plano FROM contratos k WHERE k.id=g.contrato_id) AS plano FROM pagamentos g WHERE g.cliente_id=? ORDER BY g.id DESC", [req.usuario.id]))));
+  app.get('/api/cliente/pagamentos', auth, h(async (req, res) => res.json(await db.all("SELECT g.*, (SELECT pontos FROM patinhas x WHERE x.ref = 'pag:' || g.id OR (g.contrato_id IS NOT NULL AND x.ref = 'ctr:' || g.contrato_id) OR (g.pedido_id IS NOT NULL AND x.ref = 'pedido:' || g.pedido_id) ORDER BY x.id LIMIT 1) AS cashback, (SELECT plano FROM contratos k WHERE k.id=g.contrato_id) AS plano FROM pagamentos g WHERE g.cliente_id=? ORDER BY g.id DESC", [req.usuario.id]))));
   app.get('/api/cliente/pagamentos/:id', auth, h(async (req, res) => {
     const p = await db.get('SELECT * FROM pagamentos WHERE id=? AND cliente_id=?', [Number(req.params.id), req.usuario.id]); if (!p) throw erro(404, 'Pagamento não encontrado.');
     const PG = (await cfg('pagamento')) || {}; const F = PG.formas || { pix: true }; const T = PG.ted || {};

@@ -1,0 +1,176 @@
+// (v5.6) ↕️ Menu do painel organizado: do mais importante para o menos importante, em grupos.
+// E cada perfil arruma do jeito que quiser: em Mais › "Organizar", arrastando pelo ⠿ ou com as setas ↑ ↓.
+// Dá para mudar o que fica na barra de baixo (até 5), mudar a ordem dos grupos, renomear e criar grupos.
+// A arrumação fica salva no servidor (vale no celular e no tablet) e também no aparelho (abre rápido, mesmo sem internet).
+(function () {
+  const P = window.P; if (!P) return;
+  const esc = P.esc || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  // ordem recomendada: o que mais se usa no dia primeiro; o que quase não se mexe por último
+  const RECOMENDADO = [
+    ['Dia a dia', ['inicio', 'pedidos', 'visitas', 'agenda', 'escala', 'diario', 'ponto', 'aovivo', 'mapa']],
+    ['Clientes', ['clientes', 'conversas', 'avisos', 'captacao', 'avaliacoes', 'espera', 'patinhas', 'termos']],
+    ['Dinheiro', ['financeiro', 'valores', 'contratos', 'planos', 'loja']],
+    ['Site', ['site', 'galeria', 'prints', 'bairros', 'letreiro', 'qrcode']],
+    ['Equipe', ['equipe', 'meuperfil', 'rotinas', 'rodrigues']],
+    ['Sistema', ['config', 'senhas', 'auditoria']]
+  ];
+  const MAX_BARRA = 5;
+  const chave = () => { const e = P.eu || {}; if (e.papel === 'freelancer') return 'freela:' + e.id; if (e.perfil_restrito) return 'perfil:' + e.id;
+    const pf = P.perfilId && P.perfilId(); return pf ? 'perfil:' + pf : 'admin'; };
+  const LAY = {}; const buscado = {};
+  const lerLocal = (k) => { try { const v = JSON.parse(localStorage.getItem('pet_menu:' + k) || 'null'); return v && Array.isArray(v.barra) ? v : null; } catch (e) { return null; } };
+  const gravarLocal = (k, v) => { try { if (v) localStorage.setItem('pet_menu:' + k, JSON.stringify(v)); else localStorage.removeItem('pet_menu:' + k); } catch (e) { /* sem espaço: fica só no servidor */ } };
+  const layout = () => { const k = chave(); if (!(k in LAY)) LAY[k] = lerLocal(k); return LAY[k]; };
+
+  // monta barra + grupos com os itens que este perfil tem (item novo, que ainda não estava na arrumação, entra no grupo dele)
+  function montar(L) {
+    const M = P.MENU || []; const por = {}; for (const m of M) por[m.k] = m;
+    const usados = new Set(); const pega = (k) => { const m = por[k]; if (!m || usados.has(k)) return null; usados.add(k); return m; };
+    const padraoBarra = () => { const b = ['inicio', 'visitas', 'pedidos', 'agenda', 'clientes'].filter((k) => por[k]); if (b.length < 5 && por.diario) b.push('diario'); return b; };   // a mesma barra de sempre
+    let barra = (L ? L.barra : padraoBarra()).map(pega).filter(Boolean);
+    if (!barra.length && M.length) barra = [pega(M[0].k)];
+    const grupos = (L ? L.grupos : RECOMENDADO.map(([n, itens]) => ({ n, itens }))).map((g) => ({ n: g.n, itens: (g.itens || []).map(pega).filter(Boolean) }));
+    for (const m of M) if (!usados.has(m.k)) { const r = RECOMENDADO.find(([, it]) => it.includes(m.k)); const nome = r ? r[0] : 'Mais';
+      let g = grupos.find((x) => x.n === nome); if (!g) { g = { n: nome, itens: [] }; grupos.push(g); } g.itens.push(m); usados.add(m.k); }
+    return { barra, grupos };
+  }
+  function aplicar() {
+    if (!Array.isArray(P.MENU) || !P.MENU.length) return null;
+    const o = montar(layout()); const ordem = o.barra.concat(...o.grupos.map((g) => g.itens));
+    for (const m of P.MENU) m.base = o.barra.includes(m);
+    P.MENU.sort((a, b) => ordem.indexOf(a) - ordem.indexOf(b)); return o;
+  }
+  P.organizarMenu = aplicar;
+
+  const bol = (n) => (n ? `<i class="bol">${n > 99 ? '99+' : n}</i>` : '');
+  const cnt = (m) => (m.k === 'pedidos' ? ((P.perfilId && P.perfilId()) ? (((P.cont || {}).pedidos_por || {})[P.perfilId()] || 0) : ((P.cont || {}).pedidos || 0)) : m.bol ? ((P.cont || {})[m.bol] || 0) : 0);
+
+  // ---------------- barra de baixo e menu lateral (computador) na ordem arrumada
+  const desenharOrig = P.desenharMenus;
+  if (desenharOrig) P.desenharMenus = function () {
+    const o = aplicar(); const r = desenharOrig.apply(this, arguments); buscarServidor();
+    const lado = document.getElementById('lado'); if (!lado || !o) return r;
+    const atual = (location.hash.slice(2).split('/')[0]) || 'inicio';
+    const bt = (m) => `<button data-ir="${m.k}" class="${m.k === atual ? 'ativo' : ''}"><span class="ic">${P.ICO[m.i] || ''}</span>${esc(m.n)}${bol(cnt(m))}</button>`;
+    lado.innerHTML = `<small class="lado-grupo">Principais</small>${o.barra.map(bt).join('')}`
+      + o.grupos.filter((g) => g.itens.some((m) => !m.base)).map((g) => `<small class="lado-grupo">${esc(g.n)}</small>${g.itens.filter((m) => !m.base).map(bt).join('')}`).join('')
+      + `<button data-sair style="margin-top:auto"><span class="ic">${P.ICO.sair}</span>Sair</button>`;
+    return r;
+  };
+  // a arrumação salva no servidor (uma vez por perfil, ao abrir)
+  async function buscarServidor() {
+    if (!P.eu || !P.api) return; const k = chave(); if (buscado[k]) return; buscado[k] = true;
+    try { const j = await P.api('GET', '/admin/menu?chave=' + encodeURIComponent(k)); const v = j && j.layout;
+      if (v && JSON.stringify(v) !== JSON.stringify(LAY[k])) { LAY[k] = v; gravarLocal(k, v); if (chave() === k) { P.desenharMenus(); const t = document.getElementById('tela'); if (t && t.querySelector('.mais-org-bt')) P.rotear(); } }
+    } catch (e) { buscado[k] = false; }
+  }
+
+  // ---------------- tela Mais: grupos na ordem + botão "Organizar"
+  const maisOrig = P.telas.mais;
+  if (maisOrig) {
+    P.telas.mais = async function (el, partes) {
+      await maisOrig.call(this, el, partes); if (!el.isConnected) return;
+      const o = aplicar(); if (!o) return;
+      el.querySelectorAll('.mais-grupo').forEach((s) => s.remove());
+      const sair = [...el.querySelectorAll('.mais-grade')].find((g) => g.querySelector('[data-sair]'));
+      const html = o.grupos.map((g) => ({ n: g.n, itens: g.itens.filter((m) => !m.base) })).filter((g) => g.itens.length)
+        .map((g) => `<section class="mais-grupo"><h3>${esc(g.n)}</h3><div class="mais-grade">${g.itens.map((m) => `<button data-ir="${m.k}"><span class="ic" style="background:${m.cor || '#F3E6D3'}">${P.ICO[m.i] || ''}</span>${esc(m.n)}${bol(cnt(m))}</button>`).join('')}</div></section>`).join('');
+      const box = document.createElement('div'); box.className = 'mais-grupos'; box.innerHTML = html;
+      if (sair) sair.before(box); else el.appendChild(box);
+      const tt = el.querySelector('.titulo-tela');
+      if (tt && !tt.querySelector('.mais-org-bt')) { tt.insertAdjacentHTML('beforeend', '<button type="button" class="bt peq claro mais-org-bt" data-organizar>↕️ Organizar</button>'); tt.classList.add('com-acao'); }
+      const b = el.querySelector('[data-organizar]'); if (b) b.onclick = () => organizar(el);
+    };
+    P.telas.mais.titulo = maisOrig.titulo;
+  }
+
+  // ---------------- modo Organizar (arrastar ou setas)
+  function organizar(el) {
+    const o = montar(layout());
+    const E = { barra: o.barra.map((m) => m.k), grupos: o.grupos.map((g) => ({ n: g.n, itens: g.itens.map((m) => m.k) })) };
+    const por = {}; for (const m of P.MENU) por[m.k] = m;
+    const sair = [...el.querySelectorAll('.mais-grade')].find((g) => g.querySelector('[data-sair]'));
+    el.querySelectorAll('.mais-grupos, .mais-grupo').forEach((s) => s.remove()); if (sair) sair.style.display = 'none';
+    const bt0 = el.querySelector('[data-organizar]'); if (bt0) bt0.hidden = true;
+    let box = el.querySelector('.org'); if (!box) { box = document.createElement('div'); box.className = 'org'; if (sair) sair.before(box); else el.appendChild(box); }
+    const listas = () => [E.barra, ...E.grupos.map((g) => g.itens)];
+    const linha = (k) => { const m = por[k]; if (!m) return ''; return `<div class="org-item" data-k="${esc(k)}"><span class="org-mao" aria-hidden="true" title="Arraste">⠿</span><span class="ic" style="background:${m.cor || '#F3E6D3'}">${P.ICO[m.i] || ''}</span><b>${esc(m.n)}</b>
+      <button type="button" class="org-seta" data-sobe aria-label="Subir ${esc(m.n)}">↑</button><button type="button" class="org-seta" data-desce aria-label="Descer ${esc(m.n)}">↓</button></div>`; };
+    const desenhar = () => {
+      box.innerHTML = `<div class="cartao org-dica"><b>↕️ Organize do seu jeito</b><span>Arraste pelo <b>⠿</b> ou use as setas ↑ ↓. Dá para levar um item de um grupo para outro, mudar o que fica na <b>barra de baixo</b> (até ${MAX_BARRA}) e renomear os grupos.</span></div>
+        <section class="org-g org-barra"><div class="org-cab"><b>⬇️ Barra de baixo</b><small>${E.barra.length} de ${MAX_BARRA}</small></div><div class="org-lista" data-lista="0">${E.barra.map(linha).join('')}</div></section>
+        ${E.grupos.map((g, i) => `<section class="org-g" data-g="${i}"><div class="org-cab"><input class="org-nome" data-nome="${i}" value="${esc(g.n)}" maxlength="30" aria-label="Nome do grupo">
+          <button type="button" class="org-seta" data-gsobe="${i}" aria-label="Subir o grupo" ${i ? '' : 'disabled'}>↑</button><button type="button" class="org-seta" data-gdesce="${i}" aria-label="Descer o grupo" ${i < E.grupos.length - 1 ? '' : 'disabled'}>↓</button>
+          ${g.itens.length ? '' : `<button type="button" class="org-seta" data-gtira="${i}" aria-label="Tirar o grupo vazio">✕</button>`}</div>
+          <div class="org-lista" data-lista="${i + 1}">${g.itens.map(linha).join('') || '<p class="org-vazio">Arraste um item para cá</p>'}</div></section>`).join('')}
+        <button type="button" class="bt peq claro" data-gnovo>+ Novo grupo</button>
+        <div class="org-acoes"><button type="button" class="bt laranja cheio" data-org-salvar>✅ Pronto, salvar</button><button type="button" class="bt claro" data-org-cancelar>Cancelar</button>
+          <button type="button" class="bt claro" data-org-padrao>↺ Voltar à ordem recomendada</button></div><div class="msg" id="org-msg"></div>`;
+    };
+    const lerNomes = () => box.querySelectorAll('[data-nome]').forEach((i) => { const g = E.grupos[Number(i.dataset.nome)]; if (g) g.n = i.value.trim().slice(0, 30) || 'Grupo'; });
+    const mover = (k, dir) => {
+      lerNomes(); const ls = listas(); const j = ls.findIndex((l) => l.includes(k)); if (j < 0) return; const l = ls[j]; const i = l.indexOf(k);
+      if (dir < 0 && i > 0) { l.splice(i, 1); l.splice(i - 1, 0, k); }
+      else if (dir > 0 && i < l.length - 1) { l.splice(i, 1); l.splice(i + 1, 0, k); }
+      else { const d = ls[j + dir]; if (!d) return; if (d === E.barra && E.barra.length >= MAX_BARRA) return P.toast(`A barra de baixo tem no máximo ${MAX_BARRA}. Tire um de lá antes.`);
+        if (l === E.barra && E.barra.length <= 1) return P.toast('Deixe pelo menos 1 item na barra de baixo.');
+        l.splice(i, 1); if (dir < 0) d.push(k); else d.unshift(k); }
+      desenhar(); const n = box.querySelector(`.org-item[data-k="${k}"] [data-${dir < 0 ? 'sobe' : 'desce'}]`); if (n) n.focus();
+    };
+    box.onclick = async (ev) => {
+      const t = ev.target.closest('button'); if (!t) return;
+      const it = t.closest('.org-item');
+      if (it && t.dataset.sobe != null) return mover(it.dataset.k, -1);
+      if (it && t.dataset.desce != null) return mover(it.dataset.k, 1);
+      lerNomes();
+      if (t.dataset.gsobe != null) { const i = Number(t.dataset.gsobe); if (i > 0) { const [g] = E.grupos.splice(i, 1); E.grupos.splice(i - 1, 0, g); } return desenhar(); }
+      if (t.dataset.gdesce != null) { const i = Number(t.dataset.gdesce); if (i < E.grupos.length - 1) { const [g] = E.grupos.splice(i, 1); E.grupos.splice(i + 1, 0, g); } return desenhar(); }
+      if (t.dataset.gtira != null) { E.grupos.splice(Number(t.dataset.gtira), 1); return desenhar(); }
+      if (t.dataset.gnovo != null) { if (E.grupos.length >= 12) return P.toast('No máximo 12 grupos.'); E.grupos.push({ n: 'Novo grupo', itens: [] }); desenhar(); const i = box.querySelector(`[data-nome="${E.grupos.length - 1}"]`); if (i) { i.focus(); i.select(); } return; }
+      if (t.dataset.orgCancelar != null) return P.rotear();
+      if (t.dataset.orgPadrao != null) { if (!confirm('Voltar o menu para a ordem recomendada?')) return; await salvar(null); return; }
+      if (t.dataset.orgSalvar != null) { const L = { barra: E.barra.slice(), grupos: E.grupos.filter((g) => g.itens.length || g.n !== 'Novo grupo').map((g) => ({ n: g.n, itens: g.itens.slice() })) }; await salvar(L); }
+    };
+    async function salvar(L) {
+      const k = chave(); const m = box.querySelector('#org-msg'); const b = box.querySelector('[data-org-salvar]'); if (b) b.disabled = true;
+      LAY[k] = L; gravarLocal(k, L);
+      try { await P.api('PUT', '/admin/menu', { chave: k, layout: L }); P.toast(L ? 'Menu organizado ✅' : 'Ordem recomendada de volta ✅'); }
+      catch (e) { P.toast('Salvo neste aparelho. No servidor: ' + e.message); }
+      P.desenharMenus(); P.rotear(); if (m) m.textContent = '';
+    }
+    // arrastar (dedo ou mouse) pelo ⠿
+    box.addEventListener('pointerdown', (ev) => {
+      const mao = ev.target.closest('.org-mao'); if (!mao) return; ev.preventDefault(); lerNomes();
+      const it = mao.closest('.org-item'); const r0 = it.getBoundingClientRect(); const dy = ev.clientY - r0.top;
+      const ph = document.createElement('div'); ph.className = 'org-lugar'; ph.style.height = r0.height + 'px'; it.before(ph);
+      it.classList.add('arrastando'); Object.assign(it.style, { position: 'fixed', left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', zIndex: 50 });
+      try { mao.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ }
+      const mexe = (e) => {
+        it.style.top = (e.clientY - dy) + 'px';
+        if (e.clientY < 70) window.scrollBy(0, -12); else if (e.clientY > innerHeight - 90) window.scrollBy(0, 12);
+        const alvo = document.elementFromPoint(e.clientX, e.clientY); const lista = alvo && alvo.closest && alvo.closest('.org-lista'); if (!lista || !box.contains(lista)) return;
+        const vz = lista.querySelector('.org-vazio'); if (vz) vz.remove();
+        const irmaos = [...lista.querySelectorAll('.org-item:not(.arrastando)')]; const antes = irmaos.find((x) => { const b = x.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+        if (antes) antes.before(ph); else lista.appendChild(ph);
+      };
+      const solta = () => {
+        mao.removeEventListener('pointermove', mexe); mao.removeEventListener('pointerup', solta); mao.removeEventListener('pointercancel', solta);
+        ph.replaceWith(it); it.classList.remove('arrastando'); it.removeAttribute('style');
+        const novas = [...box.querySelectorAll('.org-lista')].map((l) => [...l.querySelectorAll('.org-item')].map((x) => x.dataset.k));
+        if (!novas[0].length) { P.toast('Deixe pelo menos 1 item na barra de baixo.'); return desenhar(); }
+        while (novas[0].length > MAX_BARRA) { const k = novas[0].pop(); (novas[1] || (novas[1] = [])).unshift(k); P.toast(`A barra de baixo tem no máximo ${MAX_BARRA}.`); }
+        E.barra = novas[0]; E.grupos.forEach((g, i) => { g.itens = novas[i + 1] || []; }); desenhar();
+      };
+      mao.addEventListener('pointermove', mexe); mao.addEventListener('pointerup', solta); mao.addEventListener('pointercancel', solta);
+    });
+    desenhar(); box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+
+  // ---------------- atalhos do Início na mesma ordem do menu
+  const ordenarAtalhos = (raiz) => {
+    const l = raiz.querySelector('.nf-fila .nf-atalho') && raiz.querySelector('.nf-atalho').parentNode; if (!l || l.dataset.ord === '1') return;
+    const ordem = (P.MENU || []).map((m) => m.k); const pos = (b) => { const i = ordem.indexOf(b.dataset.nfIr); return i < 0 ? 999 : i; };
+    [...l.querySelectorAll('.nf-atalho')].sort((a, b) => pos(a) - pos(b)).forEach((b) => l.appendChild(b)); l.dataset.ord = '1';
+  };
+  try { new MutationObserver(() => { const t = document.getElementById('tela'); if (t && t.querySelector('.nf-atalho')) ordenarAtalhos(t); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { /* navegador antigo */ }
+})();

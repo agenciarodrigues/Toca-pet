@@ -267,41 +267,41 @@
   P.telas.patinhas = async (el) => {
     const [cfg, rk] = await Promise.all([P.api('GET', '/admin/config'), P.api('GET', '/admin/patinhas')]); const F = cfg.fidelidade; const PL = cfg.planos;
     const vp = Number(F.valor_patinha) || 0.1; const total = rk.reduce((s, c) => s + Math.max(0, c.saldo), 0); const comPts = rk.filter((c) => c.saldo > 0);
-    const planos = [['casa', (PL.casa || {}).nome || 'Cuidado em casa'], ['passeio', (PL.passeio_hora || {}).nome || 'Só passeio']];
     const n = (k, nome, dica, step) => `<label class="campo"><span>${nome}</span><input type="number" min="0" step="${step || 1}" name="${k}" value="${Number(F[k]) || 0}"><small class="sub">${dica}</small></label>`;
     const linhaNivel = (x) => `<div class="nivel-ed" data-nivel><input type="color" data-k="cor" value="${esc(x.cor || '#C98B5B')}" aria-label="Cor"><input type="text" data-k="nome" value="${esc(x.nome || '')}" placeholder="Nome" maxlength="24">
-      <label><small>a partir de</small><input type="number" min="0" data-k="pedidos" value="${Number(x.pedidos) || 0}"><small>pedidos</small></label><label><small>bônus</small><input type="number" min="0" max="200" data-k="bonus" value="${Number(x.bonus) || 0}"><small>%</small></label>
+      <label><small>a partir de</small><input type="number" min="0" data-k="pedidos" value="${Number(x.pedidos) || 0}"><small>pedidos</small></label><label><small>ganha</small><input type="number" min="0" max="1000" data-k="patinhas" value="${Number(x.patinhas) || 0}"><small>patinhas</small></label>
       <input type="text" data-k="beneficio" value="${esc(x.beneficio || '')}" placeholder="Benefício extra (aparece no site)" maxlength="120"><input type="hidden" data-k="id" value="${esc(x.id || '')}"><button type="button" class="bt peq perigo" data-tirar-nivel>Tirar</button></div>`;
     el.innerHTML = `<div class="titulo-tela"><h2>🐾 ${esc(F.nome || 'Patinhas')}</h2><span class="etq ${F.ativa ? 'ok' : ''}">${F.ativa ? 'Ligado' : 'Desligado'}</span></div>
-      <div class="patinhas-hero"><div><b data-contar="${total}">${total}</b><span>patinhas com os clientes (≈ ${P.brl0(total * vp)} em desconto na lojinha)</span></div><div><b data-contar="${comPts.length}">${comPts.length}</b><span>clientes juntando</span></div><div><b>${F.uso_max_pct || 0}%</b><span>teto de uso por pedido</span></div></div>
+      <div class="patinhas-hero"><div><b data-contar="${total}">${total}</b><span>patinhas com os clientes (≈ ${P.brl(total * vp)} em desconto na lojinha)</span></div><div><b data-contar="${comPts.length}">${comPts.length}</b><span>clientes juntando</span></div><div><b>${F.uso_max_pct || 0}%</b><span>teto de uso por pedido</span></div></div>
       <form class="grade" id="ffid">
         <div class="cartao grade"><h2>Programa</h2><label class="interruptor"><span><b>Patinhas ligadas</b><br><small class="sub">Desligado: o site não mostra nem credita patinhas.</small></span><input type="checkbox" class="chave" name="ativa" ${F.ativa ? 'checked' : ''}></label>
-          <div class="grade g2"><label class="campo"><span>Nome da moeda</span><input type="text" name="nome" maxlength="30" value="${esc(F.nome || 'Patinhas')}"></label>${n('valor_patinha', 'Desconto de 1 patinha na lojinha (R$)', 'Ex.: 0,02 → 100 patinhas = R$ 2 de desconto. Nunca vira dinheiro.', '0.01')}</div></div>
-        <div class="cartao grade"><h2>Quantas patinhas cada pedido dá</h2><p class="sub" style="margin:-6px 0 0">Em % do valor pago, convertido em patinhas. Com 2% e 1 patinha = R$ 0,02, cada R$ 1 pago dá 1 patinha.</p>
-          <div class="grade g3">${planos.map(([id, nome]) => `<label class="campo"><span>${esc(nome)}</span><div class="pct-in"><input type="number" min="0" max="20" step="0.5" data-pl="${esc(id)}" value="${Number((F.cashback_planos || {})[id]) || 0}"><b>%</b></div></label>`).join('')}
-            <label class="campo"><span>Lojinha</span><div class="pct-in"><input type="number" min="0" max="20" step="0.5" name="cashback_loja" value="${Number(F.cashback_loja) || 0}"><b>%</b></div></label></div></div>
+          <div class="grade g2"><label class="campo"><span>Nome da moeda</span><input type="text" name="nome" maxlength="30" value="${esc(F.nome || 'Patinhas')}"></label>${n('patinhas_por_real', 'Quantas patinhas valem R$ 1', 'Ex.: 10 → 10 patinhas = R$ 1 de desconto na lojinha. Nunca vira dinheiro.')}</div></div>
+        <div class="cartao grade"><h2>Quantas patinhas o cliente ganha</h2><p class="sub" style="margin:-6px 0 0">São pontos fixos, não porcentagem. Só entram depois do pagamento confirmado.</p>
+          <div class="grade g3">${n('por_contratacao', 'Cada cuidado contratado', 'Ex.: 2 patinhas por contratação paga.')}${n('por_compra_loja', 'Cada compra na lojinha', 'Por pedido pago na lojinha.')}${n('por_visita', 'Extra por visita feita', 'Deixe 0 para não dar.')}</div></div>
         <div class="cartao grade"><h2>Usar na lojinha (só desconto, protege o lucro)</h2>
           <div class="grade g2"><label class="campo"><span>Patinhas cobrem no máximo</span><div class="pct-in"><input type="number" min="0" max="50" step="5" name="uso_max_pct" value="${Number(F.uso_max_pct) || 0}"><b>% do pedido</b></div><small class="sub">Nunca passa de 50%: o resto sempre vai no Pix.</small></label>
             ${n('uso_minimo_reais', 'Saldo mínimo para usar (R$)', 'Abaixo disso o botão fica desligado.', '1')}</div></div>
-        <div class="cartao grade"><h2>Níveis (como os de milhas)</h2><p class="sub" style="margin:-6px 0 0">Conta os pedidos pagos dos últimos 12 meses (cuidados e lojinha). O bônus aumenta as patinhas de quem está no nível.</p>
+        <div class="cartao grade"><h2>Níveis (como os de milhas)</h2><p class="sub" style="margin:-6px 0 0">Conta os pedidos pagos dos últimos 12 meses (cuidados e lojinha). Ao chegar no nível, o cliente ganha as patinhas da linha (uma vez só).</p>
           <div id="niveis">${(F.niveis || []).map(linhaNivel).join('')}</div><button type="button" class="bt peq claro" id="mais-nivel">+ Nível</button></div>
-        <div class="cartao grade"><h2>Presentes</h2><div class="grade g3">${n('bonus_indicacao', 'Indicação (patinhas)', 'Para os dois, na 1ª compra paga.')}${n('bonus_aniversario', 'Aniversário do pet', 'Automático no dia.')}${n('por_visita', 'Extra por visita feita', 'Deixe 0 para usar só a % do pedido.')}</div></div>
+        <div class="cartao grade"><h2>Indicação e cupom</h2><div class="grade g3">${n('bonus_indicacao', 'Indicação (patinhas)', 'Para os dois, no 1º pagamento do amigo.')}${n('resgate_pontos', 'Trocar por cupom com', 'Patinhas para gerar um cupom (o valor sai da conta acima).')}</div></div>
         <div class="cartao" id="fid-prev"></div>
         <div class="msg" id="ffid-msg"></div><button class="bt laranja cheio">Salvar as patinhas</button></form>
       <div class="cartao"><h2>Clientes</h2><div class="busca">${P.ICO.lupa}<input type="search" id="brk" placeholder="Buscar cliente"></div><div class="lista" id="lrk"></div></div>`;
     P.contar(el);
     const f = $('#ffid');
     const ler = () => { const v = Object.fromEntries(new FormData(f).entries()); const o = Object.assign({}, F, { ativa: f.ativa.checked, nome: (v.nome || '').trim() || 'Patinhas' });
-      for (const k of ['valor_patinha', 'cashback_loja', 'uso_max_pct', 'uso_minimo_reais', 'bonus_indicacao', 'bonus_aniversario', 'por_visita']) o[k] = Number(String(v[k]).replace(',', '.')) || 0;
-      o.cashback_planos = {}; P.$$('[data-pl]', f).forEach((i) => { o.cashback_planos[i.dataset.pl] = Number(i.value) || 0; });
-      o.niveis = P.$$('[data-nivel]', f).map((d) => { const g = (k) => d.querySelector(`[data-k=${k}]`).value; return { id: g('id') || g('nome').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''), nome: g('nome'), pedidos: Number(g('pedidos')) || 0, bonus: Number(g('bonus')) || 0, cor: g('cor'), beneficio: g('beneficio') }; });
+      for (const k of ['patinhas_por_real', 'por_contratacao', 'por_compra_loja', 'uso_max_pct', 'uso_minimo_reais', 'bonus_indicacao', 'resgate_pontos', 'por_visita']) o[k] = Number(String(v[k]).replace(',', '.')) || 0;
+      o.patinhas_por_real = Math.max(1, Math.round(o.patinhas_por_real || 10)); o.valor_patinha = 1 / o.patinhas_por_real; o.cashback_planos = {}; o.cashback_loja = 0; o.bonus_aniversario = 0;
+      o.niveis = P.$$('[data-nivel]', f).map((d) => { const g = (k) => d.querySelector(`[data-k=${k}]`).value; return { id: g('id') || g('nome').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''), nome: g('nome'), pedidos: Number(g('pedidos')) || 0, bonus: 0, patinhas: Number(g('patinhas')) || 0, cor: g('cor'), beneficio: g('beneficio') }; });
       return o; };
-    const prev = () => { const o = ler(); const val = 640; const pct = o.cashback_planos.casa || 0; const v1 = o.valor_patinha || 0.02;
-      const nv = (o.niveis || []).slice().sort((a, b) => a.pedidos - b.pedidos);
-      $('#fid-prev').innerHTML = `<h3 style="margin:0 0 6px">Exemplo</h3><p class="sub" style="margin:0">Um cuidado em casa de ${P.brl0(val)} dá ${nv.map((x) => `<b>${Math.round(val * pct / 100 * (1 + x.bonus / 100) / v1)} patinhas</b> no ${esc(x.nome)}`).join(', ')}.
+    const prev = () => { const o = ler(); const pr = o.patinhas_por_real || 10; const pc = o.por_contratacao || 0; const prec = pc ? Math.ceil(pr / pc) : 0;
+      const nv = (o.niveis || []).slice().sort((a, b) => a.pedidos - b.pedidos).filter((x) => x.patinhas > 0);
+      $('#fid-prev').innerHTML = `<h3 style="margin:0 0 6px">Exemplo</h3><p class="sub" style="margin:0">Cada cuidado contratado dá <b>${pc} patinhas</b> (${P.brl(pc / pr)} de desconto). Para juntar <b>${P.brl0(1)}</b> o cliente precisa de <b>${pr} patinhas</b>${prec ? ` = <b>${prec} contratações</b>` : ''}.
+        ${nv.length ? `Bônus de nível (uma vez só): ${nv.map((x) => `<b>+${x.patinhas}</b> no ${esc(x.nome)}`).join(', ')}.` : ''}
+        ${o.resgate_pontos ? `Cupom: <b>${o.resgate_pontos} patinhas</b> = <b>${P.brl(o.resgate_pontos / pr)}</b>.` : ''}
         Numa compra de ${P.brl0(100)} na lojinha, as patinhas dão no máximo <b>${P.brl(100 * Math.min(50, o.uso_max_pct) / 100)}</b> de desconto e o cliente paga <b>${P.brl(100 - 100 * Math.min(50, o.uso_max_pct) / 100)}</b> no Pix.</p>`; };
     f.oninput = prev; prev();
-    $('#mais-nivel').onclick = () => { $('#niveis').insertAdjacentHTML('beforeend', linhaNivel({ nome: 'Novo nível', pedidos: 20, bonus: 120, cor: '#B48CF2' })); prev(); };
+    $('#mais-nivel').onclick = () => { $('#niveis').insertAdjacentHTML('beforeend', linhaNivel({ nome: 'Novo nível', pedidos: 20, patinhas: 30, cor: '#B48CF2' })); prev(); };
     f.addEventListener('click', (ev) => { const b = ev.target.closest('[data-tirar-nivel]'); if (b) { if (P.$$('[data-nivel]', f).length <= 1) return P.toast('Deixe pelo menos um nível.'); b.parentNode.remove(); prev(); } });
     f.onsubmit = async (ev) => { ev.preventDefault(); try { await P.api('PUT', '/admin/config/fidelidade', ler()); P.toast('Patinhas salvas 🐾'); P.telas.patinhas(el); } catch (e) { msg($('#ffid-msg'), e.message); } };
     let q = '';

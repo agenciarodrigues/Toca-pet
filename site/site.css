@@ -1462,3 +1462,5 @@ html[data-tema="noite"] .pr-feita .pr-dia{ background:#FBEFE2; color:#2B1B12; } 
 .pet-mais > summary b{ color:var(--cacau); } .pet-mais > summary b::after{ content:' ＋'; color:var(--texto2); font-weight:400; } .pet-mais[open] > summary b::after{ content:' −'; }
 .pet-mais > summary small{ color:var(--texto2); font-size:13.5px; } .pet-mais[open] > summary{ margin-bottom:12px; }
 html[data-tema="noite"] .pet-mais{ background:#1A110B; }
+/* (v5.6) horários separados: combinar com o suporte */
+.dica-per .link-suporte{ display:inline-block; margin-top:4px; color:var(--cacau); font-weight:700; font-size:14px; text-decoration:underline; text-underline-offset:3px; }
