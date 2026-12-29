@@ -23,7 +23,7 @@ const Pix = require('./pix');
 const Bairros = require('./bairros');
 const Padrao = require('./conteudo-padrao');
 
-const VERSAO = '5.6.0';
+const VERSAO = '5.7.0';
 const JWT_SECRET = process.env.JWT_SECRET || '';
 if (JWT_SECRET.length < 16) { console.error('❌ Falta a variável JWT_SECRET (texto longo e secreto, 16+ letras).'); process.exit(1); }
 const CHAVE_CRIPTO = crypto.createHash('sha256').update(String(process.env.CRIPTO_CHAVE || ('pet:' + JWT_SECRET))).digest();
@@ -36,7 +36,7 @@ app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff')
 // (v5.6) 🔒 painel antigo para de funcionar a cada atualização. O painel manda a versão dele (X-Painel).
 // Quando o servidor sobe com um painel novo, os painéis antigos ainda funcionam por PAINEL_FOLGA_MIN minutos (padrão 20:
 // o tempo do GitHub gerar o APK novo). Depois, só o painel novo entra. Emergência: no Render, PAINEL_BLOQUEIO=desligado.
-const PAINEL_VERSAO = '5.6.0';   // ⚠️ suba este número sempre que o painel (APK) mudar
+const PAINEL_VERSAO = '5.7.0';   // ⚠️ suba este número sempre que o painel (APK) mudar
 const PAINEL_APK_URL = process.env.PAINEL_APK_URL || 'https://github.com/agenciarodrigues/Toca-pet/releases/download/pet-admin-apk/pet-admin.apk';
 let PAINEL_DESDE = Date.now();
 const cmpVersao = (a, b) => { const x = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0), y = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
@@ -548,6 +548,7 @@ require('./v48')(ctx, { rotinaDe: Rotina.rotinaDe, Diario: require('./diario') }
 require('./v49')(ctx);   // (v4.9) perfis estilo Netflix e a página de cada pessoa no site
 require('./v51')(ctx);   // (v5.1) 💬 conversas reais com tutores no site
 require('./v52')(ctx);   // (v5.2) 📣 captação: busca de parceiros no mapa aberto e QR por local
+require('./vitrine')(ctx);   // (v5.7) 🏆 pet shops parceiros no site (páginas estilo capa de revista)
 async function lembrarRestantes() {
   const hojeSP = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   const l = await db.all("SELECT id, cliente_id, valor, vencimento::text AS venc FROM pagamentos WHERE parcela='restante' AND status='pendente' AND lembrado_em IS NULL AND vencimento <= (?::date + 1)", [hojeSP]);

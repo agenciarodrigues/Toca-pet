@@ -1,5 +1,16 @@
 # Pet sitter — site dos clientes + painel administrador (APK)
 
+> **Versão 5.7 — novidades desta entrega** (detalhes em CHECKLIST-v5-7.md; inclui tudo da 5.5 e da 5.6)
+> - 🏆 **Pet shops parceiros** no site: aba dourada no menu, fita no celular e faixa na página inicial. Cada parceiro tem uma **capa de anúncio**
+>   e uma **página própria** com banner, redes (Instagram, Facebook, TikTok, WhatsApp, site, Como chegar), história, fotos, horário e mapa.
+>   Filtros por **região (zona)**, **bairro** e **horário** (aberto agora, sábado, domingo, até tarde). Cliente com conta vê **do mais perto da casa dele**.
+> - 📥 **Seja parceiro**: página explicando a troca de divulgação (alcance e influenciadores editáveis) + cadastro do pet shop, que chega no painel.
+> - 🐾 Cliente com conta que lê o **QR da Toca Pet no balcão** do parceiro ganha patinhas (1 vez por mês por loja; quantidade editável, 0 desliga).
+> - ✏️ Painel › **Pet shops parceiros**: editor completo com **prévia ao vivo ao lado** (6 estilos, 3 capas, 2 letras, cor, destaque, fotos, horário, partes da página),
+>   ordem das capas, pedidos de parceria, textos da aba, QR do balcão e visitas/cliques do mês para mostrar ao parceiro.
+> - ↕️ **Organizar o menu** virou tela própria (Mais e menu lateral): arrastar, setas, **renomear qualquer aba do painel** e os **nomes das abas do site**.
+> - Sem brinde: os anúncios são só troca de divulgação.
+
 > **Versão 5.6 — novidades desta entrega** (detalhes em CHECKLIST-v5-6.md; inclui tudo da 5.5)
 > - 🕘 Horários **seguidos, no mesmo local**: a diária cobre até 2 horas seguidas. **Hora extra só colada** no horário (o cuidador já está na casa).
 >   Horário separado no mesmo dia não é hora extra: conta como **diária nova**. No site, separados só **combinando com o suporte** (WhatsApp, conforme a região).

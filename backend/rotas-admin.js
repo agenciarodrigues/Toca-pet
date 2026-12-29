@@ -29,7 +29,8 @@ module.exports = function (c) {
     let layout = null;
     if (b.layout) { const L = b.layout; const barra = ks(L.barra).slice(0, 5); if (!barra.length) throw erro(400, 'Deixe pelo menos 1 item na barra de baixo.');
       const grupos = (Array.isArray(L.grupos) ? L.grupos : []).slice(0, 12).map((g) => ({ n: txt(g && g.n, 30) || 'Grupo', itens: ks(g && g.itens) }));
-      layout = { barra, grupos, em: new Date().toISOString() }; }
+      const nomes = {}; for (const [k2, v2] of Object.entries(L.nomes && typeof L.nomes === 'object' ? L.nomes : {}).slice(0, 80)) { const kk = so(k2), vv = txt(v2, 24); if (kk && vv) nomes[kk] = vv; }   // (v5.7) abas renomeadas
+      layout = { barra, grupos, nomes, em: new Date().toISOString() }; }
     const v = { ...((await cfg('painel_menu')) || {}) }; if (layout) v[k] = layout; else delete v[k];
     await salvarCfg('painel_menu', v); res.json({ ok: true, layout });
   }));
@@ -111,6 +112,7 @@ module.exports = function (c) {
       (SELECT COUNT(*) FROM loja_pedidos WHERE status IN ('pago','separando')) AS loja,
       (SELECT COUNT(*) FROM contratos WHERE status='em_analise') AS pedidos,
       (SELECT COUNT(*) FROM ponte_solicitacoes WHERE NOT visto) AS rodrigues`, [hoje()]);
+    try { r.parcerias = (await db.get("SELECT COUNT(*)::int AS n FROM parceiros WHERE pedido_site IS NOT NULL AND status='novo'")).n; } catch (e) { r.parcerias = 0; }   // (v5.7) pet shops que pediram parceria pelo site
     // (v4) pedidos esperando em cada perfil (a bolinha no avatar do perfil)
     const por = await db.all("SELECT x.id, COUNT(*)::int AS n FROM contratos k, LATERAL (VALUES (k.cuidador_id), (k.cuidador2_id)) AS x(id) WHERE k.status='em_analise' AND x.id IS NOT NULL GROUP BY x.id");
     const hojePor = await db.all("SELECT x.id, COUNT(*)::int AS n FROM visitas v, LATERAL (VALUES (v.cuidador_id), (v.cuidador2_id)) AS x(id) WHERE v.data=? AND v.status IN ('agendada','em_andamento') AND x.id IS NOT NULL GROUP BY x.id", [hoje()]);

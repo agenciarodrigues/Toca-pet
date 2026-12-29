@@ -4,10 +4,10 @@
 (function () {
   'use strict';
   const P = window.P = {};
-  const VERSAO_APK = '5.6.0';   // o GitHub troca este número a cada APK gerado
+  const VERSAO_APK = '5.7.0';   // o GitHub troca este número a cada APK gerado
   P.versao = VERSAO_APK;
   // (v5.6) versão do código do painel: vai em todo pedido ao servidor (X-Painel). Painel antigo para de funcionar depois de cada atualização.
-  const VERSAO_PAINEL = '5.6.0'; P.VERSAO_PAINEL = VERSAO_PAINEL;
+  const VERSAO_PAINEL = '5.7.0'; P.VERSAO_PAINEL = VERSAO_PAINEL;
   const cmpV = (a, b) => { const x = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0), y = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
   P.telaAtualizar = (j) => {
     if (document.getElementById('atualizar-painel')) return; const link = (j && j.link) || '';
@@ -233,7 +233,7 @@
     const partes = location.hash.slice(2).split('/').filter(Boolean); const k = partes[0] || 'inicio';
     const soAdmin = ['mapa', 'aovivo', 'rodrigues'].includes(k) && !(P.eu && P.eu.papel === 'dono');   // (v4.5) mapa e localização: só o administrador
     const tela = soAdmin ? P.telaSoAdmin : (P.telas[k] || P.telas.inicio); const m = P.MENU.find((x) => x.k === k);
-    $('#titulo').innerHTML = k === 'inicio' ? `<span class="marca">${Ilustra.pata}<span>${esc(P.marca || 'Painel')}</span></span>` : esc(tela.titulo || (m && m.n) || '');
+    $('#titulo').innerHTML = k === 'inicio' ? `<span class="marca">${Ilustra.pata}<span>${esc(P.marca || 'Painel')}</span></span>` : esc((m && m.n0 && m.n !== m.n0 ? m.n : '') || tela.titulo || (m && m.n) || '');   // (v5.7) aba renomeada: o título acompanha
     $('#voltar').classList.toggle('escondido', !(partes.length > 1 || (!m || !m.base) && k !== 'inicio' && k !== 'mais'));
     P.desenharMenus(); const velho = $('#tela'); const el = velho.cloneNode(false); velho.replaceWith(el); el.innerHTML = P.carregando(); window.scrollTo(0, 0);   // tela nova = sem ouvintes da tela anterior
     P.limparTela && P.limparTela(); P.limparTela = null;

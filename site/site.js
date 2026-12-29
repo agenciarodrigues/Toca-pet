@@ -185,6 +185,9 @@
     el.innerHTML = `<div class="letreiro-in" style="--dur:${Math.max(18, itens.join('').length * 0.32)}s"><div class="letreiro-faixa">${faixa}</div><div class="letreiro-faixa" aria-hidden="true">${faixa}</div></div>`;
   }
   const iniciais = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+  // (v5.7) nomes das abas do site: o administrador troca no painel (Mais › Organizar › Abas do site)
+  const ABAS_SITE = { area: 'Minha área', quanto: 'Quanto custa', como: 'Como funciona', parceiros: 'Parceiros', parceiros_titulo: 'Pet shops parceiros', seja: 'Seja parceiro', quem: 'Quem somos', bairros: 'Bairros' };
+  const nomeAba = (k) => { const m = (S.site && S.site.site && S.site.site.menu_nomes) || {}; return String(m[k] || '').trim() || ABAS_SITE[k] || k; };
   function montarMenu() {
     const logado = !!S.token;
     const bol = (n) => (n ? `<i class="bolinha">${n > 9 ? '9+' : n}</i>` : '');
@@ -192,8 +195,11 @@
     const lojaBt = loja ? `<a href="#/loja" class="loja-bt" id="loja-bt" aria-label="${esc(L.titulo || 'Lojinha')}${nCar ? ', ' + nCar + ' no carrinho' : ''}"><span class="lb-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg></span><span class="lb-txt">${esc(L.titulo || 'Lojinha')}</span>${nCar ? `<i class="lb-cont">${nCar}</i>` : ''}<i class="lb-estrela e1" aria-hidden="true">✦</i><i class="lb-estrela e2" aria-hidden="true">✦</i><i class="lb-estrela e3" aria-hidden="true">✦</i></a>` : '';
     const aparencia = (S.site.geral || {}).cliente_escolhe_aparencia !== false;
     const p = S.perfil || {};
-    const links = logado ? `<a href="#/area">Minha área</a><a href="#/quanto-custa">Quanto custa</a><a href="#/como-funciona">Como funciona</a><a href="#/quem-somos">Quem somos</a>`
-      : `<a href="#/quanto-custa">Quanto custa</a><a href="#/como-funciona">Como funciona</a><a href="#/quem-somos">Quem somos</a><a href="#/" data-rolar="area-atendida">Bairros</a>`;
+    const vip = PARC && PARC.length ? `<a href="#/parceiros" class="nav-vip">${ICP.estrela}<span>${esc(nomeAba('parceiros'))}</span></a>` : '';   // (v5.7) brilhando
+    const n = (k) => esc(nomeAba(k));   // (v5.7) nomes das abas editáveis no painel
+    const seja = `<a href="#/seja-parceiro">${n('seja')}</a>`;
+    const links = logado ? `<a href="#/area">${n('area')}</a><a href="#/quanto-custa">${n('quanto')}</a><a href="#/como-funciona">${n('como')}</a>${vip}${seja}<a href="#/quem-somos">${n('quem')}</a>`
+      : `<a href="#/quanto-custa">${n('quanto')}</a><a href="#/como-funciona">${n('como')}</a>${vip}${seja}<a href="#/quem-somos">${n('quem')}</a><a class="so-cel" href="#/" data-rolar="area-atendida">${n('bairros')}</a>`;
     const contaCel = logado ? `<div class="nav-conta so-cel"><a href="#/area/avisos">Avisos${bol(S.cont.avisos)}</a><a href="#/area/dados">Meus dados</a>${loja ? '<a href="#/loja/pedidos">Meus pedidos</a>' : ''}${aparencia ? '<a href="#/" data-aparencia>Cores do site</a>' : ''}<button class="bt claro cheio" data-sair>Sair</button></div>`
       : `<div class="nav-conta so-cel"><a class="bt claro cheio" href="#/entrar">Entrar</a><a class="bt cheio" href="#/criar">Criar conta</a></div>`;
     $('#nav').innerHTML = links + contaCel;
@@ -208,7 +214,7 @@
       : `<a class="entrar-link so-pc" href="#/entrar">Entrar</a><a class="bt pequeno so-pc" href="#/criar">Criar conta</a>`);
     const c = S.site.site.contato || {}; const m = S.site.site.marca || {};
     $('#rodape').innerHTML = `<div class="rodape-in"><div class="rodape-marca">${m.logo ? `<img src="${imgPub(m.logo)}" alt="" style="height:34px">` : logoDe(m)}<div><b style="font:700 22px var(--serif);color:var(--cacau)">${esc(m.nome)}</b><br>${esc(c.rodape || '')} · ${esc(c.cidade || '')}</div></div>
-      <div style="display:flex;gap:16px;flex-wrap:wrap">${loja ? `<a href="#/loja">${esc(L.titulo || 'Lojinha')}</a>` : ''}<a href="#/quem-somos">Quem somos</a>${zapPrincipal() ? `<a href="${zap('Olá! Vim pelo site.')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${numerosZap().map((n) => `<a href="${zapPara(n.numero)}" target="_blank" rel="noopener">💬 ${esc(n.nome || 'WhatsApp')} ${esc(n.numero)}</a>`).join('')}${c.telefone ? `<a href="tel:${esc(String(c.telefone).replace(/[^\d+]/g, ''))}">📞 ${esc(c.telefone)}</a>` : ''}${linkRede(c.instagram, 'https://instagram.com/') ? `<a href="${esc(linkRede(c.instagram, 'https://instagram.com/'))}" target="_blank" rel="noopener">Instagram</a>` : ''}${linkRede(c.tiktok, 'https://www.tiktok.com/@') ? `<a href="${esc(linkRede(c.tiktok, 'https://www.tiktok.com/@'))}" target="_blank" rel="noopener">TikTok</a>` : ''}<a href="#/galeria">Galeria</a><a href="#/conversas">Conversas reais</a>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}<a href="#/termos">Termos e privacidade</a></div></div>`;
+      <div style="display:flex;gap:16px;flex-wrap:wrap">${loja ? `<a href="#/loja">${esc(L.titulo || 'Lojinha')}</a>` : ''}<a href="#/quem-somos">Quem somos</a><a href="#/parceiros">${esc(nomeAba('parceiros_titulo'))}</a><a href="#/seja-parceiro">${esc(nomeAba('seja'))}</a><a href="#/" data-rolar="area-atendida">${esc(nomeAba('bairros'))}</a>${zapPrincipal() ? `<a href="${zap('Olá! Vim pelo site.')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${numerosZap().map((n) => `<a href="${zapPara(n.numero)}" target="_blank" rel="noopener">💬 ${esc(n.nome || 'WhatsApp')} ${esc(n.numero)}</a>`).join('')}${c.telefone ? `<a href="tel:${esc(String(c.telefone).replace(/[^\d+]/g, ''))}">📞 ${esc(c.telefone)}</a>` : ''}${linkRede(c.instagram, 'https://instagram.com/') ? `<a href="${esc(linkRede(c.instagram, 'https://instagram.com/'))}" target="_blank" rel="noopener">Instagram</a>` : ''}${linkRede(c.tiktok, 'https://www.tiktok.com/@') ? `<a href="${esc(linkRede(c.tiktok, 'https://www.tiktok.com/@'))}" target="_blank" rel="noopener">TikTok</a>` : ''}<a href="#/galeria">Galeria</a><a href="#/conversas">Conversas reais</a>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}<a href="#/termos">Termos e privacidade</a></div></div>`;
     let f = $('#zap-flut'); if (zapPrincipal() && !f) { f = document.createElement('a'); f.id = 'zap-flut'; f.className = 'zap-flut'; f.target = '_blank'; f.rel = 'noopener'; f.setAttribute('aria-label', 'Falar no WhatsApp');
       f.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.7-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3z"/></svg>';
       document.body.appendChild(f); }
@@ -367,7 +373,7 @@
   function telaInicio() {
     const p = pedacosInicio(); const s = S.site.site, sec = s.secoes || {};
     const comoTem = p.como.join('').trim();
-    return p.topo + chamadaQuantoCusta() + p.home.slice(0, 2).join('')
+    return fitaParceiros() + p.topo + faixaParceiros() + chamadaQuantoCusta() + p.home.slice(0, 2).join('')
       + (comoTem ? `<section class="sec revela abas-convite"><div class="convite-grade"><a class="convite" href="#/quanto-custa"><span aria-hidden="true">💬</span><b>Quanto custa</b><small>A conta do Pipoca e da Mia, a diária e a hora extra</small></a><a class="convite" href="#/como-funciona"><span aria-hidden="true">🧭</span><b>Como funciona</b><small>Os 3 passos, o dia da visita e o que você acompanha</small></a></div></section>` : '')
       + p.home.slice(2).join('');
   }
@@ -452,7 +458,7 @@
   function sair(expirou) { guardarToken(null); S.perfil = null; S.pets = []; S.nivel = null; S.fidCli = null; S.nivelEm = 0; clearInterval(S.poll); if (expirou) toast('Entre na sua conta de novo.'); location.hash = '#/entrar'; }
 
   // ------------------------------------------------ minha área
-  async function carregarEu() { const j = await api('GET', '/cliente/eu'); const antes = preferencia('tema'); S.perfil = j.perfil; if (preferencia('tema') !== antes) aplicarTema(); S.pets = j.pets; S.cont = { msgs: j.mensagens_nao_lidas, avisos: j.avisos_nao_lidos, pag: j.pagamentos_pendentes }; montarMenu();
+  async function carregarEu() { const j = await api('GET', '/cliente/eu'); setTimeout(() => { try { visitaParceiro(); } catch (e) { /* ok */ } }, 0); const antes = preferencia('tema'); S.perfil = j.perfil; if (preferencia('tema') !== antes) aplicarTema(); S.pets = j.pets; S.cont = { msgs: j.mensagens_nao_lidas, avisos: j.avisos_nao_lidos, pag: j.pagamentos_pendentes }; montarMenu();
     if (FID() && (!S.nivelEm || Date.now() - S.nivelEm > 60000)) { try { S.fidCli = await api('GET', '/cliente/patinhas'); S.nivel = S.fidCli.nivel; S.nivelEm = Date.now(); } catch (e) {} }
     return j; }
   const ABAS = [['', 'Início', '🏡'], ['pets', 'Meus pets', '🐾'], ['contratar', 'Contratar', '🗓️'], ['diario', 'Diário do pet', '📸'], ['visitas', 'Quem vem e quando', '🕘'], ['patinhas', 'Patinhas', '🐾'], ['pagamentos', 'Pagamentos', '💳'], ['conversa', 'Conversa', '💬'], ['dados', 'Meus dados', '👤']];
@@ -1622,6 +1628,218 @@
     if (!ig && !tt) return '';
     return `<div class="redes-box"><b>Siga nas redes e veja mais do dia a dia 🐾</b><div class="redes-bts">${ig ? `<a class="rede ig" href="${esc(ig)}" target="_blank" rel="noopener">${IG_SVG}Instagram</a>` : ''}${tt ? `<a class="rede tt" href="${esc(tt)}" target="_blank" rel="noopener">${TT_SVG}TikTok</a>` : ''}</div></div>`;
   }
+
+  // ======================================================================
+  // (v5.7) 🏆 PET SHOPS PARCEIROS — galeria de capas de revista + página de cada parceiro (banner com as redes,
+  // história, fotos, mapa e benefício). Leve: sem biblioteca, animação só em CSS, fotos carregam quando aparecem.
+  // A prévia do painel abre #/parceiros/previa num quadro e manda o rascunho por mensagem (postMessage).
+  // ======================================================================
+  let PARC = null; let PTXT = { alcance: 'mais de 4.000 pessoas por mês', divulgacao: '', seja_titulo: 'Seja nosso parceiro', seja_texto: '' }; let PERTO = null;
+  async function carregarParceiros(forcar) {
+    if (PARC && !forcar) return PARC;
+    try { const j = await api('GET', '/publico/parceiros'); PARC = j.itens || []; if (j.textos) PTXT = { ...PTXT, ...j.textos }; } catch (e) { PARC = PARC || []; }
+    // (v5.7) cliente com conta: do mais perto da casa dele para o mais longe
+    if (S.token && PARC.length) { try { const k = {}; ((await api('GET', '/cliente/parceiros-perto')).itens || []).forEach((x) => { k[x.slug] = x.km; }); PERTO = k; PARC.forEach((p) => { p.km = k[p.slug]; }); PARC.sort((a, b) => (a.km ?? 9999) - (b.km ?? 9999)); } catch (e) { PERTO = null; } }
+    return PARC;
+  }
+  // aberto agora? (hora de São Paulo)
+  const agoraSP = () => { const d = new Date(Date.now() - 3 * 3600e3); return { dia: d.getUTCDay(), min: d.getUTCHours() * 60 + d.getUTCMinutes() }; };
+  const minDe = (h) => { const [a, b] = String(h || '0:0').split(':').map(Number); return a * 60 + b; };
+  const horaDoDia = (hs, dia) => (hs ? (dia === 0 ? hs.domingo : dia === 6 ? hs.sabado : hs.semana) : null);
+  function abertoAgora(hs) { const t = agoraSP(); const x = horaDoDia(hs, t.dia); if (!x) return false; const a = minDe(x.abre), f = minDe(x.fecha); return f > a ? t.min >= a && t.min < f : t.min >= a || t.min < f; }
+  const temHorario = (hs) => !!(hs && (hs.semana || hs.sabado || hs.domingo));
+  const hTxt = (h) => String(h).replace(/^0/, '').replace(':00', 'h').replace(':', 'h');
+  // fechado: mostra quando abre (mais simpático para o anúncio do que "fechado")
+  function proximaAbertura(hs) { const t = agoraSP(); const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+    for (let i = 0; i < 8; i++) { const d = (t.dia + i) % 7; const x = horaDoDia(hs, d); if (!x) continue; if (i === 0 && t.min >= minDe(x.abre)) continue; return i === 0 ? `Abre hoje às ${hTxt(x.abre)}` : i === 1 ? `Abre amanhã às ${hTxt(x.abre)}` : `Abre ${DIAS[d]} às ${hTxt(x.abre)}`; }
+    return ''; }
+  const stHorario = (hs) => { if (!temHorario(hs)) return ''; const ab = abertoAgora(hs); const t = ab ? 'Aberto agora' : proximaAbertura(hs); return t ? `<i class="pk-st ${ab ? 'on' : ''}">${t}</i>` : ''; };
+  const kmTxt = (k) => (k == null ? '' : k < 1 ? `${Math.max(100, Math.round(k * 10) * 100)} m de você` : `${String(k).replace('.', ',')} km de você`);
+  const ICP = {
+    instagram: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r="1.1" class="ch"/></svg>',
+    facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/></svg>',
+    tiktok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.6 2.8 2.4 4.4 5 4.6"/></svg>',
+    whatsapp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9.2 8.6c.3 2.6 2.4 4.9 5.2 5.6l1-1.2 1.8.8-.4 1.6c-3.8.3-8.2-3.6-8.6-8l1.6-.5.8 1.8z" class="ch"/></svg>',
+    site: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.3 3 14.7 0 18M12 3c-3 3.3-3 14.7 0 18"/></svg>',
+    mapa: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+    telefone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>',
+    compartilhar: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.9l7.6-4.6M8.2 13.1l7.6 4.6"/></svg>',
+    estrela: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"/></svg>'
+  };
+  const estrelas = (n) => `<span class="parc-estrelas" aria-label="5 estrelas">${ICP.estrela.repeat(n || 5)}</span>`;
+  const urlFoto = (x) => (x == null || x === '' ? '' : /^(https:|data:image\/)/.test(String(x)) ? String(x) : imgPub(x));
+  const estiloDe = (p) => `data-estilo="${esc(p.estilo || 'dourado')}" data-fonte="${esc(p.fonte || 'serifa')}"${p.cor ? ` style="--pc-acento:${esc(p.cor)}"` : ''}`;
+  function capaParceiro(p, i, mini) {
+    const foto = urlFoto(p.capa);
+    return `<a class="parc-capa${p.destaque && !mini ? ' destaque' : ''}${mini ? ' mini' : ''}" data-layout="${esc(p.layout || 'revista')}" ${estiloDe(p)} href="#/parceiros/${esc(p.slug)}" aria-label="${esc(p.nome)}: ver a página">
+      <span class="pk-foto">${foto ? `<img src="${esc(foto)}" alt="" loading="${i < 2 && !mini ? 'eager' : 'lazy'}" decoding="async">` : `<span class="pk-sem">${Ilustra.pata}</span>`}</span>
+      <span class="pk-brilho" aria-hidden="true"></span>
+      <span class="pk-topo"><small>${esc(p.edicao || 'Toca Pet')}</small>${mini ? '' : '<b class="pk-anuncio">Anúncio</b>'}</span>
+      <span class="pk-nome">${esc(p.nome)}</span>
+      <span class="pk-selo2">${ICP.estrela}${esc(p.selo || 'Parceiro Toca Pet')}</span>
+      <span class="pk-pe">${(() => { const sel = [stHorario(p.horarios), p.km != null ? `<i class="pk-st km">${esc(kmTxt(p.km))}</i>` : ''].join(''); return sel.trim() ? `<span class="pk-sts">${sel}</span>` : ''; })()}
+        ${p.frase || p.chamada ? `<em>${esc(p.frase || p.chamada)}</em>` : ''}${mini ? '' : `<span class="pk-base"><b class="pk-ver">Ver a loja</b>${estrelas(5)}</span>`}</span>
+    </a>`;
+  }
+  // faixa da home (fica logo abaixo do topo, brilhando)
+  function faixaParceiros() {
+    if (!PARC || !PARC.length) return '<div class="parc-ancora"></div>';
+    return `<div class="parc-ancora"><section class="parc-faixa" aria-label="Pet shops parceiros"><div class="fx-in">
+      <a class="fx-titulo" href="#/parceiros"><span class="fx-k">${estrelas(5)}</span><b>${esc(nomeAba('parceiros_titulo'))}</b><small>Os lugares que a Toca Pet indica, vistos por ${esc(PTXT.alcance)}</small><span class="fx-bt">Conhecer</span></a>
+      <div class="fx-capas">${PARC.slice(0, 8).map((p, i) => capaParceiro(p, i, true)).join('')}</div></div></section></div>`;
+  }
+  // (v5.7) no celular o menu fica escondido: uma fita dourada fina logo abaixo do topo leva aos parceiros
+  const fitaParceiros = () => (PARC && PARC.length ? `<a class="parc-fita" href="#/parceiros">${ICP.estrela}<b>${esc(nomeAba('parceiros_titulo'))}</b><span>Conheça ›</span></a>` : '');
+  function preencherAncora() { const a = $('#app .parc-ancora'); if (a && PARC && PARC.length && !a.querySelector('.parc-faixa')) { a.outerHTML = faixaParceiros(); const ini = $('#app .entra'); if (ini && !ini.querySelector('.parc-fita')) ini.insertAdjacentHTML('afterbegin', fitaParceiros()); } }
+
+  const F_PARC = { zona: '', bairro: '', hora: '' };
+  async function telaParceiros(app) {
+    const l = await carregarParceiros(true); document.title = nomeAba('parceiros_titulo') + ' · ' + (S.tituloPadrao || 'Toca Pet');
+    const zonas = [...new Set(l.map((p) => p.zona).filter(Boolean))].sort(); const bairros = [...new Set(l.map((p) => p.bairro).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const temH = l.some((p) => temHorario(p.horarios));
+    const chip = (grupo, v, rot) => `<button type="button" class="gq-chip" data-f="${grupo}" data-v="${esc(v)}" aria-pressed="${F_PARC[grupo] === v}">${esc(rot)}</button>`;
+    app.innerHTML = `<div class="parc-galeria entra">
+      <header class="gq-cab"><div class="gq-cab-in">${estrelas(5)}<h1>${esc(nomeAba('parceiros_titulo'))}</h1><p>Lojas que conhecemos de perto e indicamos. Toque numa capa para ver a loja por dentro: fotos, redes, horário e o caminho até lá.</p>
+        <p class="gq-alcance">✨ Estes parceiros são vistos por <b>${esc(PTXT.alcance)}</b> no nosso site.${PTXT.divulgacao ? ' ' + esc(PTXT.divulgacao) : ''}</p>
+        ${PERTO ? '<span class="gq-perto">📍 Do mais perto da sua casa para o mais longe</span>' : ''}</div></header>
+      ${l.length ? `<div class="gq-filtros" role="search" aria-label="Filtrar parceiros">
+        ${zonas.length > 1 ? `<div class="gq-linha"><span class="gq-rot">Região</span><div class="gq-chips">${chip('zona', '', 'Todas')}${zonas.map((z) => chip('zona', z, z)).join('')}</div></div>` : ''}
+        ${bairros.length > 1 ? `<div class="gq-linha"><span class="gq-rot">Bairro</span><select class="gq-sel" data-bairro aria-label="Bairro"><option value="">Todos os bairros</option>${bairros.map((b) => `<option ${F_PARC.bairro === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></div>` : ''}
+        ${temH ? `<div class="gq-linha"><span class="gq-rot">Horário</span><div class="gq-chips">${chip('hora', '', 'Qualquer')}${chip('hora', 'agora', 'Aberto agora')}${chip('hora', 'sabado', 'Abre sábado')}${chip('hora', 'domingo', 'Abre domingo')}${chip('hora', 'tarde', 'Até tarde (20h+)')}</div></div>` : ''}
+      </div><div id="gq-lista"></div>` : `<div class="vazio">${Ilustra.gato}<p>Em breve, os nossos pet shops parceiros aparecem aqui.</p></div>`}
+      <aside class="gq-seja"><b>${esc(PTXT.seja_titulo)}</b><span>Tem um pet shop? Anuncie a sua loja aqui para ${esc(PTXT.alcance)} verem. É troca de divulgação.</span><a class="bt laranja" href="#/seja-parceiro">${esc(nomeAba('seja'))}</a></aside>
+    </div>`;
+    const lista = app.querySelector('#gq-lista'); if (!lista) return;
+    const passa = (p) => { if (F_PARC.zona && p.zona !== F_PARC.zona) return false; if (F_PARC.bairro && p.bairro !== F_PARC.bairro) return false;
+      const h = p.horarios; if (F_PARC.hora === 'agora') return abertoAgora(h); if (F_PARC.hora === 'sabado') return !!(h && h.sabado); if (F_PARC.hora === 'domingo') return !!(h && h.domingo);
+      if (F_PARC.hora === 'tarde') return !!(h && [h.semana, h.sabado, h.domingo].some((x) => x && (minDe(x.fecha) >= 20 * 60 || minDe(x.fecha) < minDe(x.abre)))); return true; };
+    const desenha = () => {
+      const v = l.filter(passa); let i = 0;
+      if (!v.length) { lista.innerHTML = `<div class="vazio gq-vazio">${Ilustra.gato}<p>Nenhum parceiro com esse filtro. Tente outra região ou horário.</p></div>`; return; }
+      if (PERTO || F_PARC.zona || F_PARC.bairro || zonas.length < 2) { lista.innerHTML = `<div class="gq-grade">${v.map((p) => capaParceiro(p, i++)).join('')}</div>`; return; }
+      const grupos = {}; v.forEach((p) => { const z = p.zona || 'Outras regiões'; (grupos[z] = grupos[z] || []).push(p); });
+      lista.innerHTML = Object.keys(grupos).sort((a, b) => (a === 'Outras regiões') - (b === 'Outras regiões') || a.localeCompare(b)).map((z) => `<section class="gq-zona"><h2>${esc(z)}<small>${grupos[z].length} ${grupos[z].length > 1 ? 'lojas' : 'loja'}</small></h2><div class="gq-grade">${grupos[z].map((p) => capaParceiro(p, i++)).join('')}</div></section>`).join('');
+    };
+    app.onclick = (e) => { const c = e.target.closest('[data-f]'); if (!c) return; F_PARC[c.dataset.f] = c.dataset.v; app.querySelectorAll(`[data-f="${c.dataset.f}"]`).forEach((x) => x.setAttribute('aria-pressed', x === c)); desenha(); };
+    const sb = app.querySelector('[data-bairro]'); if (sb) sb.onchange = () => { F_PARC.bairro = sb.value; desenha(); };
+    desenha();
+  }
+  // "Seja nosso parceiro": explica a troca, mostra parceiros e recebe o cadastro da loja
+  async function telaSejaParceiro(app) {
+    const l = await carregarParceiros(); document.title = nomeAba('seja') + ' · ' + (S.tituloPadrao || 'Toca Pet');
+    app.innerHTML = `<div class="seja entra">
+      <header class="gq-cab seja-cab"><div class="gq-cab-in">${estrelas(5)}<h1>${esc(PTXT.seja_titulo)}</h1><p>${esc(PTXT.seja_texto)}</p>
+        <div class="seja-alcance"><b>${esc(PTXT.alcance)}</b><span>veem os nossos parceiros pelo site</span></div>
+        ${PTXT.divulgacao ? `<p class="seja-divulga">📣 ${esc(PTXT.divulgacao)}</p>` : ''}
+        <a class="bt laranja" href="#seja-form" data-ir-form>Cadastrar a minha loja</a></div></header>
+      <section class="seja-passos" aria-label="Como funciona"><ol>
+        <li><b>Cadastre a loja</b><span>Deixe o nome da loja e um WhatsApp aqui embaixo.</span></li>
+        <li><b>Fazemos uma visita</b><span>Combinamos pelo WhatsApp, conhecemos a loja e deixamos os panfletos da Toca Pet.</span></li>
+        <li><b>Sua loja no ar</b><span>Montamos o anúncio com página própria: fotos, história, redes, horário e o caminho até a loja.</span></li>
+      </ol><p class="seja-troca">Sem mensalidade: é troca de divulgação. Você divulga a Toca Pet na loja, nós divulgamos a sua loja no site.</p>
+      <p class="seja-troca leve">🐾 E tem mais: os clientes da Toca Pet ganham patinhas quando visitam uma loja parceira e leem o nosso QR no balcão. Mais gente entrando na sua loja.</p></section>
+      ${l.length ? `<section class="seja-vitrine"><h2>Alguns dos nossos parceiros</h2><div class="gq-grade">${l.slice(0, 3).map((p, i) => capaParceiro(p, i)).join('')}</div><p class="seja-ver"><a class="bt claro" href="#/parceiros">Ver todos os parceiros</a></p></section>` : ''}
+      <section class="seja-form cartao" id="seja-form"><h2>Cadastre o seu pet shop</h2><p class="sub">Entramos em contato pelo WhatsApp para combinar a visita.</p>
+        <form id="f-seja" novalidate>
+          <div class="seja-grade"><label class="campo"><span>Nome da loja *</span><input name="loja" maxlength="90" required autocomplete="organization"></label>
+          <label class="campo"><span>Seu nome *</span><input name="responsavel" maxlength="60" required autocomplete="name"></label>
+          <label class="campo"><span>WhatsApp *</span><input name="whatsapp" inputmode="tel" maxlength="20" required placeholder="(11) 90000-0000" autocomplete="tel"></label>
+          <label class="campo"><span>Bairro da loja *</span><input name="bairro" maxlength="60" required></label>
+          <label class="campo"><span>Endereço</span><input name="endereco" maxlength="160" autocomplete="street-address"></label>
+          <label class="campo"><span>Instagram da loja</span><input name="instagram" maxlength="80" placeholder="@sualoja"></label></div>
+          <label class="campo"><span>Quer contar algo? (opcional)</span><textarea name="mensagem" maxlength="500" rows="3"></textarea></label>
+          <label class="seja-hp" aria-hidden="true">Não preencha<input name="empresa_url" tabindex="-1" autocomplete="off"></label>
+          <button class="bt laranja cheio" type="submit">Quero ser parceiro</button><div class="msg" id="seja-msg" role="status"></div>
+        </form></section>
+    </div>`;
+    app.onclick = (e) => { if (e.target.closest('[data-ir-form]')) { e.preventDefault(); app.querySelector('#seja-form').scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
+    const f = app.querySelector('#f-seja'); const m = app.querySelector('#seja-msg');
+    f.onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(f)); const b = f.querySelector('[type=submit]');
+      if (!d.loja.trim() || !d.responsavel.trim() || !d.whatsapp.trim() || !d.bairro.trim()) { m.className = 'msg erro'; m.textContent = 'Preencha os campos com *.'; return; }
+      b.disabled = true; m.className = 'msg'; m.textContent = 'Enviando…';
+      try { await api('POST', '/publico/parceria', d); app.querySelector('#seja-form').innerHTML = `<div class="seja-ok">${Ilustra.cao}<h2>Recebemos! 🎉</h2><p>Vamos chamar no WhatsApp para combinar a visita e montar o anúncio da sua loja.</p></div>`; }
+      catch (er) { m.className = 'msg erro'; m.textContent = er.message; b.disabled = false; } };
+  }
+  function paginaParceiro(p, previa) {
+    const esc2 = esc; const oc = new Set(p.ocultar || []); const foto = urlFoto(p.capa); const logo = urlFoto(p.logo);
+    const bt = (tipo, href, rotulo) => (href ? `<a class="pq-rede" data-ev="${tipo}" href="${esc2(href)}" target="_blank" rel="noopener">${ICP[tipo]}<span>${rotulo}</span></a>` : '');
+    const redes = [bt('instagram', p.instagram, 'Instagram'), bt('facebook', p.facebook, 'Facebook'), bt('tiktok', p.tiktok, 'TikTok'), bt('whatsapp', p.whatsapp, 'WhatsApp'), bt('site', p.site, 'Site'), bt('mapa', p.mapa, 'Como chegar')].join('');
+    const hist = String(p.historia || '').split(/\n{2,}|\n/).map((t) => t.trim()).filter(Boolean);
+    const fotos = (p.fotos || []).map(urlFoto).filter(Boolean);
+    return `<article class="parc-perfil entra" ${estiloDe(p)} data-layout="${esc(p.layout || 'revista')}">
+      <header class="pq-banner">
+        <div class="pq-foto">${foto ? `<img src="${esc(foto)}" alt="Foto de ${esc(p.nome)}" fetchpriority="high" decoding="async">` : `<span class="pk-sem">${Ilustra.pata}</span>`}</div>
+        <div class="pq-banner-in">
+          ${previa ? '' : '<a class="pq-voltar" href="#/parceiros">‹ Todos os parceiros</a>'}
+          <div class="pq-id">${logo ? `<img class="pq-logo" src="${esc(logo)}" alt="Logo de ${esc(p.nome)}" decoding="async">` : ''}<span class="pq-ed"><small>${esc(p.edicao || '')}</small>${estrelas(5)}</span></div>
+          <h1>${esc(p.nome)}</h1>
+          ${p.chamada ? `<p class="pq-chamada">${esc(p.chamada)}</p>` : ''}
+          <div class="pq-redes">${redes}${previa ? '' : `<button type="button" class="pq-rede pq-share" data-compartilhar>${ICP.compartilhar}<span>Compartilhar</span></button>`}</div>
+        </div>
+        <span class="pq-selo" aria-hidden="true">${ICP.estrela}<b>${esc(p.selo || 'Parceiro Toca Pet')}</b></span>
+      </header>
+      <div class="pq-corpo">
+        ${(() => { const ab = temHorario(p.horarios) ? abertoAgora(p.horarios) : null; const acoes = [p.whatsapp ? `<a class="bt laranja" data-ev="whatsapp" href="${esc(p.whatsapp)}" target="_blank" rel="noopener">Chamar a loja no WhatsApp</a>` : '', p.mapa ? `<a class="bt claro" data-ev="mapa" href="${esc(p.mapa)}" target="_blank" rel="noopener">Como chegar</a>` : ''].join('');
+          return `<section class="pq-anuncio"><div class="pa-txt"><small>Anúncio · ${esc(p.selo || 'Parceiro Toca Pet')}</small><b>${esc(p.frase || p.chamada || p.nome)}</b><span>${stHorario(p.horarios)}${p.bairro ? (temHorario(p.horarios) ? ' · ' : '') + esc(p.bairro) : ''}</span></div>${acoes ? `<div class="pa-bts">${acoes}</div>` : ''}</section>`; })()}
+        ${Number(p.patinhas_visita) > 0 ? `<section class="pq-patinhas"><span aria-hidden="true">🐾</span><div><b>Ganhe ${Number(p.patinhas_visita)} patinhas visitando a loja</b><span>No balcão tem o QR da Toca Pet: leia com o celular, com a sua conta aberta. Vale uma vez por mês em cada loja parceira.</span>${S.token ? '' : '<a class="bt peq laranja" href="#/criar">Criar minha conta</a>'}</div></section>` : ''}
+        ${hist.length && !oc.has('historia') ? `<section class="pq-hist"><h2>A história</h2>${hist.map((t) => `<p>${esc(t)}</p>`).join('')}</section>` : ''}
+        ${(p.servicos || []).length && !oc.has('servicos') ? `<section class="pq-serv"><h2>O que tem lá</h2><ul>${p.servicos.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></section>` : ''}
+        ${fotos.length && !oc.has('fotos') ? `<section class="pq-fotos"><h2>Fotos</h2><div class="pq-galeria">${fotos.map((u, i) => `<button type="button" class="pq-ft" data-foto="${i}" aria-label="Abrir a foto ${i + 1}"><img src="${esc(u)}" alt="Foto ${i + 1} de ${esc(p.nome)}" loading="lazy" decoding="async"></button>`).join('')}</div></section>` : ''}
+        ${(p.endereco || p.horario || p.telefone || temHorario(p.horarios)) && !oc.has('endereco') ? `<section class="pq-onde"><h2>Onde fica</h2><div class="pq-onde-in">
+          ${p.endereco ? `<p>${ICP.mapa}<span>${esc(p.endereco)}</span></p>` : ''}${temHorario(p.horarios) ? `<div class="pq-horas">🕘<ul>${[['Seg a sex', p.horarios.semana], ['Sábado', p.horarios.sabado], ['Domingo', p.horarios.domingo]].map(([d, x]) => `<li><span>${d}</span><b>${x ? `${esc(x.abre)} às ${esc(x.fecha)}` : 'Fechado'}</b></li>`).join('')}</ul></div>` : p.horario ? `<p>🕘<span>${esc(p.horario)}</span></p>` : ''}${p.telefone ? `<p>${ICP.telefone}<span>${esc(p.telefone)}</span></p>` : ''}
+          <div class="pq-onde-bts">${p.mapa ? `<a class="bt laranja" data-ev="mapa" href="${esc(p.mapa)}" target="_blank" rel="noopener">Abrir no Google Maps</a>` : ''}${p.whatsapp ? `<a class="bt claro" data-ev="whatsapp" href="${esc(p.whatsapp)}" target="_blank" rel="noopener">Chamar no WhatsApp</a>` : ''}</div></div></section>` : ''}
+        ${previa ? '' : `<p class="pq-fim"><a class="bt claro" href="#/parceiros">‹ Ver todos os parceiros</a> <a class="bt claro" href="#/seja-parceiro">${esc(nomeAba('seja'))}</a></p>`}
+      </div>
+      ${p.whatsapp || p.mapa ? `<div class="pq-fixo" aria-label="Contato da loja">${p.whatsapp ? `<a class="pq-fx-zap" data-ev="whatsapp" href="${esc(p.whatsapp)}" target="_blank" rel="noopener">${ICP.whatsapp}<span>WhatsApp</span></a>` : ''}${p.mapa ? `<a data-ev="mapa" href="${esc(p.mapa)}" target="_blank" rel="noopener">${ICP.mapa}<span>Como chegar</span></a>` : ''}</div>` : ''}
+    </article>`;
+  }
+  function ligarParceiro(app, p, previa) {
+    const fotos = (p.fotos || []).map(urlFoto).filter(Boolean);
+    const ev = (tipo) => { if (previa) return; try { fetch(API + '/publico/parceiros/' + encodeURIComponent(p.slug) + '/evento', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo }) }).catch(() => {}); } catch (e) { /* ok */ } };
+    if (!previa) { try { const k = 'pet_pv_' + p.slug; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); ev('visita'); } } catch (e) { ev('visita'); } }
+    app.onclick = async (e) => {
+      const a = e.target.closest('[data-ev]'); if (a) ev(a.dataset.ev);
+      if (e.target.closest('[data-compartilhar]')) { const u = location.href; try { if (navigator.share) await navigator.share({ title: p.nome, text: p.chamada || p.nome, url: u }); else { await navigator.clipboard.writeText(u); toast('Link copiado ✅'); } } catch (er) { /* cancelou */ } return; }
+      const f = e.target.closest('[data-foto]'); if (f) visorFotos(fotos, Number(f.dataset.foto), p.nome);
+    };
+  }
+  function visorFotos(l, i, nome) {
+    const d = document.createElement('div'); d.className = 'modal-fundo pq-visor'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Fotos de ' + nome);
+    const mostra = () => { d.innerHTML = `<button type="button" class="vz-x" aria-label="Fechar">✕</button>${l.length > 1 ? '<button type="button" class="vz-seta vz-ant" aria-label="Foto anterior">‹</button><button type="button" class="vz-seta vz-prox" aria-label="Próxima foto">›</button>' : ''}<img src="${esc(l[i])}" alt="Foto ${i + 1} de ${esc(nome)}"><small>${i + 1} de ${l.length}</small>`; };
+    const fecha = () => { d.remove(); document.removeEventListener('keydown', tecla); };
+    const vai = (n) => { i = (i + n + l.length) % l.length; mostra(); };
+    const tecla = (e) => { if (e.key === 'Escape') fecha(); else if (e.key === 'ArrowRight') vai(1); else if (e.key === 'ArrowLeft') vai(-1); };
+    d.onclick = (e) => { if (e.target.closest('.vz-prox')) return vai(1); if (e.target.closest('.vz-ant')) return vai(-1); if (e.target === d || e.target.closest('.vz-x')) fecha(); };
+    let x0 = null; d.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true }); d.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) vai(dx < 0 ? 1 : -1); x0 = null; });
+    document.addEventListener('keydown', tecla); mostra(); document.body.appendChild(d); const x = d.querySelector('.vz-x'); if (x) x.focus();
+  }
+  async function visitaParceiro() {
+    let v = null; try { v = JSON.parse(localStorage.getItem('pet_visita_parc') || 'null'); } catch (e) { v = null; }
+    if (!v || Date.now() - v.em > 6 * 3600e3) { try { localStorage.removeItem('pet_visita_parc'); } catch (e) { /* ok */ } return; }
+    if (!S.token) return;   // entra/cria a conta e ganha depois
+    try { const r = await api('POST', '/cliente/parceiro-visita', { o: v.o }); localStorage.removeItem('pet_visita_parc');
+      if (r.ganhou) toast(`🐾 Você ganhou ${r.ganhou} patinhas pela visita à ${r.loja}!`, 6000); else if (r.ja && r.loja) toast(`🐾 As patinhas da ${r.loja} deste mês já estão na sua conta.`, 5000); } catch (e) { /* tenta na próxima */ }
+  }
+  async function telaParceiro(app, slug) {
+    const p = await api('GET', '/publico/parceiros/' + encodeURIComponent(slug));
+    document.title = p.nome + ' · Parceiro ' + (S.tituloPadrao || 'Toca Pet');
+    app.innerHTML = paginaParceiro(p, false); ligarParceiro(app, p, false);
+  }
+  // prévia do painel: o rascunho chega por mensagem e a tela se redesenha na hora
+  function telaParceiroPrevia(app) {
+    document.body.classList.add('modo-previa'); app.innerHTML = `<div class="vazio">${Ilustra.pata}<p>Preparando a prévia…</p></div>`;
+    if (window.__previaParc) return; window.__previaParc = true;
+    window.addEventListener('message', (e) => {
+      const m = e.data; if (!m || m.tipo !== 'pet-previa-parceiro' || !m.dados || e.source !== window.parent) return;
+      if (!/^#\/parceiros\/previa/.test(location.hash)) return;
+      const p = m.dados; const a = $('#app'); const y = window.scrollY;
+      if (m.modo === 'capa') a.innerHTML = `<div class="parc-previa-capas"><div class="gq-grade um">${capaParceiro(p, 0)}</div><p class="vz-leg">Assim fica a capa na aba Parceiros</p><div class="fx-capas so">${capaParceiro(p, 0, true)}</div><p class="vz-leg">e na faixa da página inicial</p></div>`;
+      else { a.innerHTML = paginaParceiro(p, true); ligarParceiro(a, p, true); }
+      if (m.manterRolagem) window.scrollTo(0, y);
+    });
+    try { window.parent.postMessage({ tipo: 'pet-previa-pronta' }, '*'); } catch (e) { /* ok */ }
+  }
+
   async function rotear() {
     if (!S.site) return;   // (v5.6) o site ainda está carregando: o iniciar() abre a tela certa quando chegar
     const app = $('#app'); $('#topo').classList.remove('aberto'); app.onclick = null;
@@ -1634,6 +1852,10 @@
     if (partes[0] === 'recibo') { await telaRecibo(app, partes[1]); window.scrollTo(0, 0); return; }
     if (S.tituloPadrao && partes[0] !== 'equipe') document.title = S.tituloPadrao;
     if (partes[0] === 'equipe' && partes[1]) { app.innerHTML = carregando(); window.scrollTo(0, 0); try { await telaPessoa(app, partes[1]); } catch (e) { app.innerHTML = `<div class="area"><div class="cartao vazio">${Ilustra.gato}<p>${esc(e.message)}</p><a class="bt claro" href="#/quem-somos">Ver quem somos</a></div></div>`; } return; }
+    if (partes[0] === 'parceiros' && partes[1] === 'previa') { telaParceiroPrevia(app); return; }
+    document.body.classList.remove('modo-previa');
+    if (partes[0] === 'seja-parceiro') { app.innerHTML = carregando(); window.scrollTo(0, 0); try { await telaSejaParceiro(app); } catch (e) { erroNa(app, e); } return; }
+    if (partes[0] === 'parceiros') { app.innerHTML = carregando(); window.scrollTo(0, 0); try { if (partes[1]) await telaParceiro(app, partes[1]); else await telaParceiros(app); } catch (e) { erroNa(app, e); } window.scrollTo(0, 0); return; }
     if (partes[0] === 'quem-somos') { app.innerHTML = telaQuemSomos(); window.scrollTo(0, 0); return; }
     if (partes[0] === 'quanto-custa' || partes[0] === 'precos') { app.innerHTML = `<div class="entra">${telaQuantoCusta()}</div>`; ligarInicio(); window.scrollTo(0, 0); return; }
     if (partes[0] === 'como-funciona') { app.innerHTML = `<div class="entra">${telaComoFunciona()}</div>`; ligarInicio(); window.scrollTo(0, 0); return; }
@@ -1692,9 +1914,12 @@
     try { S.site = prepararSite(await api('GET', '/publico/site')); siteEm = Date.now(); }
     catch (e) { $('#app').innerHTML = `<div class="manutencao">${Ilustra.cao}<h1>Não conseguimos carregar</h1><p>${esc(e.message)}</p><button class="bt" onclick="location.reload()">Tentar de novo</button></div>`; return; }
     aplicarTema(); aplicarAnimacoes(); montarMenu(); rotear();
+    carregarParceiros().then(() => { montarMenu(); preencherAncora(); }).catch(() => {});   // (v5.7)
     try { if (!sessionStorage.getItem('pet_v')) { sessionStorage.setItem('pet_v', '1'); api('POST', '/publico/visita').catch(() => {}); } } catch (e) {}
     // (v5.2) veio por um QR de condomínio, pet shop ou flyer (?o=CODIGO): conta uma vez por aparelho e guarda para o cadastro
-    try { const o = String(new URLSearchParams(location.search).get('o') || '').toUpperCase(); if (/^[A-Z0-9]{4,10}$/.test(o) && localStorage.getItem('pet_origem') !== o) { localStorage.setItem('pet_origem', o); api('POST', '/publico/origem', { codigo: o }).catch(() => {}); } } catch (e) {}
+    try { const o = String(new URLSearchParams(location.search).get('o') || '').toUpperCase(); if (/^[A-Z0-9]{4,10}$/.test(o) && localStorage.getItem('pet_origem') !== o) { localStorage.setItem('pet_origem', o); api('POST', '/publico/origem', { codigo: o }).catch(() => {}); }
+      // (v5.7) 🐾 leu o QR no balcão de um pet shop parceiro: quem tem conta ganha patinhas pela visita (guarda para depois de entrar)
+      if (/^[A-Z0-9]{4,10}$/.test(o)) { localStorage.setItem('pet_visita_parc', JSON.stringify({ o, em: Date.now() })); visitaParceiro(); } } catch (e) {}
     if (S.token) carregarEu().catch(() => {});
   })();
 })();

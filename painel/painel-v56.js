@@ -10,7 +10,7 @@
     ['Dia a dia', ['inicio', 'pedidos', 'visitas', 'agenda', 'escala', 'diario', 'ponto', 'aovivo', 'mapa']],
     ['Clientes', ['clientes', 'conversas', 'avisos', 'captacao', 'avaliacoes', 'espera', 'patinhas', 'termos']],
     ['Dinheiro', ['financeiro', 'valores', 'contratos', 'planos', 'loja']],
-    ['Site', ['site', 'galeria', 'prints', 'bairros', 'letreiro', 'qrcode']],
+    ['Site', ['site', 'vitrine', 'galeria', 'prints', 'bairros', 'letreiro', 'qrcode']],
     ['Equipe', ['equipe', 'meuperfil', 'rotinas', 'rodrigues']],
     ['Sistema', ['config', 'senhas', 'auditoria']]
   ];
@@ -36,7 +36,9 @@
   }
   function aplicar() {
     if (!Array.isArray(P.MENU) || !P.MENU.length) return null;
-    const o = montar(layout()); const ordem = o.barra.concat(...o.grupos.map((g) => g.itens));
+    const L = layout(); const nomes = (L && L.nomes) || {};
+    for (const m of P.MENU) { if (m.n0 == null) m.n0 = m.n; m.n = String(nomes[m.k] || '').trim() || m.n0; }   // nomes das abas que o administrador trocou
+    const o = montar(L); const ordem = o.barra.concat(...o.grupos.map((g) => g.itens));
     for (const m of P.MENU) m.base = o.barra.includes(m);
     P.MENU.sort((a, b) => ordem.indexOf(a) - ordem.indexOf(b)); return o;
   }
@@ -49,11 +51,16 @@
   const desenharOrig = P.desenharMenus;
   if (desenharOrig) P.desenharMenus = function () {
     const o = aplicar(); const r = desenharOrig.apply(this, arguments); buscarServidor();
+    // (v5.7) outra parte do painel pode ter trocado a lista: os nomes trocados valem na barra de baixo também
+    { const L = layout(); const nomes = (L && L.nomes) || {};
+      for (const m of (P.MENU || [])) { if (m.n0 == null) m.n0 = m.n; m.n = String(nomes[m.k] || '').trim() || m.n0; }
+      document.querySelectorAll('#base [data-ir]').forEach((b) => { const m = (P.MENU || []).find((x) => x.k === b.dataset.ir); if (!m) return; const t = [...b.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); if (t) t.textContent = m.n; }); }
     const lado = document.getElementById('lado'); if (!lado || !o) return r;
     const atual = (location.hash.slice(2).split('/')[0]) || 'inicio';
     const bt = (m) => `<button data-ir="${m.k}" class="${m.k === atual ? 'ativo' : ''}"><span class="ic">${P.ICO[m.i] || ''}</span>${esc(m.n)}${bol(cnt(m))}</button>`;
     lado.innerHTML = `<small class="lado-grupo">Principais</small>${o.barra.map(bt).join('')}`
       + o.grupos.filter((g) => g.itens.some((m) => !m.base)).map((g) => `<small class="lado-grupo">${esc(g.n)}</small>${g.itens.filter((m) => !m.base).map(bt).join('')}`).join('')
+      + `<button data-ir="organizar" class="lado-org${atual === 'organizar' ? ' ativo' : ''}"><span class="ic" aria-hidden="true">↕️</span>Organizar o menu</button>`
       + `<button data-sair style="margin-top:auto"><span class="ic">${P.ICO.sair}</span>Sair</button>`;
     return r;
   };
@@ -79,25 +86,46 @@
       if (sair) sair.before(box); else el.appendChild(box);
       const tt = el.querySelector('.titulo-tela');
       if (tt && !tt.querySelector('.mais-org-bt')) { tt.insertAdjacentHTML('beforeend', '<button type="button" class="bt peq claro mais-org-bt" data-organizar>↕️ Organizar</button>'); tt.classList.add('com-acao'); }
-      const b = el.querySelector('[data-organizar]'); if (b) b.onclick = () => organizar(el);
+      const b = el.querySelector('[data-organizar]'); if (b) b.onclick = () => { location.hash = '#/organizar'; };
     };
     P.telas.mais.titulo = maisOrig.titulo;
+  }
+
+  // ---------------- tela Organizar (#/organizar): funciona no celular, no tablet e no computador
+  P.telas.organizar = async function (el) {
+    el.innerHTML = `<div class="titulo-tela"><h1>↕️ Organizar o menu</h1></div><div class="org-raiz"></div>`;
+    if (!P.MENU || !P.MENU.length) return; organizar(el.querySelector('.org-raiz'));
+    if (P.eu && P.eu.papel === 'dono' && !P.eu.perfil_restrito && !(P.perfilId && P.perfilId())) abasSite(el.querySelector('.org-raiz'));
+  };
+  P.telas.organizar.titulo = 'Organizar o menu';
+  // nomes das abas do SITE (menu de cima do site dos clientes)
+  async function abasSite(raiz) {
+    const box = document.createElement('section'); box.className = 'cartao org-site'; raiz.appendChild(box);
+    let d; try { d = await P.api('GET', '/admin/site-abas'); } catch (e) { box.innerHTML = `<p class="msg">${esc(e.message)}</p>`; return; }
+    const NOMES = { area: 'Minha área (cliente com conta)', quanto: 'Quanto custa', como: 'Como funciona', parceiros: 'Parceiros (no menu)', parceiros_titulo: 'Título da página de parceiros', quem: 'Quem somos', bairros: 'Bairros' };
+    box.innerHTML = `<h2>🌐 Nomes das abas do site</h2><p class="sub">O que aparece no menu do site dos clientes. Deixe em branco para usar o nome padrão.</p>
+      <div class="org-site-grade">${Object.keys(d.padrao).map((k) => `<label class="campo"><span>${esc(NOMES[k] || k)}</span><input type="text" maxlength="30" data-aba-site="${k}" value="${esc(d.nomes[k] || '')}" placeholder="${esc(d.padrao[k])}"></label>`).join('')}</div>
+      <button type="button" class="bt laranja" data-salvar-abas-site>Salvar nomes do site</button><div class="msg" id="org-site-msg"></div>`;
+    box.querySelector('[data-salvar-abas-site]').onclick = async (ev) => {
+      const nomes = {}; box.querySelectorAll('[data-aba-site]').forEach((i) => { nomes[i.dataset.abaSite] = i.value.trim(); });
+      ev.target.disabled = true; try { await P.api('PUT', '/admin/site-abas', { nomes }); P.toast('Nomes das abas do site salvos ✅'); } catch (e) { P.toast(e.message); } ev.target.disabled = false;
+    };
   }
 
   // ---------------- modo Organizar (arrastar ou setas)
   function organizar(el) {
     const o = montar(layout());
-    const E = { barra: o.barra.map((m) => m.k), grupos: o.grupos.map((g) => ({ n: g.n, itens: g.itens.map((m) => m.k) })) };
+    const E = { barra: o.barra.map((m) => m.k), grupos: o.grupos.map((g) => ({ n: g.n, itens: g.itens.map((m) => m.k) })), nomes: { ...((layout() || {}).nomes || {}) } };
     const por = {}; for (const m of P.MENU) por[m.k] = m;
     const sair = [...el.querySelectorAll('.mais-grade')].find((g) => g.querySelector('[data-sair]'));
     el.querySelectorAll('.mais-grupos, .mais-grupo').forEach((s) => s.remove()); if (sair) sair.style.display = 'none';
     const bt0 = el.querySelector('[data-organizar]'); if (bt0) bt0.hidden = true;
     let box = el.querySelector('.org'); if (!box) { box = document.createElement('div'); box.className = 'org'; if (sair) sair.before(box); else el.appendChild(box); }
     const listas = () => [E.barra, ...E.grupos.map((g) => g.itens)];
-    const linha = (k) => { const m = por[k]; if (!m) return ''; return `<div class="org-item" data-k="${esc(k)}"><span class="org-mao" aria-hidden="true" title="Arraste">⠿</span><span class="ic" style="background:${m.cor || '#F3E6D3'}">${P.ICO[m.i] || ''}</span><b>${esc(m.n)}</b>
+    const linha = (k) => { const m = por[k]; if (!m) return ''; return `<div class="org-item" data-k="${esc(k)}"><span class="org-mao" aria-hidden="true" title="Arraste">⠿</span><span class="ic" style="background:${m.cor || '#F3E6D3'}">${P.ICO[m.i] || ''}</span><input class="org-nome-item" type="text" maxlength="24" data-renomear="${esc(k)}" value="${esc(E.nomes[k] || m.n0 || m.n)}" placeholder="${esc(m.n0 || m.n)}" aria-label="Nome da aba ${esc(m.n0 || m.n)}">
       <button type="button" class="org-seta" data-sobe aria-label="Subir ${esc(m.n)}">↑</button><button type="button" class="org-seta" data-desce aria-label="Descer ${esc(m.n)}">↓</button></div>`; };
     const desenhar = () => {
-      box.innerHTML = `<div class="cartao org-dica"><b>↕️ Organize do seu jeito</b><span>Arraste pelo <b>⠿</b> ou use as setas ↑ ↓. Dá para levar um item de um grupo para outro, mudar o que fica na <b>barra de baixo</b> (até ${MAX_BARRA}) e renomear os grupos.</span></div>
+      box.innerHTML = `<div class="cartao org-dica"><b>↕️ Organize do seu jeito</b><span>Arraste pelo <b>⠿</b> ou use as setas ↑ ↓. Dá para levar um item de um grupo para outro, mudar o que fica na <b>barra de baixo</b> (até ${MAX_BARRA}) e <b>trocar o nome de qualquer aba ou grupo</b>: é só tocar no nome e escrever.</span></div>
         <section class="org-g org-barra"><div class="org-cab"><b>⬇️ Barra de baixo</b><small>${E.barra.length} de ${MAX_BARRA}</small></div><div class="org-lista" data-lista="0">${E.barra.map(linha).join('')}</div></section>
         ${E.grupos.map((g, i) => `<section class="org-g" data-g="${i}"><div class="org-cab"><input class="org-nome" data-nome="${i}" value="${esc(g.n)}" maxlength="30" aria-label="Nome do grupo">
           <button type="button" class="org-seta" data-gsobe="${i}" aria-label="Subir o grupo" ${i ? '' : 'disabled'}>↑</button><button type="button" class="org-seta" data-gdesce="${i}" aria-label="Descer o grupo" ${i < E.grupos.length - 1 ? '' : 'disabled'}>↓</button>
@@ -107,7 +135,8 @@
         <div class="org-acoes"><button type="button" class="bt laranja cheio" data-org-salvar>✅ Pronto, salvar</button><button type="button" class="bt claro" data-org-cancelar>Cancelar</button>
           <button type="button" class="bt claro" data-org-padrao>↺ Voltar à ordem recomendada</button></div><div class="msg" id="org-msg"></div>`;
     };
-    const lerNomes = () => box.querySelectorAll('[data-nome]').forEach((i) => { const g = E.grupos[Number(i.dataset.nome)]; if (g) g.n = i.value.trim().slice(0, 30) || 'Grupo'; });
+    const lerNomes = () => { box.querySelectorAll('[data-nome]').forEach((i) => { const g = E.grupos[Number(i.dataset.nome)]; if (g) g.n = i.value.trim().slice(0, 30) || 'Grupo'; });
+      box.querySelectorAll('[data-renomear]').forEach((i) => { const k = i.dataset.renomear; const m = por[k]; const v = i.value.trim().slice(0, 24); if (!v || (m && v === (m.n0 || m.n))) delete E.nomes[k]; else E.nomes[k] = v; }); };
     const mover = (k, dir) => {
       lerNomes(); const ls = listas(); const j = ls.findIndex((l) => l.includes(k)); if (j < 0) return; const l = ls[j]; const i = l.indexOf(k);
       if (dir < 0 && i > 0) { l.splice(i, 1); l.splice(i - 1, 0, k); }
@@ -127,9 +156,9 @@
       if (t.dataset.gdesce != null) { const i = Number(t.dataset.gdesce); if (i < E.grupos.length - 1) { const [g] = E.grupos.splice(i, 1); E.grupos.splice(i + 1, 0, g); } return desenhar(); }
       if (t.dataset.gtira != null) { E.grupos.splice(Number(t.dataset.gtira), 1); return desenhar(); }
       if (t.dataset.gnovo != null) { if (E.grupos.length >= 12) return P.toast('No máximo 12 grupos.'); E.grupos.push({ n: 'Novo grupo', itens: [] }); desenhar(); const i = box.querySelector(`[data-nome="${E.grupos.length - 1}"]`); if (i) { i.focus(); i.select(); } return; }
-      if (t.dataset.orgCancelar != null) return P.rotear();
+      if (t.dataset.orgCancelar != null) { location.hash = '#/mais'; return; }
       if (t.dataset.orgPadrao != null) { if (!confirm('Voltar o menu para a ordem recomendada?')) return; await salvar(null); return; }
-      if (t.dataset.orgSalvar != null) { const L = { barra: E.barra.slice(), grupos: E.grupos.filter((g) => g.itens.length || g.n !== 'Novo grupo').map((g) => ({ n: g.n, itens: g.itens.slice() })) }; await salvar(L); }
+      if (t.dataset.orgSalvar != null) { const L = { barra: E.barra.slice(), grupos: E.grupos.filter((g) => g.itens.length || g.n !== 'Novo grupo').map((g) => ({ n: g.n, itens: g.itens.slice() })), nomes: { ...E.nomes } }; await salvar(L); }
     };
     async function salvar(L) {
       const k = chave(); const m = box.querySelector('#org-msg'); const b = box.querySelector('[data-org-salvar]'); if (b) b.disabled = true;
@@ -170,7 +199,8 @@
   const ordenarAtalhos = (raiz) => {
     const l = raiz.querySelector('.nf-fila .nf-atalho') && raiz.querySelector('.nf-atalho').parentNode; if (!l || l.dataset.ord === '1') return;
     const ordem = (P.MENU || []).map((m) => m.k); const pos = (b) => { const i = ordem.indexOf(b.dataset.nfIr); return i < 0 ? 999 : i; };
-    [...l.querySelectorAll('.nf-atalho')].sort((a, b) => pos(a) - pos(b)).forEach((b) => l.appendChild(b)); l.dataset.ord = '1';
+    const por = {}; for (const m of (P.MENU || [])) por[m.k] = m;
+    [...l.querySelectorAll('.nf-atalho')].sort((a, b) => pos(a) - pos(b)).forEach((b) => { const m = por[b.dataset.nfIr]; const t = b.querySelector('b'); if (m && t && m.n0 && m.n !== m.n0) t.textContent = m.n; l.appendChild(b); }); l.dataset.ord = '1';
   };
   try { new MutationObserver(() => { const t = document.getElementById('tela'); if (t && t.querySelector('.nf-atalho')) ordenarAtalhos(t); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) { /* navegador antigo */ }
 })();
