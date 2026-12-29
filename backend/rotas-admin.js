@@ -112,7 +112,8 @@ module.exports = function (c) {
       (SELECT COUNT(*) FROM loja_pedidos WHERE status IN ('pago','separando')) AS loja,
       (SELECT COUNT(*) FROM contratos WHERE status='em_analise') AS pedidos,
       (SELECT COUNT(*) FROM ponte_solicitacoes WHERE NOT visto) AS rodrigues`, [hoje()]);
-    try { r.parcerias = (await db.get("SELECT COUNT(*)::int AS n FROM parceiros WHERE pedido_site IS NOT NULL AND status='novo'")).n; } catch (e) { r.parcerias = 0; }   // (v5.7) pet shops que pediram parceria pelo site
+    try { r.parcerias = (await db.get("SELECT COUNT(*)::int AS n FROM parceiros WHERE pedido_site IS NOT NULL AND status='novo'")).n; } catch (e) { r.parcerias = 0; }
+    r.flow = 0; if (req.usuario && req.usuario.papel === 'dono') { try { r.flow = (await db.get("SELECT COUNT(*)::int AS n FROM flow_pedidos WHERE status='pendente'")).n; } catch (e) {} }   // (v5.8) 📺 Flow IPTV: pedidos esperando (só o administrador)   // (v5.7) pet shops que pediram parceria pelo site
     // (v4) pedidos esperando em cada perfil (a bolinha no avatar do perfil)
     const por = await db.all("SELECT x.id, COUNT(*)::int AS n FROM contratos k, LATERAL (VALUES (k.cuidador_id), (k.cuidador2_id)) AS x(id) WHERE k.status='em_analise' AND x.id IS NOT NULL GROUP BY x.id");
     const hojePor = await db.all("SELECT x.id, COUNT(*)::int AS n FROM visitas v, LATERAL (VALUES (v.cuidador_id), (v.cuidador2_id)) AS x(id) WHERE v.data=? AND v.status IN ('agendada','em_andamento') AND x.id IS NOT NULL GROUP BY x.id", [hoje()]);

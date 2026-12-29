@@ -1,0 +1,294 @@
+// Flow Connection — app do cliente (o mesmo código roda no site e no APK). Mesma conta nos dois.
+(function () {
+  'use strict';
+  const API = (window.FLOW_CFG && window.FLOW_CFG.API_BASE) || '/api';
+  const $ = (s, r) => (r || document).querySelector(s);
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const brl = (n) => 'R$ ' + Number(n || 0).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
+  const quando = (d) => { if (!d) return ''; const x = new Date(d); return x.toLocaleDateString('pt-BR') + ' ' + x.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+  const mesesTxt = (n) => { n = Number(n); const a = Math.floor(n / 12), m = n % 12; return [a ? `${a} ${a > 1 ? 'anos' : 'ano'}` : '', m ? `${m} ${m > 1 ? 'meses' : 'mês'}` : ''].filter(Boolean).join(' e '); };
+  const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+  const S = { token: ls.get('flow_token'), cfg: null, eu: null, pix: null };
+  const nativo = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const SITE = String((window.FLOW_CFG && window.FLOW_CFG.SITE_URL) || (/^https?:$/.test(location.protocol) && !/localhost/.test(location.host) ? location.origin : 'https://flow-connection.pages.dev')).replace(/\/+$/, '');   // link de indicação
+
+  // indicação por link (?ind=CODIGO) fica guardada até criar a conta
+  (function () { const m = /[?&]ind=([A-Za-z0-9-]{3,20})/.exec(location.search + location.hash); if (m) ls.set('flow_ind', m[1].toUpperCase()); })();
+  (function () { const m = /[?&]u=([A-Za-z0-9._-]{2,40})/.exec(location.search + location.hash); if (m) ls.set('flow_u', m[1]); })();   // convite do pré-cadastro: já vem com o usuário
+
+  async function api(caminho, opc) {
+    opc = opc || {}; const h = { 'Content-Type': 'application/json' }; if (S.token) h.Authorization = 'Bearer ' + S.token;
+    let r; try { r = await fetch(API + caminho, { method: opc.method || (opc.body ? 'POST' : 'GET'), headers: h, body: opc.body ? JSON.stringify(opc.body) : undefined }); }
+    catch (e) { throw new Error('Sem internet ou o servidor está acordando. Tente de novo em alguns segundos.'); }
+    let j = {}; try { j = await r.json(); } catch (e) {}
+    if (r.status === 401 && S.token) { sair(true); throw new Error(j.erro || 'Entre de novo.'); }
+    if (!r.ok) throw new Error(j.erro || 'Não deu certo. Tente de novo.');
+    return j;
+  }
+  let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 3200); }
+  async function copiar(t, aviso) { try { await navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (x) {} a.remove(); } toast(aviso || 'Copiado!'); }
+  async function compartilhar(texto, titulo) { if (navigator.share) { try { await navigator.share({ title: titulo || 'Flow Connection', text: texto }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } copiar(texto, 'Copiado! Agora é só colar.'); }
+  const zap = (texto) => 'https://wa.me/?text=' + encodeURIComponent(texto);
+  const img = (id) => (id ? API + '/arquivos/' + id : '');
+  const marca = () => (S.cfg && S.cfg.marca) || 'Flow Connection';
+
+  // mascote: a imagem do ET enviada no painel; enquanto não houver, um ET desenhado
+  const ET_SVG_ANTIGO = (cls) => `<svg class="alien ${cls || ''}" viewBox="0 0 200 230" aria-hidden="true"><defs><linearGradient id="etg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C79BFF"/><stop offset="1" stop-color="#7B46F0"/></linearGradient></defs>
+    <path d="M70 52 52 14M130 52l18-38" stroke="#9D6BFF" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="12" r="10" fill="#FFE08A"/><circle cx="150" cy="12" r="10" fill="#FFE08A"/>
+    <ellipse cx="100" cy="100" rx="70" ry="64" fill="url(#etg)"/><ellipse cx="72" cy="98" rx="20" ry="25" fill="#160B30" transform="rotate(-14 72 98)"/><ellipse cx="128" cy="98" rx="20" ry="25" fill="#160B30" transform="rotate(14 128 98)"/>
+    <circle cx="78" cy="90" r="6" fill="#fff"/><circle cx="134" cy="90" r="6" fill="#fff"/><path d="M84 132q16 12 32 0" stroke="#160B30" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <path d="M52 160q48 -18 96 0l10 70H42z" fill="#0F0A1C"/><text x="100" y="205" font-family="DM,sans-serif" font-weight="700" font-size="22" fill="#fff" text-anchor="middle" letter-spacing="2">FLOW</text></svg>`;
+  const mascote = (cls) => `<img class="et ${cls || ''}" src="${esc(S.cfg && S.cfg.personagem ? img(S.cfg.personagem) : 'et-flow.webp')}" alt="ET da Flow">`;
+  const logoSrc = () => (S.cfg && S.cfg.logo ? img(S.cfg.logo) : 'logo-flow.webp');
+  const logo = () => `<img class="logo-flow" src="${esc(logoSrc())}" alt="${esc(marca())}">`;
+  // faixa animada com o que tem na Flow (filmes, séries, futebol, canais ao vivo, +18…)
+  const faixa = () => { const l = (S.cfg && S.cfg.vitrine) || []; if (!l.length) return ''; const it = l.map((x) => `<span>${esc(x)}</span>`).join('');
+    return `<div class="faixa" aria-label="O que tem na Flow: ${esc(l.join(', '))}"><div class="faixa-trilho" aria-hidden="true">${it}${it}</div></div>`; };
+
+  function sair(silencio) { S.token = null; S.eu = null; ls.set('flow_token', null); if (!silencio) toast('Você saiu da conta.'); location.hash = '#/'; }
+  function entrarCom(t) { S.token = t; ls.set('flow_token', t); }
+
+  const RT = {};
+  async function rotear() {
+    const [rota, arg] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
+    const livres = ['', 'entrar', 'criar', 'esqueci', 'teste'];
+    if (!S.token && !livres.includes(rota || '')) { location.hash = '#/'; return; }
+    if (S.token && !S.eu) { try { S.eu = await api('/flow/eu'); avisosLocais(); } catch (e) { if (!S.token) return; return erroTela(e.message); } }
+    if (S.token && S.eu && (rota === '' || rota === 'entrar' || rota === 'criar')) { if (!S.eu.usuario && !S.eu.sem_conta) return (location.hash = '#/ligar'); }
+    const f = RT[S.token ? (rota || 'inicio') : (rota || 'boas')] || RT[S.token ? 'inicio' : 'boas'];
+    desenharNav(S.token ? rota || 'inicio' : null); window.scrollTo(0, 0);
+    try { await f(arg); } catch (e) { erroTela(e.message); }
+  }
+  const app = () => $('#app');
+  function erroTela(m) { app().innerHTML = `<div class="pilha" style="padding-top:40px"><h2>Ops!</h2><p class="sub">${esc(m)}</p><button class="bt" id="denovo">Tentar de novo</button></div>`; $('#denovo').onclick = () => { S.eu = null; rotear(); }; }
+  function desenharNav(at) {
+    const n = $('#nav'); if (!at) { n.hidden = true; return; } n.hidden = false; const nl = (S.eu && S.eu.mensagens || []).filter((x) => !x.lida).length;
+    const it = [['inicio', '🏠', 'Início'], ['renovar', '🔄', 'Renovar'], ['indique', '🎁', 'Indique'], ['mensagens', '💬', 'Mensagens', nl], ['conta', '👤', 'Conta']];
+    n.innerHTML = it.map(([r, i, t, b]) => `<a href="#/${r}" class="${r === 'indique' ? 'ind ' : ''}${at === r ? 'on' : ''}"><i>${i}</i>${t}${b ? `<span class="bol">${b}</span>` : ''}</a>`).join('');
+  }
+  const topo = (titulo, voltar) => `<div class="topo">${voltar ? `<button class="voltar" onclick="history.length>1?history.back():location.hash='#/'">‹ Voltar</button>` : `<div class="marca">${logo()}</div>`}${titulo ? '' : ''}</div>${titulo ? `<h2>${esc(titulo)}</h2>` : ''}`;
+  function form(el, fn) { el.addEventListener('submit', async (ev) => { ev.preventDefault(); const b = el.querySelector('[type=submit]'); const m = el.querySelector('.msg'); if (m) { m.className = 'msg'; m.textContent = ''; } if (b) b.disabled = true; try { await fn(new FormData(el)); } catch (e) { if (m) { m.className = 'msg erro'; m.textContent = e.message; } else toast(e.message); } finally { if (b) b.disabled = false; } }); }
+
+  // ---------------- sem conta
+  RT.boas = async () => {
+    app().innerHTML = `<div class="boas"><div class="logo-grande">${logo()}</div><div class="heroi">${mascote()}</div>${faixa()}
+      <h1>Sua TV, seu vencimento e sua renovação <b>na palma da mão</b>.</h1><p class="sub">Veja quantos dias faltam, renove no Pix e receba o recibo e os dados de acesso aqui mesmo.</p>
+      <a class="bt" href="#/criar">Criar minha conta</a><a class="bt sec" href="#/entrar">Já tenho conta: entrar</a>
+      <div class="linha"><a class="bt sec peq" href="#/teste">🎁 Teste grátis</a>${S.cfg.contato ? `<a class="bt sec peq" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Falar com a Flow</a>` : ''}</div></div>`;
+  };
+  RT.criar = async () => {
+    const ind = ls.get('flow_ind') || '';
+    app().innerHTML = `<div class="pilha">${topo('Criar conta', true)}<p class="sub">Leva 30 segundos. Use o seu WhatsApp de verdade: é por ele que a Flow fala com você.</p>
+      <form id="f" class="pilha" autocomplete="on"><label class="campo"><span>Seu nome</span><input name="nome" required autocomplete="name" maxlength="80"></label>
+      <label class="campo"><span>WhatsApp com DDD</span><input name="whatsapp" required inputmode="tel" autocomplete="tel" placeholder="11 98888-7777"></label>
+      <label class="campo"><span>Crie uma senha para o app</span><input name="senha" type="password" required minlength="6" autocomplete="new-password"></label>
+      <label class="campo"><span>Código de quem indicou (se tiver)</span><input name="indicacao" value="${esc(ind)}" maxlength="20" style="text-transform:uppercase"></label>
+      <p class="msg"></p><button class="bt" type="submit">Criar conta</button></form><p class="sub" style="text-align:center">Já tem conta? <a href="#/entrar">Entrar</a></p></div>`;
+    form($('#f'), async (d) => { const r = await api('/flow/cadastro', { body: Object.fromEntries(d) }); entrarCom(r.token); ls.set('flow_ind', null); S.eu = null; location.hash = '#/ligar'; });
+  };
+  RT.entrar = async () => {
+    app().innerHTML = `<div class="pilha">${topo('Entrar', true)}<div class="logo-grande peq">${logo()}</div>${faixa()}<form id="f" class="pilha"><label class="campo"><span>WhatsApp ou usuário do IPTV</span><input name="login" required autocomplete="username"></label>
+      <label class="campo"><span>Senha do app</span><input name="senha" type="password" required autocomplete="current-password"></label><p class="msg"></p><button class="bt" type="submit">Entrar</button></form>
+      <button class="link" onclick="location.hash='#/esqueci'">Esqueci a senha ou o usuário</button></div>`;
+    form($('#f'), async (d) => { const r = await api('/flow/entrar', { body: Object.fromEntries(d) }); entrarCom(r.token); S.eu = null; location.hash = '#/inicio'; });
+  };
+  RT.esqueci = async () => {
+    app().innerHTML = `<div class="pilha">${topo('Esqueci', true)}<p class="sub">Mande o pedido: a Flow confere e te responde no WhatsApp${S.token ? ' e aqui em Mensagens' : ''}.</p>
+      <form id="f" class="pilha"><div class="opcoes" id="oq">${[['usuario', '📺', 'Esqueci o usuário do IPTV'], ['senha_iptv', '🔑', 'Esqueci a senha do IPTV'], ['senha_app', '📱', 'Esqueci a senha deste app']].map(([v, i, t], k) => `<button type="button" class="opt" data-v="${v}" aria-pressed="${k === 0}"><i>${i}</i><b>${t}</b></button>`).join('')}</div>
+      <label class="campo"><span>Seu nome</span><input name="nome" value="${esc(S.eu ? S.eu.nome : '')}" required></label><label class="campo"><span>WhatsApp da conta</span><input name="whatsapp" inputmode="tel" value="${esc(S.eu ? S.eu.whatsapp : '')}" required></label>
+      <p class="msg"></p><button class="bt" type="submit">Enviar pedido</button></form></div>`;
+    let oq = 'usuario'; $('#oq').onclick = (e) => { const b = e.target.closest('.opt'); if (!b) return; oq = b.dataset.v; $('#oq').querySelectorAll('.opt').forEach((x) => x.setAttribute('aria-pressed', x === b)); };
+    form($('#f'), async (d) => { await api('/flow/esqueci', { body: { ...Object.fromEntries(d), oque: oq } }); app().innerHTML = `<div class="pilha" style="padding-top:30px"><h2>Pedido enviado ✅</h2><p class="sub">A Flow vai conferir e te chamar no WhatsApp.</p><a class="bt" href="#/">Voltar</a></div>`; });
+  };
+  RT.teste = async () => {
+    app().innerHTML = `<div class="pilha">${topo('Teste grátis', true)}<div class="heroi" style="min-height:200px">${mascote()}</div><p class="sub">Peça o seu teste. A Flow libera e te manda os dados no WhatsApp.</p>
+      <form id="f" class="pilha"><label class="campo"><span>Seu nome</span><input name="nome" value="${esc(S.eu ? S.eu.nome : '')}" required></label><label class="campo"><span>WhatsApp</span><input name="whatsapp" inputmode="tel" value="${esc(S.eu ? S.eu.whatsapp : '')}" required></label>
+      <label class="campo"><span>Onde vai assistir?</span><select name="app">${(S.cfg.apps || []).map((a) => `<option>${esc(a)}</option>`).join('')}</select></label><p class="msg"></p><button class="bt" type="submit">Pedir teste grátis</button></form>
+      ${S.cfg.contato ? `<a class="bt sec" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Falar com a Flow agora</a>` : ''}</div>`;
+    form($('#f'), async (d) => { await api('/flow/teste', { body: Object.fromEntries(d) }); app().innerHTML = `<div class="pilha" style="padding-top:30px"><h2>Pedido enviado 🎁</h2><p class="sub">Assim que liberar, a Flow te manda o usuário e a senha.</p><a class="bt" href="#/">Voltar</a></div>`; });
+  };
+
+  // ---------------- ligar a conta do IPTV
+  RT.ligar = async () => {
+    const eu = S.eu;
+    app().innerHTML = `<div class="pilha">${topo('Você já é cliente Flow?', !!eu.usuario)}<div class="opcoes" id="sn"><button class="opt" data-v="sim" aria-pressed="true"><i>✅</i><span><b>Sim, já sou cliente</b><small>Vou ligar o meu usuário do IPTV</small></span></button>
+      <button class="opt" data-v="nao" aria-pressed="false"><i>✨</i><span><b>Ainda não</b><small>Quero testar ou contratar</small></span></button></div>${faixa()}<div id="corpo"></div></div>`;
+    const sim = () => {
+      $('#corpo').innerHTML = `<form id="f" class="pilha"><p class="sub">É o usuário e a senha que você coloca no app da TV.</p><label class="campo"><span>Usuário do IPTV</span><input name="usuario" required autocapitalize="off" autocomplete="off" value="${esc(eu.usuario || ls.get('flow_u') || '')}"></label>
+        <label class="campo"><span>Senha do IPTV</span><input name="senha" required autocapitalize="off" autocomplete="off" value="${esc(eu.senha_iptv || '')}"></label>
+        <label class="campo"><span>Vencimento (se souber)</span><input name="vencimento" type="date" value="${esc(eu.vencimento || '')}"></label>
+        <div class="campo"><span>Onde você assiste? (até 2)</span><div class="apps" id="aps">${(S.cfg.apps || []).map((a) => `<button type="button" class="app" aria-pressed="${(eu.apps || []).includes(a)}" data-a="${esc(a)}"><b>✓</b>${esc(a)}</button>`).join('')}</div></div>
+        <p class="msg"></p><button class="bt" type="submit">Ligar minha conta</button><button type="button" class="link" onclick="location.hash='#/esqueci'">Esqueci o meu usuário</button></form>`;
+      const aps = $('#aps'); aps.onclick = (e) => { const b = e.target.closest('.app'); if (!b) return; const on = b.getAttribute('aria-pressed') === 'true'; if (!on && aps.querySelectorAll('[aria-pressed=true]').length >= 2) return toast('Escolha no máximo 2.'); b.setAttribute('aria-pressed', !on); };
+      form($('#f'), async (d) => { const o = Object.fromEntries(d); o.apps = [...aps.querySelectorAll('[aria-pressed=true]')].map((x) => x.dataset.a); const r = await api('/flow/ligar', { body: o }); S.eu = null;
+        ls.set('flow_u', null); toast(r.reconhecido ? 'Conta reconhecida! ✅' : 'Conta ligada. A Flow vai conferir os seus dados.'); location.hash = '#/inicio'; });
+    };
+    const nao = () => { $('#corpo').innerHTML = `<div class="pilha"><a class="bt" href="#/teste">🎁 Pedir teste grátis</a>${S.cfg.contato ? `<a class="bt sec" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Falar com a Flow para contratar</a>` : ''}<button class="bt sec" id="semc">Continuar sem conta por enquanto</button></div>`;
+      $('#semc').onclick = async () => { await api('/flow/ligar', { body: { sem_conta: true } }); S.eu = null; location.hash = '#/inicio'; }; };
+    $('#sn').onclick = (e) => { const b = e.target.closest('.opt'); if (!b) return; $('#sn').querySelectorAll('.opt').forEach((x) => x.setAttribute('aria-pressed', x === b)); b.dataset.v === 'sim' ? sim() : nao(); };
+    sim();
+  };
+
+  // ---------------- início
+  function estadoDe(d) { if (d == null) return ['cin', 'Sem vencimento']; if (d < 0) return ['ver', 'Expirado']; if (d <= 5) return ['am', 'Vence logo']; return ['ok', 'Ativo']; }
+  RT.inicio = async () => {
+    const eu = S.eu; const d = eu.dias; const [cl, tx] = estadoDe(d); const pend = (eu.pedidos || []).find((p) => p.status === 'pendente');
+    const prop = d == null ? 0 : Math.max(0, Math.min(1, d / 30)); const R = 98, C = 2 * Math.PI * R; const cor = cl === 'ver' ? '#FF5A6E' : cl === 'am' ? '#FFB547' : 'url(#ag)';
+    app().innerHTML = `<div class="pilha">${topo()}<div class="ola">Olá,<b>${esc(eu.nome.split(' ')[0])} 👋</b></div>
+      ${eu.sem_conta && !eu.usuario ? `<div class="aviso am"><span>📺</span><span>Você ainda não ligou um usuário do IPTV. <a href="#/ligar">Ligar agora</a> ou <a href="#/teste">pedir teste grátis</a>.</span></div>` : ''}
+      ${d != null && d < 0 && !pend ? `<div class="expirado"><b>⛔ Sua assinatura expirou</b><span>Venceu em ${dataBR(eu.vencimento)}. Renove para voltar a assistir.</span><div class="linha"><a class="bt" href="#/renovar">Renovar</a><a class="bt sec" href="#/paguei">✅ Já paguei</a></div></div>` : ''}
+      ${pend ? `<a class="aviso am" href="#/pix/${pend.id}" style="text-decoration:none;color:inherit"><span>⏳</span><span><b>Renovação de ${esc(mesesTxt(pend.meses_pedidos))} aguardando</b><br><small>${pend.comprovante ? 'Comprovante enviado. A Flow está conferindo.' : 'Toque para pagar no Pix e mandar o comprovante.'}</small></span></a>` : ''}
+      <div class="anel"><svg width="230" height="230" viewBox="0 0 230 230"><defs><linearGradient id="ag" x1="0" x2="1"><stop offset="0" stop-color="#B57BFF"/><stop offset="1" stop-color="#6A3BFF"/></linearGradient></defs>
+        <circle cx="115" cy="115" r="${R}" stroke="#22183E" stroke-width="16" fill="none"/><circle cx="115" cy="115" r="${R}" stroke="${cor}" stroke-width="16" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - prop)}"/></svg>
+        <div class="c"><b>${d == null ? '—' : Math.max(0, d)}</b><span>${d == null ? 'sem vencimento' : d < 0 ? `venceu há ${-d} dia${d === -1 ? '' : 's'}` : d === 1 ? 'dia restante' : 'dias restantes'}</span></div></div>
+      <span class="estado ${cl}">${tx}${eu.vencimento ? ' · vence ' + dataBR(eu.vencimento) : ''}</span>
+      <div class="linha"><a class="bt" href="#/renovar">🔄 Renovar agora</a>${pend ? '' : '<a class="bt sec" href="#/paguei" style="flex:.7">✅ Já paguei</a>'}</div>
+      <button class="brilho" onclick="location.hash='#/indique'"><b>🎁 Indique e ganhe 1 mês</b><span>Seu amigo assina e você ganha ${S.cfg.indicacao_meses > 1 ? S.cfg.indicacao_meses + ' meses' : '1 mês'} grátis. Sem limite!</span><em>Ver meu código</em></button>
+      ${eu.usuario ? `<div class="grade2"><div class="dado"><small>Usuário</small><b>${esc(eu.usuario)}</b><button data-c="${esc(eu.usuario)}">copiar</button></div><div class="dado"><small>Senha</small><b id="sv">••••••</b><button id="vs">ver</button></div></div>
+      <div class="dado"><small>Onde você assiste</small><b>${esc((eu.apps || []).join(' e ') || '—')}</b> <button onclick="location.hash='#/conta'">mudar</button></div>` : ''}
+      <a class="item" href="#/recibos"><span><b>🧾 Meus recibos</b><small>${(eu.pedidos || []).filter((p) => p.status === 'confirmado').length} renovação(ões)</small></span><span>›</span></a></div>`;
+    app().querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => copiar(b.dataset.c, 'Usuário copiado!')));
+    const vs = $('#vs'); if (vs) vs.onclick = () => { const s = $('#sv'); const on = s.textContent.startsWith('•'); s.textContent = on ? eu.senha_iptv || '—' : '••••••'; vs.textContent = on ? 'esconder' : 'ver'; };
+  };
+
+  // ---------------- renovar
+  RT.renovar = async () => {
+    const pm = Number(S.cfg.preco_mes) || 0; const desc = S.cfg.descontos || []; let m = 1;
+    const valor = (n) => { let v = pm * n; const d = desc.filter((x) => n >= Number(x.meses)).sort((a, b) => b.meses - a.meses)[0]; if (d) v = Math.max(0, v - Number(d.desconto)); return Math.round(v * 100) / 100; };
+    const ch = [1, 2, 3, 4, 5, 6, 12];
+    app().innerHTML = `<div class="pilha">${topo('Renovar', true)}<p class="sub">Escolha quanto tempo. ${brl(pm)} por mês.</p>
+      <div class="chips" id="ch">${ch.map((n) => `<button class="chip" data-n="${n}" aria-pressed="${n === 1}">${n === 12 ? '1 ano' : n}<small>${n === 12 ? '12 meses' : n === 1 ? 'mês' : 'meses'}</small></button>`).join('')}<button class="chip" data-n="outro" aria-pressed="false">Outro<small>você escolhe</small></button></div>
+      <div id="livre" hidden class="pilha"><div class="passo"><button id="me" aria-label="Menos um mês">−</button><div><b id="mn">1</b><small id="mt">mês</small></div><button id="ma" aria-label="Mais um mês">+</button></div>
+        <div class="anos">${[24, 36, 48, 60].map((n) => `<button data-n="${n}">${n / 12} anos</button>`).join('')}</div></div>
+      <div class="total"><small>Total</small><b id="tv">${brl(valor(1))}</b><span id="tn"></span></div>
+      <p class="sub" id="nv"></p><p class="msg"></p><button class="bt" id="ir">Pagar no Pix</button></div>`;
+    const hoje = new Date().toISOString().slice(0, 10); const base = S.eu.vencimento && S.eu.vencimento > hoje ? S.eu.vencimento : hoje;
+    const soma = (iso, n) => { const [y, mo, d] = iso.split('-').map(Number); const t = new Date(Date.UTC(y, mo - 1 + n, 1)); const u = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); t.setUTCDate(Math.min(d, u)); return t.toISOString().slice(0, 10); };
+    const pinta = () => { $('#tv').textContent = brl(valor(m)); const eco = pm * m - valor(m); $('#tn').textContent = eco > 0 ? `Você economiza ${brl(eco)}` : mesesTxt(m); $('#mn').textContent = m; $('#mt').textContent = m === 1 ? 'mês' : 'meses' + (m >= 12 ? ` (${mesesTxt(m)})` : ''); $('#nv').textContent = 'Novo vencimento previsto: ' + dataBR(soma(base, m)); };
+    $('#ch').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; $('#ch').querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', x === b)); if (b.dataset.n === 'outro') { $('#livre').hidden = false; } else { $('#livre').hidden = true; m = Number(b.dataset.n); } pinta(); };
+    $('#me').onclick = () => { m = Math.max(1, m - 1); pinta(); }; $('#ma').onclick = () => { m = Math.min(60, m + 1); pinta(); };
+    $('.anos').onclick = (e) => { const b = e.target.closest('button'); if (b) { m = Number(b.dataset.n); pinta(); } };
+    $('#ir').onclick = async () => { const b = $('#ir'); b.disabled = true; try { const r = await api('/flow/renovar', { body: { meses: m } }); S.pix = r; S.eu = null; location.hash = '#/pix/' + r.pedido.id; } catch (e) { $('.msg').className = 'msg erro'; $('.msg').textContent = e.message; } finally { b.disabled = false; } };
+    pinta();
+  };
+
+  // ---------------- pix + comprovante + andamento
+  RT.pix = async (id) => {
+    const r = S.pix && S.pix.pedido && String(S.pix.pedido.id) === String(id) ? S.pix : await api('/flow/pedidos/' + Number(id) + '/pix'); S.pix = r; const p = r.pedido;
+    const passos = [['ok', 'Pedido feito', quando(p.criado_em)], [p.comprovante || p.paguei || p.status !== 'pendente' ? 'ok' : 'ag', 'Pagamento no Pix', p.comprovante ? 'Comprovante enviado' : p.paguei ? 'Você avisou que pagou' : 'Aguardando você pagar'],
+      [p.status === 'confirmado' ? 'ok' : p.comprovante || p.paguei ? 'ag' : '', 'Flow confere', p.status === 'confirmado' ? quando(p.resolvido_em) : 'Normalmente em poucos minutos'], [p.status === 'confirmado' ? 'ok' : '', 'Renovado', p.status === 'confirmado' ? 'Até ' + dataBR(p.venc_depois) : '']];
+    const fim = p.status !== 'pendente';
+    app().innerHTML = `<div class="pilha">${topo(fim ? 'Pedido de renovação' : 'Pague no Pix', true)}
+      <div class="total"><small>${esc(mesesTxt(p.meses_pedidos))}</small><b>${brl(p.status === 'confirmado' ? p.valor : r.valor)}</b><span>${p.status === 'confirmado' ? '✅ Renovado até ' + dataBR(p.venc_depois) : 'Vencimento previsto: ' + dataBR(r.previsto)}</span></div>
+      ${!fim ? (r.qr ? `<div class="qr"><img src="${r.qr}" alt="QR Code do Pix"></div><div class="copia"><code>${esc(r.pix)}</code><button id="cp">Copiar</button></div><p class="sub" style="text-align:center">Abra o app do seu banco → Pix → Ler QR ou Copia e Cola.</p>`
+        : `<div class="aviso am"><span>⚠️</span><span>O Pix ainda não foi configurado. Fale com a Flow no WhatsApp para pagar.</span></div>`) : ''}
+      ${p.status === 'recusado' ? `<div class="aviso ver"><span>❌</span><span>${esc(p.obs || 'Pagamento não encontrado. Fale com a Flow.')}</span></div>` : ''}
+      <div class="cartao"><div class="linhat">${passos.map(([c, t, s]) => `<div class="${c}"><span><b>${t}</b>${s ? `<small>${esc(s)}</small>` : ''}</span></div>`).join('')}</div></div>
+      ${!fim ? `<label class="bt ${p.comprovante ? 'sec' : 'verde'}" for="cf">📎 ${p.comprovante ? 'Trocar comprovante' : 'Enviar comprovante'}</label><input type="file" id="cf" accept="image/*,application/pdf" class="esconde">
+        ${S.cfg.contato ? `<a class="bt sec" target="_blank" rel="noopener" href="${esc(S.cfg.contato)}?text=${encodeURIComponent(`Oi! Paguei a renovação de ${mesesTxt(p.meses_pedidos)} (${brl(r.valor)}). Pedido ${p.id}.`)}">💬 Avisar a Flow no WhatsApp</a>` : ''}
+        ${p.paguei ? '<div class="aviso"><span>✅</span><span>Você avisou que pagou. A Flow está conferindo.</span></div>' : '<button class="bt verde" id="pg">✅ Já paguei</button>'}
+        <button class="bt sec" id="at">Atualizar andamento</button><button class="link" id="cc">Cancelar este pedido</button>` : ''}
+      ${p.status === 'confirmado' ? `<a class="bt" href="#/recibo/${p.id}">🧾 Ver recibo</a>` : ''}</div>`;
+    const cp = $('#cp'); if (cp) cp.onclick = () => copiar(r.pix, 'Pix copiado! Cole no app do banco.');
+    const cf = $('#cf'); if (cf) cf.onchange = async () => { const f = cf.files[0]; if (!f) return; try { toast('Enviando…'); const dataUrl = await lerArquivo(f); await api('/flow/pedidos/' + p.id + '/comprovante', { body: { dataUrl } }); toast('Comprovante enviado ✅'); S.pix = null; S.eu = null; RT.pix(id); } catch (e) { toast(e.message); } };
+    const pg = $('#pg'); if (pg) pg.onclick = async () => { pg.disabled = true; try { await api('/flow/pedidos/' + p.id + '/paguei', { body: {} }); toast('Avisamos a Flow ✅'); S.pix = null; S.eu = null; RT.pix(id); } catch (e) { toast(e.message); pg.disabled = false; } };
+    const at = $('#at'); if (at) at.onclick = () => { S.pix = null; S.eu = null; RT.pix(id); };
+    const cc = $('#cc'); if (cc) cc.onclick = async () => { if (!confirm('Cancelar este pedido de renovação?')) return; await api('/flow/pedidos/' + p.id + '/cancelar', { body: {} }); S.eu = null; location.hash = '#/inicio'; };
+  };
+  function lerArquivo(f) { return new Promise((ok, falha) => { if (f.size > 12e6) return falha(new Error('Arquivo grande demais.')); if (f.type === 'application/pdf') { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => falha(new Error('Não deu para ler.')); return fr.readAsDataURL(f); }
+    const u = URL.createObjectURL(f); const im = new Image(); im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)); const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.85)); };
+    im.onerror = () => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(f); }; im.src = u; }); }
+
+  // ---------------- ✅ Já paguei (pagou por fora / direto para a Flow): avisa a Flow, que confere e confirma
+  RT.paguei = async () => {
+    const pm = Number(S.cfg.preco_mes) || 0; let m = 1;
+    app().innerHTML = `<div class="pilha">${topo('Já paguei', true)}<p class="sub">Pagou direto para a Flow (Pix, dinheiro ou outro jeito)? Avise aqui: a Flow confere e o seu vencimento muda.</p>
+      <div class="chips" id="ch">${[1, 2, 3, 6, 12].map((n) => `<button class="chip" data-n="${n}" aria-pressed="${n === 1}">${n === 12 ? '1 ano' : n}<small>${n === 12 ? '12 meses' : n === 1 ? 'mês' : 'meses'}</small></button>`).join('')}<button class="chip" data-n="outro" aria-pressed="false">Outro<small>meses</small></button></div>
+      <label class="campo" id="lo" hidden><span>Quantos meses?</span><input type="number" min="1" max="60" value="1" id="mo"></label>
+      <label class="campo"><span>Como pagou? (opcional)</span><input id="ob" maxlength="300" placeholder="Ex.: Pix no dia 10, R$ 35"></label>
+      <label class="bt sec" for="cf">📎 Anexar comprovante (opcional)</label><input type="file" id="cf" accept="image/*,application/pdf" class="esconde"><p class="sub" id="cn"></p>
+      <p class="msg"></p><button class="bt verde" id="ir">✅ Avisar que paguei</button></div>`;
+    let arq = null;
+    $('#ch').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; $('#ch').querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', x === b)); $('#lo').hidden = b.dataset.n !== 'outro'; if (b.dataset.n !== 'outro') m = Number(b.dataset.n); };
+    $('#cf').onchange = async () => { const f = $('#cf').files[0]; if (!f) return; try { arq = await lerArquivo(f); $('#cn').textContent = '📎 ' + f.name; } catch (e) { toast(e.message); } };
+    $('#ir').onclick = async () => { const b = $('#ir'); b.disabled = true; try { if (!$('#lo').hidden) m = Math.max(1, Math.min(60, Number($('#mo').value) || 1));
+        const r = await api('/flow/renovar', { body: { meses: m, paguei: true, obs: $('#ob').value } }); if (arq) await api('/flow/pedidos/' + r.pedido.id + '/comprovante', { body: { dataUrl: arq } });
+        S.eu = null; S.pix = null; toast('Pronto! A Flow vai conferir ✅'); location.hash = '#/pix/' + r.pedido.id; } catch (e) { $('.msg').className = 'msg erro'; $('.msg').textContent = e.message; b.disabled = false; } };
+  };
+
+  // ---------------- recibos
+  RT.recibos = async () => {
+    const l = (S.eu.pedidos || []).filter((p) => p.tipo === 'renovacao' && ['confirmado', 'pendente', 'recusado'].includes(p.status));
+    app().innerHTML = `<div class="pilha">${topo('Recibos e pedidos', true)}${l.length ? `<div class="lista">${l.map((p) => `<a class="item" href="#/${p.status === 'confirmado' ? 'recibo' : 'pix'}/${p.id}"><span><b>${p.status === 'confirmado' ? 'Recibo nº ' + String(p.recibo).padStart(6, '0') : 'Pedido ' + p.id}</b><small>${esc(mesesTxt(p.meses || p.meses_pedidos))} · ${dataBR(String(p.resolvido_em || p.criado_em).slice(0, 10))}</small></span>
+      <span class="selo ${p.status === 'confirmado' ? '' : p.status === 'pendente' ? 'am' : 'ver'}">${p.status === 'confirmado' ? brl(p.valor) : p.status === 'pendente' ? 'aguardando' : 'recusado'}</span></a>`).join('')}</div>` : '<p class="sub">Nenhuma renovação ainda. Quando a Flow confirmar, o recibo aparece aqui.</p>'}</div>`;
+  };
+  RT.recibo = async (id) => {
+    const p = (S.eu.pedidos || []).find((x) => String(x.id) === String(id) && x.status === 'confirmado'); if (!p) throw new Error('Recibo não encontrado.');
+    const n = String(p.recibo).padStart(6, '0'); const t = `🧾 Recibo ${marca()} nº ${n}\nCliente: ${S.eu.nome}\nUsuário: ${S.eu.usuario || '—'}\nRenovação: ${mesesTxt(p.meses)}\nValor: ${brl(p.valor)}\nPago em: ${dataBR(String(p.resolvido_em).slice(0, 10))}\nVencimento: ${dataBR(p.venc_antes)} → ${dataBR(p.venc_depois)}`;
+    app().innerHTML = `<div class="pilha">${topo('Recibo', true)}<div class="recibo"><h3>${esc(marca())}<small>Recibo nº ${n}</small></h3>
+      ${[['Cliente', S.eu.nome], ['Usuário', S.eu.usuario || '—'], ['Renovação', mesesTxt(p.meses)], ['Valor pago', brl(p.valor)], ['Confirmado em', quando(p.resolvido_em)], ['Vencimento anterior', dataBR(p.venc_antes)], ['Novo vencimento', dataBR(p.venc_depois)]].map(([a, b]) => `<div class="l"><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>
+      <div class="linha nao-imprime"><button class="bt sec" id="cm">📤 Compartilhar</button>${nativo ? '' : '<button class="bt sec" id="pr">⬇️ Salvar PDF</button>'}</div></div>`;
+    $('#cm').onclick = () => compartilhar(t, 'Recibo ' + n); const pr = $('#pr'); if (pr) pr.onclick = () => window.print();
+  };
+
+  // ---------------- mensagens
+  RT.mensagens = async () => {
+    const l = S.eu.mensagens || [];
+    app().innerHTML = `<div class="pilha">${topo('Mensagens', true)}${l.length ? l.map((m, i) => `<div class="cartao pilha"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(m.titulo)}</b><small class="sub">${quando(m.criado_em)}</small></div><div class="mensagem">${esc(m.texto)}</div>
+      <div class="linha"><button class="bt sec peq" data-cp="${i}">📋 Copiar</button><button class="bt sec peq" data-sh="${i}">📤 Enviar</button></div></div>`).join('') : '<p class="sub">Nenhuma mensagem ainda. Quando a Flow confirmar uma renovação, os seus dados de acesso chegam aqui.</p>'}</div>`;
+    app().onclick = (e) => { const c = e.target.closest('[data-cp]'), s = e.target.closest('[data-sh]'); if (c) copiar(l[c.dataset.cp].texto, 'Mensagem copiada!'); if (s) compartilhar(l[s.dataset.sh].texto); };
+    if (l.some((m) => !m.lida)) { api('/flow/mensagens/lidas', { body: {} }).then(() => { l.forEach((m) => (m.lida = true)); desenharNav('mensagens'); }).catch(() => {}); }
+  };
+  window.addEventListener('hashchange', () => { app().onclick = null; });
+
+  // ---------------- indique e ganhe (anúncio de venda com o ET)
+  RT.indique = async () => {
+    const eu = S.eu; const link = SITE + '/?ind=' + encodeURIComponent(eu.codigo); const mm = S.cfg.indicacao_meses > 1 ? S.cfg.indicacao_meses + ' meses' : '1 mês';
+    const convite = `📺 Assisto TV com a *${marca()}* e recomendo!\n\n✅ Filmes, séries, esportes e canais ao vivo\n✅ Funciona na Smart TV, TV Box, celular e computador\n✅ Renovação fácil no Pix, direto pelo app\n✅ Atendimento pelo WhatsApp\n\nUse o meu código *${eu.codigo}* ao criar a sua conta:\n${link}`;
+    const ok = (eu.indicados || []).filter((x) => x.renovou).length;
+    app().innerHTML = `<div class="pilha">${topo('', true)}<div class="anuncio"><span class="tag">Indique e ganhe</span><h1>Indicou,<br>assinou,<br><b>ganhou ${mm}.</b></h1>
+      <ul><li>Seu amigo cria a conta com o seu código</li><li>Na primeira renovação dele, você ganha ${mm} grátis</li><li>Sem limite: 5 amigos, 5 meses</li></ul><div style="height:150px"></div>${mascote('mascote')}</div>
+      <div class="codigo"><span><small class="sub">Seu código</small><br><b>${esc(eu.codigo)}</b></span><button id="cc">Copiar</button></div>
+      <a class="bt verde" target="_blank" rel="noopener" href="${esc(zap(convite))}">💬 Mandar no WhatsApp</a><div class="linha"><button class="bt sec" id="cl">🔗 Copiar link</button><button class="bt sec" id="sh">📤 Outros apps</button></div>
+      <p class="sub">Dica: mande nos seus grupos de família, do trabalho e do futebol. Quanto mais gente, mais meses grátis.</p>
+      <div class="cartao pilha"><h3>Seus amigos (${(eu.indicados || []).length})</h3>${(eu.indicados || []).length ? `<div class="lista">${eu.indicados.map((x) => `<div class="item"><span><b>${esc(x.nome)}</b><small>desde ${dataBR(String(x.desde).slice(0, 10))}</small></span><span class="selo ${x.renovou ? '' : 'cin'}">${x.renovou ? '🎁 ganhou' : 'aguardando'}</span></div>`).join('')}</div>`
+        : '<p class="sub">Ninguém ainda. Mande o seu código agora!</p>'}${ok ? `<p class="sub">🎉 ${ok} indicação(ões) valendo prêmio. A Flow confirma e coloca os meses no seu vencimento.</p>` : ''}</div></div>`;
+    $('#cc').onclick = () => copiar(eu.codigo, 'Código copiado!'); $('#cl').onclick = () => copiar(link, 'Link copiado!'); $('#sh').onclick = () => compartilhar(convite, 'Indique e ganhe');
+  };
+
+  // ---------------- conta
+  RT.conta = async () => {
+    const eu = S.eu;
+    app().innerHTML = `<div class="pilha">${topo('Minha conta', true)}<div class="cartao"><b>${esc(eu.nome)}</b><p class="sub">WhatsApp ${esc(eu.whatsapp)}${eu.usuario ? ' · usuário ' + esc(eu.usuario) : ''}</p></div>
+      <div class="campo"><span>Onde você assiste (até 2)</span><div class="apps" id="aps">${(S.cfg.apps || []).map((a) => `<button type="button" class="app" aria-pressed="${(eu.apps || []).includes(a)}" data-a="${esc(a)}"><b>✓</b>${esc(a)}</button>`).join('')}</div></div>
+      <a class="bt sec" href="#/ligar">📺 ${eu.usuario ? 'Trocar usuário do IPTV' : 'Ligar usuário do IPTV'}</a><a class="bt sec" href="#/esqueci">🔑 Esqueci usuário/senha</a><a class="bt sec" href="#/teste">🎁 Teste grátis</a>
+      ${S.cfg.contato ? `<a class="bt sec" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Falar com a Flow</a>` : ''}
+      <details class="cartao"><summary><b>Trocar a senha do app</b></summary><form id="fs" class="pilha" style="margin-top:12px"><label class="campo"><span>Senha atual</span><input type="password" name="atual" required></label><label class="campo"><span>Nova senha</span><input type="password" name="nova" minlength="6" required></label><p class="msg"></p><button class="bt" type="submit">Salvar nova senha</button></form></details>
+      ${nativo ? '' : `<p class="sub">No iPhone: toque em Compartilhar → "Adicionar à Tela de Início" para usar como app.</p>`}<button class="bt sec" id="sair">Sair da conta</button></div>`;
+    const aps = $('#aps'); aps.onclick = async (e) => { const b = e.target.closest('.app'); if (!b) return; const on = b.getAttribute('aria-pressed') === 'true'; if (!on && aps.querySelectorAll('[aria-pressed=true]').length >= 2) return toast('Escolha no máximo 2.'); b.setAttribute('aria-pressed', !on);
+      try { const r = await api('/flow/apps', { method: 'PUT', body: { apps: [...aps.querySelectorAll('[aria-pressed=true]')].map((x) => x.dataset.a) } }); eu.apps = r.apps; toast('Salvo.'); } catch (x) { toast(x.message); } };
+    form($('#fs'), async (d) => { const r = await api('/flow/senha', { method: 'PUT', body: Object.fromEntries(d) }); entrarCom(r.token); toast('Senha trocada ✅'); $('#fs').reset(); });
+    $('#sair').onclick = () => sair();
+  };
+
+  // ---------------- avisos de vencimento (APK: notificação 5, 3 e 1 dia antes, às 10h)
+  async function avisosLocais() {
+    const LN = nativo && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications; if (!LN || !S.eu || !S.eu.vencimento) return;
+    try {
+      const p = await LN.checkPermissions(); if (p.display !== 'granted') { const q = await LN.requestPermissions(); if (q.display !== 'granted') return; }
+      const ids = [5101, 5103, 5105, 5100]; await LN.cancel({ notifications: ids.map((id) => ({ id })) }).catch(() => {});
+      const [y, m, d] = S.eu.vencimento.split('-').map(Number); const lista = [];
+      for (const [dias, id] of [[5, 5105], [3, 5103], [1, 5101], [0, 5100]]) { const at = new Date(y, m - 1, d - dias, 10, 0, 0); if (at > new Date()) lista.push({ id, title: dias ? `Sua ${marca()} vence em ${dias} dia${dias > 1 ? 's' : ''}` : `Sua ${marca()} vence hoje`, body: 'Toque para renovar no Pix em 1 minuto.', schedule: { at, allowWhileIdle: true } }); }
+      if (lista.length) await LN.schedule({ notifications: lista });
+    } catch (e) {}
+  }
+
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.token) { S.eu = null; const r = location.hash.replace(/^#\/?/, '').split('/')[0]; if (['inicio', 'mensagens', 'recibos', ''].includes(r)) rotear(); } });
+  window.addEventListener('hashchange', rotear);
+  (async function () {
+    try { S.cfg = await api('/flow/config'); } catch (e) { S.cfg = { marca: 'Flow Connection', apps: [], preco_mes: 0 }; }
+    document.title = marca(); rotear();
+    if (!nativo && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  })();
+})();

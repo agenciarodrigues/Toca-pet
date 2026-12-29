@@ -331,3 +331,16 @@ O nome **Toca** é provisório: você troca no painel em **Editar o site › Mar
 - Gerado pelo GitHub Actions a cada mudança no painel (ou em Actions › Run workflow).
 - Fica em **Releases › Pet Admin — APK mais recente**.
 - Para instalar as próximas versões por cima, sem desinstalar, crie o Secret `PET_APK_SEGREDO` (um texto longo seu) **antes do primeiro APK**.
+
+## v5.8 — 📺 Flow IPTV (separado da pet)
+- **Servidor**: o mesmo da pet (Render), com área própria (`backend/flow.js`): tabelas `flow_*`, login próprio dos clientes Flow
+  (o token do cliente Flow não entra em nada da pet e o da pet não entra no Flow). Senhas do IPTV guardadas cifradas.
+- **Painel**: aba "Flow IPTV" (`painel/painel-flow.js`), só no perfil Administrador: pedidos com todos os detalhes e OK
+  (dá para mudar meses e valor), clientes (ver/trocar a senha do IPTV, senha nova do app, somar meses), histórico com totais
+  e planilha, "Esqueci / teste", base do painel IPTV (colar linhas), aparência e preços. Calculadora 🧮 flutuante.
+- **Site dos clientes Flow** (`flow-site/`): Cloudflare Pages, projeto NOVO (ex.: `flow-connection`). Se o Cloudflare der
+  outro endereço, troque o `SITE_URL` em `flow-site/config.js` (é o que vai no link de indicação).
+- **APK dos clientes Flow** (`capacitor-flow/`, workflow `apk-flow.yml`): app `com.flowconnection.cliente`, assinatura própria.
+  Secret no GitHub: `FLOW_APK_SEGREDO` (um texto longo, diferente do da pet). Link fixo em Releases › `flow-apk`.
+- **Indicação**: o amigo cria a conta com o código. Quando ele renova pela 1ª vez, o painel mostra "renovou ✓" no código;
+  você soma o mês grátis no cliente que indicou (botão "+1 mês").

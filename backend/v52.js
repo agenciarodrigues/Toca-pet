@@ -65,7 +65,7 @@ module.exports = function (c) {
   const { app, db, h, erro, txt, cfg, salvarCfg, auditar, autenticar } = c;
   const auth = autenticar('equipe');
   const adm = (req) => { if (!(req.usuario && req.usuario.papel === 'dono')) throw erro(403, 'A captação fica no perfil Administrador.'); };
-  const MSG_PADRAO = 'Olá, tudo bem? Aqui é da Toca Pet, pet sitter de cães e gatos aqui do bairro. Vi o {nome} no mapa e queria propor uma parceria: indicamos vocês para os nossos clientes e deixa um QR no balcão com um presente para os seus. Posso passar aí para conversar 5 minutinhos?';
+  const MSG_PADRAO = 'Olá, tudo bem? Aqui é da Pata & Lar, pet sitter de cães e gatos aqui do bairro. Vi o {nome} no mapa e queria propor uma parceria: indicamos vocês para os nossos clientes e deixa um QR no balcão com um presente para os seus. Posso passar aí para conversar 5 minutinhos?';
   const conf = async () => Object.assign({ mensagem: MSG_PADRAO }, (await cfg('captacao')) || {});
 
   (async () => {
@@ -207,7 +207,7 @@ module.exports = function (c) {
   const LIMITE = () => Math.max(1, Math.min(100000, Number(process.env.PET_BUSCA_LIMITE) || (PROV() === 'tavily' ? 950 : 2400)));
   const ST_COM = ['encontrado', 'pedi_entrada', 'entrei', 'pode_divulgar', 'divulguei', 'nao_aceita'];
   const PLATS = { facebook: 'Facebook', instagram: 'Instagram', whatsapp: 'WhatsApp', outros: 'Outros' };
-  const TEXTO_PADRAO = 'Oi, pessoal do {grupo}! Aqui é da Toca Pet: cuidamos de cães e gatos na casa de vocês quando precisam viajar ou passar o dia fora. Visita com hora marcada, aviso de chegada e saída e fotos de cada visita. Se alguém precisar, é só chamar: {link} 🐾';
+  const TEXTO_PADRAO = 'Oi, pessoal do {grupo}! Aqui é da Pata & Lar: cuidamos de cães e gatos na casa de vocês quando precisam viajar ou passar o dia fora. Visita com hora marcada, aviso de chegada e saída e fotos de cada visita. Se alguém precisar, é só chamar: {link} 🐾';
   async function uso() { const u = (await cfg('captacao_uso')) || {}; const mes = new Date().toISOString().slice(0, 7); return u.mes === mes ? { mes, n: Number(u.n) || 0 } : { mes, n: 0 }; }
   async function gastar(n) { const u = await uso(); u.n += n; await salvarCfg('captacao_uso', u); return u; }
   function consultas(bairro, plat) {

@@ -1,5 +1,5 @@
 // (v4.7) 🤝 Ponte com o Grupo Rodrigues Freelancers.
-// A Toca Pet entra na Rodrigues como uma EMPRESA que pede freelancers (igual a um restaurante pede garçom).
+// A Pata & Lar entra na Rodrigues como uma EMPRESA que pede freelancers (igual a um restaurante pede garçom).
 // - O TuTu pede um freelancer para uma ou mais visitas: a solicitação vai assinada para a Rodrigues
 //   (ou fica na fila + texto pronto para o WhatsApp, enquanto a ponte não estiver ligada).
 // - O freelancer usa SÓ o app Rodrigues Freelancers: aceita, manda localização, bate entrada/saída e marca a rotina.
@@ -59,7 +59,7 @@ module.exports = function ({ app, db, h, erro, txt, auth, somenteDono, auditar, 
   }
   function textoZap(p) {
     const br = (v) => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
-    return [`🐾 *Pedido de freelancer — Toca Pet* (#${p.solicitacao_id})`, `Função: ${p.areas.map((a) => AREAS[a] || a).join(', ')}`, `Onde: ${p.bairro || 'São Paulo'}${p.zona ? ' · ' + p.zona : ''}`,
+    return [`🐾 *Pedido de freelancer — Pata & Lar* (#${p.solicitacao_id})`, `Função: ${p.areas.map((a) => AREAS[a] || a).join(', ')}`, `Onde: ${p.bairro || 'São Paulo'}${p.zona ? ' · ' + p.zona : ''}`,
       ...p.datas.map((d) => `📅 ${d.data.split('-').reverse().join('/')} das ${d.hora_inicio} às ${d.hora_fim}`), p.pets ? `Pets: ${p.pets}` : '', p.valor_hora_oferecido ? `Valor: ${br(p.valor_hora_oferecido)} por hora` : '',
       'Precisa ter experiência comprovada na função.', p.observacoes && !p.observacoes.startsWith('Cuidar de') ? `Obs.: ${p.observacoes}` : ''].filter(Boolean).join('\n');
   }
@@ -122,7 +122,7 @@ module.exports = function ({ app, db, h, erro, txt, auth, somenteDono, auditar, 
     const s = await db.get('SELECT * FROM ponte_solicitacoes WHERE id=?', [Number(req.params.id)]); if (!s) throw erro(404, 'Pedido não encontrado.');
     if (['cancelada', 'concluida'].includes(s.status)) return res.json({ ok: true });
     if (s.status === 'enviada' || s.status === 'aceita') {
-      if (ligada()) { const corpo = JSON.stringify({ tipo: 'cancelar', solicitacao_id: s.id, rodrigues_pedido_id: s.rodrigues_pedido_id, motivo: txt((req.body || {}).motivo, 200) || 'Cancelado pela Toca Pet' }); const tempo = String(Math.floor(Date.now() / 1000));
+      if (ligada()) { const corpo = JSON.stringify({ tipo: 'cancelar', solicitacao_id: s.id, rodrigues_pedido_id: s.rodrigues_pedido_id, motivo: txt((req.body || {}).motivo, 200) || 'Cancelado pela Pata & Lar' }); const tempo = String(Math.floor(Date.now() / 1000));
         await fetch(URL_R() + '/api/ponte/pet/solicitacoes/cancelar', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ponte-Tempo': tempo, 'X-Ponte-Assinatura': assinatura(tempo, corpo) }, body: corpo }).catch(() => {}); }
       if (s.equipe_id) await devolver(s);
     }

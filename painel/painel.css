@@ -931,3 +931,59 @@ html[data-modo=admin] .barra{ box-shadow:inset 0 -3px 0 #FFC94A; }
 @media (max-width:600px){ .vt-sec .grade.g2{ grid-template-columns:1fr; } .vt-lay small{ display:none; } .vt-lay span{ padding:8px 4px; } .vt-lay b{ font-size:13px; } }
 @media (min-width:961px){ .vt-salvar{ bottom:12px; } }
 .vt-qr{ display:grid; grid-template-columns:auto 1fr; gap:12px; align-items:center; padding:12px; border-radius:12px; border:1px dashed var(--linha); } .vt-qr > b{ grid-column:1 / -1; } .vt-qr img{ border-radius:8px; background:#fff; } .vt-qr div{ display:grid; gap:8px; justify-items:start; } .vt-qr > p, .vt-qr > button{ grid-column:1 / -1; }
+
+/* ====================== (v5.8) 📺 FLOW IPTV — aba roxa, brilhante, só do administrador ====================== */
+#lado [data-ir="flow"], .mais-grade [data-ir="flow"]{ position:relative; overflow:hidden; color:#fff!important; background:linear-gradient(135deg,#2A0F5E,#6A3BFF 60%,#B57BFF)!important; border-radius:14px; box-shadow:0 0 0 1px rgba(255,255,255,.18) inset,0 6px 22px rgba(106,59,255,.45); }
+#lado [data-ir="flow"] .ic, .mais-grade [data-ir="flow"] .ic{ background:rgba(255,255,255,.16)!important; color:#fff; }
+#lado [data-ir="flow"]::after, .mais-grade [data-ir="flow"]::after{ content:''; position:absolute; inset:0; background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%); transform:translateX(-100%); animation:fl-luz 4.5s ease-in-out infinite; pointer-events:none; }
+@keyframes fl-luz{ 0%,60%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+@media (prefers-reduced-motion:reduce){ #lado [data-ir="flow"]::after, .mais-grade [data-ir="flow"]::after{ animation:none; } }
+.fl-cab{ display:grid; gap:12px; margin-bottom:14px; }
+.fl-marca{ display:flex; align-items:center; gap:10px; padding:14px 16px; border-radius:18px; color:#fff; background:linear-gradient(135deg,#1A0B3D,#4B1BB8 60%,#8B4DFF); }
+.fl-marca span{ font-size:24px; } .fl-marca b{ font-size:19px; } .fl-marca small{ margin-left:auto; opacity:.8; font-size:12px; }
+.fl-kpis{ display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:8px; }
+.fl-kpis>*{ background:var(--cartao); border:1px solid var(--linha); border-radius:14px; padding:10px 12px; text-decoration:none; color:var(--tinta); }
+.fl-kpis small{ display:block; color:var(--suave); font-size:12px; } .fl-kpis b{ font-size:20px; }
+.fl-abas{ display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none; }
+.fl-abas a{ white-space:nowrap; text-decoration:none; color:var(--tinta2); font-weight:700; font-size:14px; padding:8px 13px; border-radius:999px; background:var(--areia); }
+.fl-abas a.on{ background:#6A3BFF; color:#fff; }
+.fl-alerta{ display:block; padding:11px 14px; border-radius:14px; margin-bottom:10px; background:#FFF3D6; color:#6B4200; border:1px solid #F3D08A; text-decoration:none; font-size:14px; }
+html[data-tema=escuro] .fl-alerta{ background:#3A2A0C; color:#FFD98A; border-color:#6B4F17; }
+.fl-h{ margin:18px 0 10px; }
+.fl-peds{ display:grid; gap:12px; }
+.fl-ped{ background:var(--cartao); border:1px solid var(--linha); border-left:4px solid #8B4DFF; border-radius:16px; padding:14px; display:grid; gap:12px; }
+.fl-ped header{ display:flex; justify-content:space-between; gap:10px; align-items:flex-start; } .fl-ped header small{ display:block; color:var(--suave); font-size:12.5px; }
+.fl-dados{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px 14px; }
+.fl-dados small{ display:block; color:var(--suave); font-size:12px; } .fl-dados span{ overflow-wrap:anywhere; }
+.fl-comp img{ max-width:100%; max-height:260px; border-radius:12px; border:1px solid var(--linha); display:block; }
+.fl-conf, .fl-form{ display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px 14px; align-items:end; }
+.fl-larga{ grid-column:1/-1; }
+.fl-passo{ display:flex; gap:6px; align-items:center; } .fl-passo input{ flex:1; min-width:0; text-align:center; } .fl-passo button{ width:42px; height:42px; border-radius:12px; border:1px solid var(--linha); background:var(--areia); color:var(--tinta); font-size:19px; font-weight:700; cursor:pointer; flex:none; }
+.fl-selo{ display:inline-block; font-size:12px; font-weight:700; padding:4px 9px; border-radius:999px; white-space:nowrap; text-align:center; text-decoration:none; }
+.fl-selo.ok{ background:#DDF3E5; color:#1E6B3F; } .fl-selo.am{ background:#FFEFD0; color:#8A5600; } .fl-selo.ver{ background:#FDE0DE; color:#A3241B; } .fl-selo.cin{ background:var(--areia); color:var(--suave); }
+html[data-tema=escuro] .fl-selo.ok{ background:#15381F; color:#8FE3AE; } html[data-tema=escuro] .fl-selo.am{ background:#3D2C0C; color:#FFCE7A; } html[data-tema=escuro] .fl-selo.ver{ background:#401715; color:#FF9C94; }
+.fl-lk{ background:none; border:0; padding:0; color:#7B46F0; font-weight:700; cursor:pointer; text-decoration:underline; text-underline-offset:3px; font:inherit; }
+html[data-tema=escuro] .fl-lk{ color:#C9A6FF; }
+.fl-filtros{ display:grid; gap:8px; margin-bottom:12px; } .fl-filtros input[type=search], #bf{ width:100%; padding:11px 13px; border-radius:12px; border:1px solid var(--linha); background:var(--cartao); color:var(--tinta); font:inherit; margin-bottom:8px; }
+.fl-filtros select{ padding:10px; border-radius:12px; border:1px solid var(--linha); background:var(--cartao); color:var(--tinta); font:inherit; }
+.fl-chips{ display:flex; flex-wrap:wrap; gap:6px; } .fl-chips button{ border:1px solid var(--linha); background:var(--cartao); color:var(--tinta2); border-radius:999px; padding:7px 12px; font:inherit; font-size:13.5px; font-weight:700; cursor:pointer; }
+.fl-chips button.on{ background:#6A3BFF; border-color:#6A3BFF; color:#fff; }
+.fl-cli{ display:grid; gap:14px; } .fl-cli-top{ display:flex; justify-content:space-between; gap:10px; align-items:flex-start; }
+.fl-msgtxt{ white-space:pre-wrap; background:var(--areia); border-radius:12px; padding:12px; font-size:14px; margin:10px 0; max-height:45vh; overflow:auto; }
+.fl-tab{ overflow-x:auto; border:1px solid var(--linha); border-radius:14px; margin-top:10px; } .fl-tab table{ width:100%; border-collapse:collapse; font-size:13.5px; min-width:640px; }
+.fl-tab th{ text-align:left; padding:9px 10px; background:var(--areia); color:var(--tinta2); font-size:12.5px; } .fl-tab td{ padding:9px 10px; border-top:1px solid var(--linha); vertical-align:top; } .fl-tab tr.recusado td{ opacity:.6; }
+.fl-tab small{ color:var(--suave); }
+.fl-anos{ display:flex; gap:8px; } .fl-anos label{ flex:1; display:grid; gap:4px; font-size:12.5px; color:var(--suave); } .fl-anos input{ width:100%; padding:10px; border-radius:10px; border:1px solid var(--linha); background:var(--cartao); color:var(--tinta); font:inherit; }
+#ds{ display:grid; gap:8px; }
+.fl-imgs{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; }
+.fl-img{ display:grid; place-items:center; height:150px; border-radius:16px; border:2px dashed #A884F0; background:radial-gradient(circle,#2A1458,#120826); cursor:pointer; overflow:hidden; }
+.fl-img img{ max-width:100%; max-height:100%; object-fit:contain; } .fl-img em{ color:#D9C6FF; font-style:normal; font-size:14px; }
+#bt{ width:100%; padding:12px; border-radius:12px; border:1px solid var(--linha); background:var(--cartao); color:var(--tinta); font:13.5px/1.5 ui-monospace,Menlo,monospace; margin:8px 0; }
+/* calculadora flutuante */
+.fl-calc-bt{ position:fixed; right:14px; bottom:calc(env(safe-area-inset-bottom) + 84px); z-index:60; width:50px; height:50px; border-radius:50%; border:0; font-size:23px; cursor:pointer; background:linear-gradient(135deg,#B57BFF,#6A3BFF); box-shadow:0 8px 22px rgba(106,59,255,.45); }
+@media (min-width:900px){ .fl-calc-bt{ bottom:20px; } }
+.fl-calc{ position:fixed; right:14px; bottom:calc(env(safe-area-inset-bottom) + 142px); z-index:60; width:250px; background:#160D2C; color:#fff; border-radius:20px; padding:12px; box-shadow:0 18px 44px rgba(0,0,0,.45); display:grid; gap:8px; }
+@media (min-width:900px){ .fl-calc{ bottom:78px; } }
+.fl-calc-v{ text-align:right; background:#0B0716; border-radius:12px; padding:8px 12px; min-height:58px; } .fl-calc-v small{ display:block; color:#A99BD0; font-size:12.5px; min-height:17px; overflow-wrap:anywhere; } .fl-calc-v b{ font-size:24px; }
+.fl-calc-k{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; } .fl-calc-k button{ height:44px; border-radius:12px; border:0; background:#2A1D4F; color:#fff; font:700 17px var(--sans); cursor:pointer; } .fl-calc-k button.op{ background:#6A3BFF; }
+.fl-calc-cp{ border:0; background:none; color:#C9A6FF; font-weight:700; cursor:pointer; padding:4px; font:inherit; }

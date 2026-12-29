@@ -1,0 +1,105 @@
+name: Gerar o APK dos clientes (Flow Connection)
+
+# Roda sozinho quando o app Flow (pasta flow-site) muda, ou quando você mandar (Actions › este workflow › Run workflow).
+# O APK pronto fica em Releases › "Flow Connection — APK mais recente" (link fixo para mandar aos clientes).
+# É um app SEPARADO do painel da pet: outro nome, outro ícone, outra assinatura.
+#
+# Assinatura ESTÁVEL (instalar a versão nova por cima, sem desinstalar):
+#   Settings › Secrets and variables › Actions › New repository secret
+#   Nome: FLOW_APK_SEGREDO   Valor: um texto longo qualquer (12+ letras), DIFERENTE do da pet, que você não conta para ninguém.
+#   Sem esse Secret o APK sai assinado com uma chave do próprio repositório (funciona igual; troque assim que puder).
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths: [ 'flow-site/**', 'capacitor-flow/**', 'ferramentas/chave-apk.py', '.github/workflows/apk-flow.yml' ]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: capacitor-flow
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v5
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Configurar Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: 'gradle'
+
+      - name: Número da versão (cada build sobe 1)
+        run: |
+          N=$(( ${{ github.run_number }} + 1 ))
+          sed -i -E "s/versionCode [0-9]+/versionCode $N/; s/versionName \"[^\"]+\"/versionName \"1.0.$N\"/" android/app/build.gradle
+          grep -n "versionCode\|versionName" android/app/build.gradle
+          echo "VER=1.0.$N" >> "$GITHUB_ENV"
+
+      - name: Copiar o app Flow mais recente para dentro do APK
+        run: |
+          rm -rf www && mkdir -p www && cp -r ../flow-site/. www/
+          rm -f www/_headers www/_redirects www/sw.js
+          ls www
+
+      - name: Instalar dependências
+        run: npm ci || npm install
+
+      - name: Sincronizar o app com o projeto Android
+        run: npx cap sync android
+
+      - name: Criar a chave de assinatura (sempre a mesma)
+        env:
+          SEGREDO: ${{ secrets.FLOW_APK_SEGREDO }}
+        run: |
+          python3 -c "import cryptography" 2>/dev/null || python3 -m pip install --quiet --break-system-packages cryptography
+          python3 -c "import cryptography; print('cryptography', cryptography.__version__)"
+          if [ -z "$SEGREDO" ]; then
+            echo "::warning::Secret FLOW_APK_SEGREDO não configurado: usando a chave do repositório. Crie o Secret para mais segurança (veja o topo deste arquivo)."
+            SEGREDO="repo-${{ github.repository_id }}-flow-cliente-chave"
+          fi
+          python3 ../ferramentas/chave-apk.py "$SEGREDO" android/app/flow.p12 > /tmp/chave.txt
+          echo "RELEASE_KEYSTORE_PASSWORD=$(grep SENHA /tmp/chave.txt | cut -d= -f2)" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_PASSWORD=$(grep SENHA /tmp/chave.txt | cut -d= -f2)" >> "$GITHUB_ENV"
+          grep DIGITAL /tmp/chave.txt
+          rm -f /tmp/chave.txt
+
+      - name: Compilar o APK
+        run: |
+          chmod +x android/gradlew
+          cd android && ./gradlew assembleRelease --no-daemon
+        env:
+          RELEASE_KEYSTORE_PATH: flow.p12
+          RELEASE_KEY_ALIAS: petadmin
+
+      - name: Apagar a chave do disco do robô (segurança)
+        if: always()
+        run: rm -f android/app/flow.p12
+
+      - name: Publicar o APK em Releases (link fixo)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: .
+        run: |
+          A=capacitor-flow/android/app/build/outputs/apk/release/app-release.apk
+          ls -la capacitor-flow/android/app/build/outputs/apk/release/
+          cp "$A" "flow-connection-v${VER}.apk"; cp "$A" "flow-connection.apk"   # nome fixo: o mesmo link baixa sempre o APK mais novo
+          LINK="https://github.com/${{ github.repository }}/releases/download/flow-apk/flow-connection.apk"
+          gh release delete "flow-apk" --yes --cleanup-tag --repo "${{ github.repository }}" 2>/dev/null || true
+          gh release create "flow-apk" "flow-connection.apk" "flow-connection-v${VER}.apk" --repo "${{ github.repository }}" --title "Flow Connection — APK mais recente (v${VER})" \
+            --notes "Link fixo para os clientes: ${LINK} — toque no arquivo .apk e instale. Na primeira vez o Android pede para permitir 'instalar apps desta fonte'. As próximas versões instalam por cima." --latest=false
+          echo "✅ Pronto: ${LINK}"

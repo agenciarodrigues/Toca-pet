@@ -3,7 +3,7 @@
 const SITE = {
   letreiro: { ativo: true, itens: ['🐾 Ganhe patinhas em todo cuidado e troque por desconto na lojinha', '🛍️ Lojinha nova: mimos escolhidos a dedo', '🎁 Indique um amigo e ganhe patinhas', '📸 Relatório com foto em todo cuidado'] },
   marca: {
-    nome: 'Toca', slogan: 'Pet sitting de alto padrão · São Paulo', logo_animada: true, estilo_logo: 'dupla',
+    nome: 'Pata & Lar', slogan: 'Pet sitting de alto padrão · São Paulo', logo_animada: true, estilo_logo: 'dupla',
     cor_principal: '#FF8A3D', cor_escura: '#2B1B12', cor_fundo: '#FFF7EC', cor_destaque: '#FFD45C', logo: null
   },
   inicio: {

@@ -232,7 +232,7 @@
   const numZap = (x) => { const n = String(x || '').replace(/\D/g, ''); return n.length >= 10 ? (n.length <= 11 ? '55' + n : n) : ''; };
   const numerosZap = () => { const c = (S.site && S.site.site.contato) || {}; return (Array.isArray(c.numeros) ? c.numeros : []).filter((x) => x && numZap(x.numero)).slice(0, 6); };
   const zapPrincipal = () => { const c = (S.site && S.site.site.contato) || {}; return numZap(c.whatsapp) || (numerosZap()[0] ? numZap(numerosZap()[0].numero) : ''); };
-  const zapPara = (numero, t) => 'https://wa.me/' + numZap(numero) + '?text=' + encodeURIComponent(t || 'Olá! Vim pelo site da Toca Pet 🐾');
+  const zapPara = (numero, t) => 'https://wa.me/' + numZap(numero) + '?text=' + encodeURIComponent(t || 'Olá! Vim pelo site da Pata & Lar 🐾');
   function contatoCard(titulo) {
     const c = (S.site && S.site.site.contato) || {}; const ns = numerosZap(); const ofi = numZap(c.whatsapp);
     if (!ofi && !ns.length && !c.email && !c.telefone) return '';
@@ -577,8 +577,8 @@
   function faixaVisita(v) { const h = HOR[v.horario]; if (h) return h; const m = /^(\d\d):(\d\d)$/.exec(v.horario || ''); if (!m || !v.duracao_min) return v.horario || '';
     const t = Number(m[1]) * 60 + Number(m[2]) + Number(v.duracao_min); return `${v.horario} às ${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; }
   // (v4.8) quem vai na sua casa: foto, nome, frase, dia e horário da próxima visita
-  // (v4.9) quem vai: foto redondinha com o selo de verificado (equipe Toca Pet ou parceiro verificado do Grupo Rodrigues). Só o primeiro nome.
-  const seloEq = (selo) => (selo === 'rodrigues' ? '<span class="selo-v rod" title="Freelancer verificado pelo Grupo Rodrigues">✔ Parceiro verificado · Grupo Rodrigues</span>' : '<span class="selo-v" title="Faz parte da equipe Toca Pet">✔ Equipe Toca Pet</span>');
+  // (v4.9) quem vai: foto redondinha com o selo de verificado (equipe Pata & Lar ou parceiro verificado do Grupo Rodrigues). Só o primeiro nome.
+  const seloEq = (selo) => (selo === 'rodrigues' ? '<span class="selo-v rod" title="Freelancer verificado pelo Grupo Rodrigues">✔ Parceiro verificado · Grupo Rodrigues</span>' : '<span class="selo-v" title="Faz parte da equipe Pata & Lar">✔ Equipe Pata & Lar</span>');
   const fotoRedonda = (foto, nome, cor, tam) => `<span class="foto-v" style="--pc:${esc(cor || '#FF8A3D')};--t:${tam || 76}px">${foto ? `<img src="${imgPub(foto)}" alt="Foto de ${esc(nome)}">` : `<b>${esc(String(nome || '?')[0])}</b>`}<i aria-hidden="true">✔</i></span>`;
   function quemVaiCard(v) {
     if (!v || !v.cuidador) return ''; const d = new Date(v.data + 'T12:00:00');
@@ -1463,7 +1463,7 @@
     ].filter(Boolean);
     const icAma = ['🦴', '🧶', '🌳', '🛁', '🎾', '💛'];
     const fotos = (p.fotos || []).map((id) => ({ tipo: 'foto', url: '/api/arquivos/' + id }));
-    document.title = `${e.nome} · ${(S.site.site.marca || {}).nome || 'Toca'} Pet`;
+    document.title = `${e.nome} · ${(S.site.site.marca || {}).nome || 'Pata & Lar'}`;
     app.innerHTML = `<div class="pessoa-pg" style="--pc:${esc(cor)}">
       <div class="pp-progresso" aria-hidden="true"></div><div class="pp-trilha" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<span style="--i:${i}">${Ilustra.pata}</span>`).join('')}</div>
       <nav class="pp-volta" aria-label="Voltar"><a href="#/quem-somos">‹ Quem somos</a></nav>
@@ -1512,7 +1512,7 @@
     let T; try { T = await termoAtual(); } catch (e) { S.termoAberto = false; toast(e.message); return; }
     const sit = S.termoSit || {}; const lidos = new Set();
     const escolha = { site: typeof sit.autoriza_site === 'boolean' ? sit.autoriza_site : null, redes: typeof sit.autoriza_redes === 'boolean' ? sit.autoriza_redes : null };
-    const marca = S.site.site.marca || {}; const nome = marca.nome ? marca.nome + ' Pet' : 'Toca Pet';
+    const marca = S.site.site.marca || {}; const nome = marca.nome || 'Pata & Lar';
     const fundo = document.createElement('div'); fundo.className = 'termo-fundo';
     fundo.innerHTML = `<div class="termo" role="dialog" aria-modal="true" aria-labelledby="termo-tit"><div class="termo-brilho" aria-hidden="true"></div>
       <div class="termo-topo"><span class="termo-logo">${logoDe(marca)}</span><div><small>${esc(nome)}</small><h2 id="termo-tit">${esc(T.titulo)}</h2><p>${esc(T.chamada)}</p></div></div>
@@ -1674,9 +1674,9 @@
     return `<a class="parc-capa${p.destaque && !mini ? ' destaque' : ''}${mini ? ' mini' : ''}" data-layout="${esc(p.layout || 'revista')}" ${estiloDe(p)} href="#/parceiros/${esc(p.slug)}" aria-label="${esc(p.nome)}: ver a página">
       <span class="pk-foto">${foto ? `<img src="${esc(foto)}" alt="" loading="${i < 2 && !mini ? 'eager' : 'lazy'}" decoding="async">` : `<span class="pk-sem">${Ilustra.pata}</span>`}</span>
       <span class="pk-brilho" aria-hidden="true"></span>
-      <span class="pk-topo"><small>${esc(p.edicao || 'Toca Pet')}</small>${mini ? '' : '<b class="pk-anuncio">Anúncio</b>'}</span>
+      <span class="pk-topo"><small>${esc(p.edicao || 'Pata & Lar')}</small>${mini ? '' : '<b class="pk-anuncio">Anúncio</b>'}</span>
       <span class="pk-nome">${esc(p.nome)}</span>
-      <span class="pk-selo2">${ICP.estrela}${esc(p.selo || 'Parceiro Toca Pet')}</span>
+      <span class="pk-selo2">${ICP.estrela}${esc(p.selo || 'Parceiro Pata & Lar')}</span>
       <span class="pk-pe">${(() => { const sel = [stHorario(p.horarios), p.km != null ? `<i class="pk-st km">${esc(kmTxt(p.km))}</i>` : ''].join(''); return sel.trim() ? `<span class="pk-sts">${sel}</span>` : ''; })()}
         ${p.frase || p.chamada ? `<em>${esc(p.frase || p.chamada)}</em>` : ''}${mini ? '' : `<span class="pk-base"><b class="pk-ver">Ver a loja</b>${estrelas(5)}</span>`}</span>
     </a>`;
@@ -1685,7 +1685,7 @@
   function faixaParceiros() {
     if (!PARC || !PARC.length) return '<div class="parc-ancora"></div>';
     return `<div class="parc-ancora"><section class="parc-faixa" aria-label="Pet shops parceiros"><div class="fx-in">
-      <a class="fx-titulo" href="#/parceiros"><span class="fx-k">${estrelas(5)}</span><b>${esc(nomeAba('parceiros_titulo'))}</b><small>Os lugares que a Toca Pet indica, vistos por ${esc(PTXT.alcance)}</small><span class="fx-bt">Conhecer</span></a>
+      <a class="fx-titulo" href="#/parceiros"><span class="fx-k">${estrelas(5)}</span><b>${esc(nomeAba('parceiros_titulo'))}</b><small>Os lugares que a Pata & Lar indica, vistos por ${esc(PTXT.alcance)}</small><span class="fx-bt">Conhecer</span></a>
       <div class="fx-capas">${PARC.slice(0, 8).map((p, i) => capaParceiro(p, i, true)).join('')}</div></div></section></div>`;
   }
   // (v5.7) no celular o menu fica escondido: uma fita dourada fina logo abaixo do topo leva aos parceiros
@@ -1694,7 +1694,7 @@
 
   const F_PARC = { zona: '', bairro: '', hora: '' };
   async function telaParceiros(app) {
-    const l = await carregarParceiros(true); document.title = nomeAba('parceiros_titulo') + ' · ' + (S.tituloPadrao || 'Toca Pet');
+    const l = await carregarParceiros(true); document.title = nomeAba('parceiros_titulo') + ' · ' + (S.tituloPadrao || 'Pata & Lar');
     const zonas = [...new Set(l.map((p) => p.zona).filter(Boolean))].sort(); const bairros = [...new Set(l.map((p) => p.bairro).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const temH = l.some((p) => temHorario(p.horarios));
     const chip = (grupo, v, rot) => `<button type="button" class="gq-chip" data-f="${grupo}" data-v="${esc(v)}" aria-pressed="${F_PARC[grupo] === v}">${esc(rot)}</button>`;
@@ -1726,7 +1726,7 @@
   }
   // "Seja nosso parceiro": explica a troca, mostra parceiros e recebe o cadastro da loja
   async function telaSejaParceiro(app) {
-    const l = await carregarParceiros(); document.title = nomeAba('seja') + ' · ' + (S.tituloPadrao || 'Toca Pet');
+    const l = await carregarParceiros(); document.title = nomeAba('seja') + ' · ' + (S.tituloPadrao || 'Pata & Lar');
     app.innerHTML = `<div class="seja entra">
       <header class="gq-cab seja-cab"><div class="gq-cab-in">${estrelas(5)}<h1>${esc(PTXT.seja_titulo)}</h1><p>${esc(PTXT.seja_texto)}</p>
         <div class="seja-alcance"><b>${esc(PTXT.alcance)}</b><span>veem os nossos parceiros pelo site</span></div>
@@ -1734,10 +1734,10 @@
         <a class="bt laranja" href="#seja-form" data-ir-form>Cadastrar a minha loja</a></div></header>
       <section class="seja-passos" aria-label="Como funciona"><ol>
         <li><b>Cadastre a loja</b><span>Deixe o nome da loja e um WhatsApp aqui embaixo.</span></li>
-        <li><b>Fazemos uma visita</b><span>Combinamos pelo WhatsApp, conhecemos a loja e deixamos os panfletos da Toca Pet.</span></li>
+        <li><b>Fazemos uma visita</b><span>Combinamos pelo WhatsApp, conhecemos a loja e deixamos os panfletos da Pata & Lar.</span></li>
         <li><b>Sua loja no ar</b><span>Montamos o anúncio com página própria: fotos, história, redes, horário e o caminho até a loja.</span></li>
-      </ol><p class="seja-troca">Sem mensalidade: é troca de divulgação. Você divulga a Toca Pet na loja, nós divulgamos a sua loja no site.</p>
-      <p class="seja-troca leve">🐾 E tem mais: os clientes da Toca Pet ganham patinhas quando visitam uma loja parceira e leem o nosso QR no balcão. Mais gente entrando na sua loja.</p></section>
+      </ol><p class="seja-troca">Sem mensalidade: é troca de divulgação. Você divulga a Pata & Lar na loja, nós divulgamos a sua loja no site.</p>
+      <p class="seja-troca leve">🐾 E tem mais: os clientes da Pata & Lar ganham patinhas quando visitam uma loja parceira e leem o nosso QR no balcão. Mais gente entrando na sua loja.</p></section>
       ${l.length ? `<section class="seja-vitrine"><h2>Alguns dos nossos parceiros</h2><div class="gq-grade">${l.slice(0, 3).map((p, i) => capaParceiro(p, i)).join('')}</div><p class="seja-ver"><a class="bt claro" href="#/parceiros">Ver todos os parceiros</a></p></section>` : ''}
       <section class="seja-form cartao" id="seja-form"><h2>Cadastre o seu pet shop</h2><p class="sub">Entramos em contato pelo WhatsApp para combinar a visita.</p>
         <form id="f-seja" novalidate>
@@ -1776,12 +1776,12 @@
           ${p.chamada ? `<p class="pq-chamada">${esc(p.chamada)}</p>` : ''}
           <div class="pq-redes">${redes}${previa ? '' : `<button type="button" class="pq-rede pq-share" data-compartilhar>${ICP.compartilhar}<span>Compartilhar</span></button>`}</div>
         </div>
-        <span class="pq-selo" aria-hidden="true">${ICP.estrela}<b>${esc(p.selo || 'Parceiro Toca Pet')}</b></span>
+        <span class="pq-selo" aria-hidden="true">${ICP.estrela}<b>${esc(p.selo || 'Parceiro Pata & Lar')}</b></span>
       </header>
       <div class="pq-corpo">
         ${(() => { const ab = temHorario(p.horarios) ? abertoAgora(p.horarios) : null; const acoes = [p.whatsapp ? `<a class="bt laranja" data-ev="whatsapp" href="${esc(p.whatsapp)}" target="_blank" rel="noopener">Chamar a loja no WhatsApp</a>` : '', p.mapa ? `<a class="bt claro" data-ev="mapa" href="${esc(p.mapa)}" target="_blank" rel="noopener">Como chegar</a>` : ''].join('');
-          return `<section class="pq-anuncio"><div class="pa-txt"><small>Anúncio · ${esc(p.selo || 'Parceiro Toca Pet')}</small><b>${esc(p.frase || p.chamada || p.nome)}</b><span>${stHorario(p.horarios)}${p.bairro ? (temHorario(p.horarios) ? ' · ' : '') + esc(p.bairro) : ''}</span></div>${acoes ? `<div class="pa-bts">${acoes}</div>` : ''}</section>`; })()}
-        ${Number(p.patinhas_visita) > 0 ? `<section class="pq-patinhas"><span aria-hidden="true">🐾</span><div><b>Ganhe ${Number(p.patinhas_visita)} patinhas visitando a loja</b><span>No balcão tem o QR da Toca Pet: leia com o celular, com a sua conta aberta. Vale uma vez por mês em cada loja parceira.</span>${S.token ? '' : '<a class="bt peq laranja" href="#/criar">Criar minha conta</a>'}</div></section>` : ''}
+          return `<section class="pq-anuncio"><div class="pa-txt"><small>Anúncio · ${esc(p.selo || 'Parceiro Pata & Lar')}</small><b>${esc(p.frase || p.chamada || p.nome)}</b><span>${stHorario(p.horarios)}${p.bairro ? (temHorario(p.horarios) ? ' · ' : '') + esc(p.bairro) : ''}</span></div>${acoes ? `<div class="pa-bts">${acoes}</div>` : ''}</section>`; })()}
+        ${Number(p.patinhas_visita) > 0 ? `<section class="pq-patinhas"><span aria-hidden="true">🐾</span><div><b>Ganhe ${Number(p.patinhas_visita)} patinhas visitando a loja</b><span>No balcão tem o QR da Pata & Lar: leia com o celular, com a sua conta aberta. Vale uma vez por mês em cada loja parceira.</span>${S.token ? '' : '<a class="bt peq laranja" href="#/criar">Criar minha conta</a>'}</div></section>` : ''}
         ${hist.length && !oc.has('historia') ? `<section class="pq-hist"><h2>A história</h2>${hist.map((t) => `<p>${esc(t)}</p>`).join('')}</section>` : ''}
         ${(p.servicos || []).length && !oc.has('servicos') ? `<section class="pq-serv"><h2>O que tem lá</h2><ul>${p.servicos.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></section>` : ''}
         ${fotos.length && !oc.has('fotos') ? `<section class="pq-fotos"><h2>Fotos</h2><div class="pq-galeria">${fotos.map((u, i) => `<button type="button" class="pq-ft" data-foto="${i}" aria-label="Abrir a foto ${i + 1}"><img src="${esc(u)}" alt="Foto ${i + 1} de ${esc(p.nome)}" loading="lazy" decoding="async"></button>`).join('')}</div></section>` : ''}
@@ -1822,7 +1822,7 @@
   }
   async function telaParceiro(app, slug) {
     const p = await api('GET', '/publico/parceiros/' + encodeURIComponent(slug));
-    document.title = p.nome + ' · Parceiro ' + (S.tituloPadrao || 'Toca Pet');
+    document.title = p.nome + ' · Parceiro ' + (S.tituloPadrao || 'Pata & Lar');
     app.innerHTML = paginaParceiro(p, false); ligarParceiro(app, p, false);
   }
   // prévia do painel: o rascunho chega por mensagem e a tela se redesenha na hora

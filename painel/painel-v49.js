@@ -83,7 +83,7 @@
     el.innerHTML = `<div class="mp">
       <section class="mp-topo" style="--pc:${esc(cor)}">
         <div class="mp-foto" id="mp-foto">${P.fotoV({ nome: d.nome, foto, cor }, 128)}</div>
-        <div class="mp-quem"><small>${esc(papel)}</small><h2>${esc(d.nome)}</h2><span class="selo-v ${rod ? 'rod' : ''}">${rod ? '✔ Parceiro verificado · Grupo Rodrigues' : '✔ Equipe Toca Pet'}</span>
+        <div class="mp-quem"><small>${esc(papel)}</small><h2>${esc(d.nome)}</h2><span class="selo-v ${rod ? 'rod' : ''}">${rod ? '✔ Parceiro verificado · Grupo Rodrigues' : '✔ Equipe Pata & Lar'}</span>
           <div class="mp-num"><span><b>${N.visitas || 0}</b> visitas feitas</span>${N.avaliacoes ? `<span><b>${String(N.nota).replace('.', ',')}★</b> em ${N.avaliacoes} avaliações</span>` : ''}</div>
           <div class="linha-bts"><label class="bt laranja peq mp-trocar">📷 Trocar a foto<input type="file" accept="image/*" id="mp-arq"></label>${urlPag && pg.publicada !== false && !rod ? `<a class="bt claro peq" href="${esc(urlPag)}" target="_blank" rel="noopener">👁 Ver a página no site</a>` : ''}</div></div>
       </section>
@@ -109,7 +109,7 @@
         <div class="mp-salvar"><div class="msg" id="mp-msg"></div><button class="bt laranja cheio">💾 Salvar perfil</button></div>
       </form></div>`;
     const $ = (x) => el.querySelector(x); const f = $('#mp-form');
-    const previa = () => { $('#mp-previa').innerHTML = `<div class="mp-qc">${P.fotoV({ nome: d.nome, foto, cor }, 76)}<div><small>QUEM VAI NA SUA CASA</small><b>${esc(nome1(d.nome))}</b><span class="selo-v ${rod ? 'rod' : ''}">${rod ? '✔ Parceiro verificado · Grupo Rodrigues' : '✔ Equipe Toca Pet'}</span>${f.frase.value.trim() ? `<em>“${esc(f.frase.value.trim())}”</em>` : ''}</div></div>`;
+    const previa = () => { $('#mp-previa').innerHTML = `<div class="mp-qc">${P.fotoV({ nome: d.nome, foto, cor }, 76)}<div><small>QUEM VAI NA SUA CASA</small><b>${esc(nome1(d.nome))}</b><span class="selo-v ${rod ? 'rod' : ''}">${rod ? '✔ Parceiro verificado · Grupo Rodrigues' : '✔ Equipe Pata & Lar'}</span>${f.frase.value.trim() ? `<em>“${esc(f.frase.value.trim())}”</em>` : ''}</div></div>`;
       $('#mp-foto').innerHTML = P.fotoV({ nome: d.nome, foto, cor }, 128); el.querySelector('.mp-topo').style.setProperty('--pc', cor); };
     const desenharFotos = () => { const box = $('#mp-fotos'); if (!box) return;
       box.innerHTML = fotos.map((id, i) => `<div class="mp-ft"><img src="${P.img(id)}" alt=""><button type="button" data-tirar="${i}" aria-label="Tirar foto">✕</button></div>`).join('') + (fotos.length < 6 ? `<label class="mp-ft novo">＋<input type="file" accept="image/*" id="mp-ft-arq"></label>` : ''); };

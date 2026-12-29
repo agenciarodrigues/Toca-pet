@@ -1,5 +1,5 @@
 // ======================================================================
-// (v5.7) 🏆 Vitrine de PET SHOPS PARCEIROS no site — a troca: eles deixam o panfleto/QR da Toca Pet no balcão,
+// (v5.7) 🏆 Vitrine de PET SHOPS PARCEIROS no site — a troca: eles deixam o panfleto/QR da Pata & Lar no balcão,
 // e o site divulga cada um numa página bonita, estilo capa de revista (foto, história, redes, mapa, benefício).
 // Usa a mesma tabela "parceiros" da Captação (v5.2): o QR por local já conta quantos clientes cada parceiro trouxe.
 // Conta visitas e cliques (WhatsApp, Instagram, mapa…) por mês, sem guardar nada de quem clicou: é o "relatório" para o parceiro.
@@ -13,7 +13,7 @@ const EVENTOS = ['visita', 'whatsapp', 'instagram', 'facebook', 'tiktok', 'site'
 const SECOES = ['historia', 'servicos', 'fotos', 'endereco'];
 // textos da aba (o Administrador edita no painel)
 const TEXTOS = { alcance: 'mais de 4.000 pessoas por mês', divulgacao: 'Trabalhamos com influenciadores e com grupos de mais de 100 mil pessoas no Facebook, no Instagram e no WhatsApp: a loja parceira aparece para muito mais gente.', patinhas_visita: 2, seja_titulo: 'Seja nosso parceiro',
-  seja_texto: 'É uma troca de divulgação: você deixa os panfletos da Toca Pet na sua loja e nós anunciamos o seu pet shop no nosso site, com página própria, fotos, redes sociais e o caminho até a loja.' };
+  seja_texto: 'É uma troca de divulgação: você deixa os panfletos da Pata & Lar na sua loja e nós anunciamos o seu pet shop no nosso site, com página própria, fotos, redes sociais e o caminho até a loja.' };
 const { fone } = require('./v52');
 const rede = (v, base) => { const s = String(v || '').trim(); if (!s) return null; if (/^https:\/\/[^\s<>"']{4,300}$/i.test(s)) return s; if (/^http:\/\//i.test(s)) return null;
   const u = s.replace(/^@/, '').replace(/^(www\.)?(instagram|facebook|tiktok)\.com\//i, '').replace(/[^\w.]/g, ''); return u ? base + u : null; };
@@ -55,7 +55,7 @@ module.exports = function (c) {
   function publico(p, completo) {
     const g = p.pagina || {}; const hs = horariosOk(g.horarios); const f = fone(g.whatsapp || (p.celular ? p.telefone : '')); const tel = fone(p.telefone);
     const end = [p.endereco, p.bairro].filter(Boolean).join(' · ');
-    const base = { slug: p.slug, nome: p.nome, chamada: g.chamada || '', frase: g.frase || '', edicao: g.edicao || (p.bairro ? 'Edição ' + p.bairro : ''), selo: g.selo || 'Parceiro Toca Pet',
+    const base = { slug: p.slug, nome: p.nome, chamada: g.chamada || '', frase: g.frase || '', edicao: g.edicao || (p.bairro ? 'Edição ' + p.bairro : ''), selo: g.selo || 'Parceiro Pata & Lar',
       capa: g.capa || null, logo: g.logo || null, estilo: ESTILOS.includes(g.estilo) ? g.estilo : 'dourado', layout: LAYOUTS.includes(g.layout) ? g.layout : 'revista', fonte: FONTES.includes(g.fonte) ? g.fonte : 'serifa',
       cor: /^#[0-9a-f]{6}$/i.test(g.cor || '') ? g.cor : null, destaque: !!g.destaque, bairro: p.bairro || '', zona: zonaDe(p.bairro), horarios: hs, tipo: p.tipo };
     if (!completo) return base;
@@ -170,7 +170,7 @@ module.exports = function (c) {
     res.json({ itens: out });
   }));
 
-  // ---------------- 🐾 cliente com conta lê o QR da Toca Pet no balcão do parceiro: ganha patinhas (1 vez por mês em cada loja)
+  // ---------------- 🐾 cliente com conta lê o QR da Pata & Lar no balcão do parceiro: ganha patinhas (1 vez por mês em cada loja)
   app.post('/api/cliente/parceiro-visita', authCli, h(async (req, res) => {
     const cod = String((req.body || {}).o || '').toUpperCase(); if (!/^[A-Z0-9]{4,10}$/.test(cod)) return res.json({ ganhou: 0 });
     const p = await db.get('SELECT p.id, p.nome FROM origens o JOIN parceiros p ON p.id=o.parceiro_id WHERE o.codigo=? AND o.ativo AND p.vitrine', [cod]); if (!p) return res.json({ ganhou: 0 });
