@@ -15,6 +15,7 @@ const PADRAO = {
   marca: 'Flow Connection', preco_mes: 30, precos_ano: {}, contato_whatsapp: '', pix: { chave: '', tipo: '', nome: 'FLOW CONNECTION', cidade: 'SAO PAULO' },
   apps: ['Flow Player', 'IPTV Smarters', 'XCIPTV (TV Box)', 'Smart TV Samsung', 'Smart TV LG', 'Roku', 'Android TV', 'Fire Stick', 'Celular Android', 'iPhone'],
   descontos: [], logo: null, personagem: null, indicacao_meses: 1, mostrar_adulto: true,
+  parceiros: [], parc: { cor: 'colorido', forma: 'quadrado', tamanho: 64, velocidade: 'devagar', entrada: true, fundo: true, conta: true, nomes: true },
   vitrine: ['🎬 Filmes lançamento', '📺 Séries completas', '⚽ Futebol ao vivo', '🏆 Todos os campeonatos', '🥊 Lutas e esportes', '📡 Canais abertos e fechados', '🧸 Desenhos e infantil', '🎵 Shows e música', '🌍 Documentários', '✨ 4K e Full HD', '🔞 +18 Adulto'],
   mensagem: '✅ *Renovação confirmada!*\n\nOlá, {nome}! Sua assinatura *{marca}* foi renovada.\n\n📅 Renovado: *{meses_txt}*\n💰 Valor: *{valor}*\n🗓️ Novo vencimento: *{vencimento}*\n\n🔐 *Seus dados de acesso*\nUsuário: {usuario}\nSenha: {senha}\n\n{obs}Obrigado por continuar com a gente! 💜',
 };
@@ -61,7 +62,7 @@ module.exports = function (c) {
   const tentativas = new Map(); const limite = (req, n, q) => { const ip = (q || '') + ':' + String(req.ip || ''); const t = Date.now(); const l = (tentativas.get(ip) || []).filter((x) => t - x < 3600e3); if (l.length >= n) throw erro(429, 'Muitas tentativas. Espere um pouco ou fale com a Flow no WhatsApp.'); l.push(t); tentativas.set(ip, l); if (tentativas.size > 5000) tentativas.clear(); };
 
   app.get('/api/flow/config', h(async (req, res) => { const F = await conf(); res.setHeader('Cache-Control', 'no-store');
-    res.json({ marca: F.marca, preco_mes: precoMes(F), apps: F.apps, contato: F.contato_whatsapp ? 'https://wa.me/55' + so(F.contato_whatsapp) : null, logo: F.logo, personagem: F.personagem, descontos: F.descontos || [], indicacao_meses: Number(F.indicacao_meses) || 1, vitrine: (F.vitrine || PADRAO.vitrine).filter((x) => F.mostrar_adulto !== false || !/\+18|adult/i.test(x)) }); }));
+    res.json({ marca: F.marca, preco_mes: precoMes(F), apps: F.apps, contato: F.contato_whatsapp ? 'https://wa.me/55' + so(F.contato_whatsapp) : null, logo: F.logo, personagem: F.personagem, descontos: F.descontos || [], indicacao_meses: Number(F.indicacao_meses) || 1, parceiros: (F.parceiros || []).filter((x) => x && x.img), parc: { ...PADRAO.parc, ...(F.parc || {}) }, vitrine: (F.vitrine || PADRAO.vitrine).filter((x) => F.mostrar_adulto !== false || !/\+18|adult/i.test(x)) }); }));
   app.post('/api/flow/cadastro', h(async (req, res) => {
     limite(req, 8, 'c'); const b = req.body || {}; const nome = txt(b.nome, 80); const w = fone(b.whatsapp); const s = String(b.senha || '');
     if (!nome || nome.length < 3) throw erro(400, 'Escreva o seu nome.'); if (!w) throw erro(400, 'WhatsApp: celular com DDD (ex.: 11 98888-7777).'); if (s.length < 6) throw erro(400, 'A senha do app precisa de pelo menos 6 letras ou números.');
@@ -264,6 +265,10 @@ module.exports = function (c) {
     for (const k of ['logo', 'personagem']) if (k in b) v[k] = Number(b[k]) || null;
     if ('vitrine' in b) v.vitrine = (Array.isArray(b.vitrine) ? b.vitrine : []).map((x) => txt(x, 40)).filter(Boolean).slice(0, 24);
     if ('mostrar_adulto' in b) v.mostrar_adulto = !!b.mostrar_adulto;
+    // (v5.8.1) 🤝 empresas parceiras: só a logo e o nome (não clicável), passando no app/site do cliente
+    if ('parceiros' in b) v.parceiros = (Array.isArray(b.parceiros) ? b.parceiros : []).map((x) => ({ img: Math.round(Number(x && x.img)) || null, nome: txt(x && x.nome, 40) || '' })).filter((x) => x.img).slice(0, 80);
+    if ('parc' in b) { const o = b.parc || {}; v.parc = { cor: o.cor === 'cinza' ? 'cinza' : 'colorido', forma: ['quadrado', 'retangulo', 'redondo'].includes(o.forma) ? o.forma : 'quadrado', tamanho: Math.max(36, Math.min(140, Math.round(Number(o.tamanho) || 64))),
+      velocidade: ['devagar', 'normal', 'rapido'].includes(o.velocidade) ? o.velocidade : 'devagar', entrada: o.entrada !== false, fundo: o.fundo !== false, conta: o.conta !== false, nomes: o.nomes !== false }; }
     if ('indicacao_meses' in b) v.indicacao_meses = Math.max(0, Math.min(12, Math.round(Number(b.indicacao_meses) || 0)));
     await salvarCfg('flow', v); res.json(v);
   }));

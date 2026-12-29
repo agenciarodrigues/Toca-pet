@@ -22,7 +22,7 @@
   const diasTxt = (d) => (d == null ? 'sem vencimento' : d < 0 ? `EXPIRADO há ${-d}d` : d === 0 ? 'vence hoje' : `${d}d`);
   const corDias = (d) => (d == null ? 'cin' : d < 0 ? 'ver' : d <= 5 ? 'am' : 'ok');
   const SITE = 'https://flow-connection.pages.dev';   // mesmo endereço do flow-site/config.js
-  const ABAS = [['', 'Pedidos'], ['clientes', 'Clientes'], ['historico', 'Histórico'], ['outros', 'Esqueci / teste'], ['base', 'Base do painel'], ['config', 'Aparência e preços']];
+  const ABAS = [['', 'Pedidos'], ['clientes', 'Clientes'], ['historico', 'Histórico'], ['outros', 'Esqueci / teste'], ['base', 'Base do painel'], ['parceiros', 'Parceiros'], ['config', 'Aparência e preços']];
   const cab = (at, r) => `<div class="fl-cab"><div class="fl-marca"><span>📺</span><b>Flow IPTV</b><small>só você vê esta aba</small></div>
     ${r ? `<div class="fl-kpis">${[['Clientes', r.clientes, 'clientes'], ['Vencem em 5 dias', r.vencem, 'clientes?f=vencem'], ['Vencidos', r.vencidos, 'clientes?f=vencidos'], ['Recebido no mês', brl(r.recebido_mes), 'historico'], ['Pedidos', r.pendentes, '']].map(([t, v, ir]) => `<a href="#/flow/${ir}"><small>${t}</small><b>${esc(v)}</b></a>`).join('')}</div>` : ''}
     <nav class="fl-abas">${ABAS.map(([k, t]) => `<a href="#/flow/${k}" class="${at === k ? 'on' : ''}">${t}</a>`).join('')}</nav></div>`;
@@ -30,7 +30,7 @@
   P.telas.flow = async (el, partes) => {
     const [sub, id] = [(partes[0] || '').split('?')[0], partes[1]];
     if (sub === 'clientes' && id) return telaCliente(el, Number(id));
-    const f = { clientes: telaClientes, historico: telaHistorico, outros: telaOutros, base: telaBase, config: telaConfig }[sub] || telaPedidos;
+    const f = { clientes: telaClientes, historico: telaHistorico, outros: telaOutros, base: telaBase, parceiros: telaParceiros, config: telaConfig }[sub] || telaPedidos;
     return f(el, sub);
   };
   P.telas.flow.titulo = 'Flow IPTV';
@@ -189,6 +189,38 @@
       if (dl && await P.confirmar('Apagar esta linha da base? (o cliente no app não é apagado)', 'Apagar', true)) { await P.api('DELETE', '/admin/flow/base/' + dl.dataset.del); telaBase(el); } };
     pinta(''); el.querySelector('#bf').oninput = (e) => pinta(e.target.value.trim().toLowerCase());
     el.querySelector('#bs').onclick = async () => { try { const r = await P.api('POST', '/admin/flow/base', { texto: el.querySelector('#bt').value }); P.toast(`${r.gravados} gravado(s) ✅`); if (r.nao_entendi.length) alert('Não entendi estas linhas:\n' + r.nao_entendi.join('\n')); telaBase(el); } catch (e) { msg(el.querySelector('.msg'), e.message); } };
+  }
+
+  // ---------------------------------------------------------------- 🤝 empresas parceiras (logo + nome, não clicável) — aparecem no app/site do cliente
+  async function telaParceiros(el) {
+    const [r0, c] = await Promise.all([P.api('GET', '/admin/flow/resumo'), P.api('GET', '/admin/flow/config')]);
+    let L = (c.parceiros || []).map((x) => ({ ...x })); const o = { cor: 'colorido', forma: 'quadrado', tamanho: 64, velocidade: 'devagar', entrada: true, fundo: true, conta: true, nomes: true, ...(c.parc || {}) };
+    el.innerHTML = cab('parceiros', r0) + `<div class="cartao"><h3>Empresas parceiras</h3><p class="sub">Coloque a logo e o nome de cada empresa que trabalha com a Flow. Elas ficam passando devagar no app e no site dos clientes (não são clicáveis). Pode colocar quantas quiser. Use só logos de empresas parceiras de verdade, que autorizaram.</p>
+      <div class="fl-form"><label class="campo"><span>Cor</span><select id="pc"><option value="colorido">Colorido</option><option value="cinza">Cinza (preto e branco)</option></select></label>
+      <label class="campo"><span>Formato</span><select id="pf"><option value="quadrado">Quadrado</option><option value="retangulo">Retângulo</option><option value="redondo">Redondo</option></select></label>
+      <label class="campo"><span>Velocidade</span><select id="pv"><option value="devagar">Devagar</option><option value="normal">Normal</option><option value="rapido">Rápido</option></select></label>
+      <label class="campo"><span>Tamanho: <b id="tt">${o.tamanho}</b> px</span><input type="range" min="36" max="140" step="2" id="pt" value="${o.tamanho}"></label>
+      <div class="campo fl-larga"><span>Onde aparece</span><div class="fl-chips" id="onde">${[['entrada', 'Entrada (embaixo do usuário e senha)'], ['fundo', 'Fundo da entrada (aparece e some)'], ['conta', 'Dentro da conta do cliente'], ['nomes', 'Mostrar o nome embaixo']].map(([k, t]) => `<button type="button" data-k="${k}" class="${o[k] !== false ? 'on' : ''}">${t}</button>`).join('')}</div></div></div></div>
+      <h3 class="fl-h">Prévia</h3><div class="fl-pv-caixa" id="prev"></div>
+      <div class="linha-bts"><label class="bt verde" for="pa">➕ Adicionar logos</label><input type="file" id="pa" accept="image/png,image/jpeg,image/webp" multiple hidden><button class="bt" id="ps">Salvar</button></div><div class="msg" id="pm"></div>
+      <div class="lista" id="pl"></div>`;
+    ['pc', 'pf', 'pv'].forEach((i) => (el.querySelector('#' + i).value = { pc: o.cor, pf: o.forma, pv: o.velocidade }[i]));
+    const ler = () => { o.cor = el.querySelector('#pc').value; o.forma = el.querySelector('#pf').value; o.velocidade = el.querySelector('#pv').value; o.tamanho = Number(el.querySelector('#pt').value); el.querySelector('#tt').textContent = o.tamanho; };
+    const prev = () => { ler(); const t = o.tamanho, w = o.forma === 'retangulo' ? t * 1.7 : t, rr = o.forma === 'redondo' ? '50%' : o.forma === 'retangulo' ? '12px' : '16px';
+      const it = L.map((x) => `<figure style="margin:0;display:grid;justify-items:center;gap:6px;width:${Math.max(w, t * 1.5)}px"><span style="width:${w}px;height:${t}px;border-radius:${rr};background:#fff;display:grid;place-items:center;overflow:hidden;box-shadow:0 0 0 1px #B57BFF55"><img src="${P.img(x.img)}" style="width:86%;height:86%;object-fit:contain;${o.cor === 'cinza' ? 'filter:grayscale(1)' : ''}"></span>${o.nomes !== false && x.nome ? `<figcaption style="font-size:12px;font-weight:700;color:#C9BCEB;text-align:center">${esc(x.nome)}</figcaption>` : ''}</figure>`).join('');
+      el.querySelector('#prev').innerHTML = L.length ? `<small>Empresas parceiras</small><div class="fl-pv-jan"><div class="fl-pv-tri" style="animation-duration:${Math.max(8, L.length * ({ devagar: 5, normal: 3.2, rapido: 2 }[o.velocidade]))}s">${it}${it}</div></div>` : '<p class="sub" style="color:#C9BCEB">Adicione logos para ver a prévia.</p>'; };
+    const lista = () => { el.querySelector('#pl').innerHTML = L.map((x, i) => `<div class="item"><img src="${P.img(x.img)}" alt="" style="width:46px;height:46px;object-fit:contain;background:#fff;border-radius:10px;border:1px solid var(--linha)"><span class="meio"><input data-n="${i}" value="${esc(x.nome || '')}" placeholder="Nome da empresa" maxlength="40" style="width:100%;padding:9px;border-radius:10px;border:1px solid var(--linha);background:var(--cartao);color:var(--tinta);font:inherit"></span>
+      <span class="linha-bts" style="margin:0"><button class="bt peq claro" data-up="${i}" ${i ? '' : 'disabled'}>↑</button><button class="bt peq claro" data-dn="${i}" ${i < L.length - 1 ? '' : 'disabled'}>↓</button><button class="fl-lk" data-rm="${i}">tirar</button></span></div>`).join('') || '<div class="cartao vazio"><p>Nenhuma empresa ainda. Toque em "Adicionar logos".</p></div>'; prev(); };
+    el.querySelector('#pl').oninput = (e) => { const i = e.target.dataset.n; if (i != null) { L[i].nome = e.target.value; prev(); } };
+    el.querySelector('#pl').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.up) [L[d.up - 1], L[d.up]] = [L[d.up], L[d.up - 1]]; if (d.dn) [L[+d.dn + 1], L[d.dn]] = [L[d.dn], L[+d.dn + 1]]; if (d.rm) L.splice(+d.rm, 1); lista(); };
+    ['pc', 'pf', 'pv', 'pt'].forEach((i) => (el.querySelector('#' + i).oninput = prev));
+    el.querySelector('#onde').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; b.classList.toggle('on'); o[b.dataset.k] = b.classList.contains('on'); prev(); };
+    el.querySelector('#pa').onchange = async (e) => { const fs = [...e.target.files]; for (const f of fs) { try { P.toast('Enviando ' + f.name + '…');
+        const dataUrl = f.type === 'image/png' ? await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(f); }) : await P.lerFoto(f, 800);
+        const r = await P.api('POST', '/admin/arquivos', { dataUrl, dono_tipo: 'site', tipo: 'foto' }); L.push({ img: r.id, nome: f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').slice(0, 40) }); lista(); } catch (x) { P.toast(x.message); } }
+      e.target.value = ''; P.toast('Confira os nomes e toque em Salvar.'); };
+    el.querySelector('#ps').onclick = async () => { ler(); try { await P.api('PUT', '/admin/flow/config', { parceiros: L, parc: o }); msg(el.querySelector('#pm'), 'Salvo ✅ Já aparece no app e no site dos clientes.', true); } catch (x) { msg(el.querySelector('#pm'), x.message); } };
+    lista();
   }
 
   // ---------------------------------------------------------------- aparência e preços

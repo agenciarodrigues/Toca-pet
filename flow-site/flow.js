@@ -42,6 +42,27 @@
   const mascote = (cls) => `<img class="et ${cls || ''}" src="${esc(S.cfg && S.cfg.personagem ? img(S.cfg.personagem) : 'et-flow.webp')}" alt="ET da Flow">`;
   const logoSrc = () => (S.cfg && S.cfg.logo ? img(S.cfg.logo) : 'logo-flow.webp');
   const logo = () => `<img class="logo-flow" src="${esc(logoSrc())}" alt="${esc(marca())}">`;
+  // (v5.8.1) 🤝 empresas parceiras: só logo + nome, não clicável. Faixa passando devagar e logos no fundo (aparecem e somem).
+  const PO = () => ({ cor: 'colorido', forma: 'quadrado', tamanho: 64, velocidade: 'devagar', entrada: true, fundo: true, conta: true, nomes: true, ...((S.cfg && S.cfg.parc) || {}) });
+  const parcs = () => ((S.cfg && S.cfg.parceiros) || []).filter((x) => x && x.img);
+  function faixaParceiros(lugar) {
+    const l = parcs(), o = PO(); if (!l.length || !o[lugar]) return '';
+    const seg = { devagar: 5, normal: 3.2, rapido: 2 }[o.velocidade] || 5; const rep = l.length < 6 ? Math.ceil(6 / l.length) : 1; const base = Array.from({ length: rep }, () => l).flat();
+    const it = base.map((x) => `<figure class="pf-item"><span class="pf-img"><img src="${esc(img(x.img))}" alt="" loading="lazy" decoding="async"></span>${o.nomes && x.nome ? `<figcaption>${esc(x.nome)}</figcaption>` : ''}</figure>`).join('');
+    return `<section class="parc-faixa pf-${o.forma} ${o.cor === 'cinza' ? 'pf-cinza' : ''}" style="--pt:${o.tamanho}px;--pd:${Math.round(base.length * seg)}s" aria-label="Empresas parceiras: ${esc(l.map((x) => x.nome).filter(Boolean).join(', '))}">
+      <h3>Empresas parceiras</h3><div class="pf-janela"><div class="pf-trilho" aria-hidden="true">${it}${it}</div></div></section>`;
+  }
+  function fundoParceiros(ligar) {
+    let f = document.getElementById('fundo-parc'); const l = parcs(), o = PO();
+    if (!ligar || !l.length || !o.fundo) { if (f) f.remove(); return; }
+    if (f && f.dataset.k === JSON.stringify([l, o.cor, o.forma])) return; if (f) f.remove();
+    f = document.createElement('div'); f.id = 'fundo-parc'; f.dataset.k = JSON.stringify([l, o.cor, o.forma]); f.className = `pf-${o.forma} ${o.cor === 'cinza' ? 'pf-cinza' : ''}`; f.setAttribute('aria-hidden', 'true');
+    const n = Math.min(18, Math.max(8, l.length * 2)); let h = ''; let sem = 7;
+    const rnd = () => ((sem = (sem * 9301 + 49297) % 233280) / 233280);
+    for (let i = 0; i < n; i++) { const x = l[i % l.length]; const lado = i % 2 ? 62 + rnd() * 30 : 2 + rnd() * 26; const t = 40 + rnd() * 50;
+      h += `<span style="left:${lado.toFixed(1)}%;top:${(4 + (i / n) * 88 + rnd() * 4).toFixed(1)}%;--tam:${Math.round(t)}px;animation-delay:${(rnd() * 12).toFixed(1)}s;animation-duration:${(9 + rnd() * 6).toFixed(1)}s"><img src="${esc(img(x.img))}" alt="" loading="lazy"></span>`; }
+    f.innerHTML = h; document.body.prepend(f);
+  }
   // faixa animada com o que tem na Flow (filmes, séries, futebol, canais ao vivo, +18…)
   const faixa = () => { const l = (S.cfg && S.cfg.vitrine) || []; if (!l.length) return ''; const it = l.map((x) => `<span>${esc(x)}</span>`).join('');
     return `<div class="faixa" aria-label="O que tem na Flow: ${esc(l.join(', '))}"><div class="faixa-trilho" aria-hidden="true">${it}${it}</div></div>`; };
@@ -58,6 +79,7 @@
     if (S.token && S.eu && (rota === '' || rota === 'entrar' || rota === 'criar')) { if (!S.eu.usuario && !S.eu.sem_conta) return (location.hash = '#/ligar'); }
     const f = RT[S.token ? (rota || 'inicio') : (rota || 'boas')] || RT[S.token ? 'inicio' : 'boas'];
     desenharNav(S.token ? rota || 'inicio' : null); window.scrollTo(0, 0);
+    fundoParceiros(!S.token && ['', 'entrar', 'criar'].includes(rota || ''));
     try { await f(arg); } catch (e) { erroTela(e.message); }
   }
   const app = () => $('#app');
@@ -75,7 +97,7 @@
     app().innerHTML = `<div class="boas"><div class="logo-grande">${logo()}</div><div class="heroi">${mascote()}</div>${faixa()}
       <h1>Sua TV, seu vencimento e sua renovação <b>na palma da mão</b>.</h1><p class="sub">Veja quantos dias faltam, renove no Pix e receba o recibo e os dados de acesso aqui mesmo.</p>
       <a class="bt" href="#/criar">Criar minha conta</a><a class="bt sec" href="#/entrar">Já tenho conta: entrar</a>
-      <div class="linha"><a class="bt sec peq" href="#/teste">🎁 Teste grátis</a>${S.cfg.contato ? `<a class="bt sec peq" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Falar com a Flow</a>` : ''}</div></div>`;
+      <div class="linha"><a class="bt sec peq" href="#/teste">🎁 Teste grátis</a>${S.cfg.contato ? `<a class="bt sec peq" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Falar com a Flow</a>` : ''}</div>${faixaParceiros('entrada')}</div>`;
   };
   RT.criar = async () => {
     const ind = ls.get('flow_ind') || '';
@@ -84,13 +106,13 @@
       <label class="campo"><span>WhatsApp com DDD</span><input name="whatsapp" required inputmode="tel" autocomplete="tel" placeholder="11 98888-7777"></label>
       <label class="campo"><span>Crie uma senha para o app</span><input name="senha" type="password" required minlength="6" autocomplete="new-password"></label>
       <label class="campo"><span>Código de quem indicou (se tiver)</span><input name="indicacao" value="${esc(ind)}" maxlength="20" style="text-transform:uppercase"></label>
-      <p class="msg"></p><button class="bt" type="submit">Criar conta</button></form><p class="sub" style="text-align:center">Já tem conta? <a href="#/entrar">Entrar</a></p></div>`;
+      <p class="msg"></p><button class="bt" type="submit">Criar conta</button></form><p class="sub" style="text-align:center">Já tem conta? <a href="#/entrar">Entrar</a></p>${faixaParceiros('entrada')}</div>`;
     form($('#f'), async (d) => { const r = await api('/flow/cadastro', { body: Object.fromEntries(d) }); entrarCom(r.token); ls.set('flow_ind', null); S.eu = null; location.hash = '#/ligar'; });
   };
   RT.entrar = async () => {
     app().innerHTML = `<div class="pilha">${topo('Entrar', true)}<div class="logo-grande peq">${logo()}</div>${faixa()}<form id="f" class="pilha"><label class="campo"><span>WhatsApp ou usuário do IPTV</span><input name="login" required autocomplete="username"></label>
       <label class="campo"><span>Senha do app</span><input name="senha" type="password" required autocomplete="current-password"></label><p class="msg"></p><button class="bt" type="submit">Entrar</button></form>
-      <button class="link" onclick="location.hash='#/esqueci'">Esqueci a senha ou o usuário</button></div>`;
+      <button class="link" onclick="location.hash='#/esqueci'">Esqueci a senha ou o usuário</button>${faixaParceiros('entrada')}</div>`;
     form($('#f'), async (d) => { const r = await api('/flow/entrar', { body: Object.fromEntries(d) }); entrarCom(r.token); S.eu = null; location.hash = '#/inicio'; });
   };
   RT.esqueci = async () => {
@@ -147,7 +169,7 @@
       <button class="brilho" onclick="location.hash='#/indique'"><b>🎁 Indique e ganhe 1 mês</b><span>Seu amigo assina e você ganha ${S.cfg.indicacao_meses > 1 ? S.cfg.indicacao_meses + ' meses' : '1 mês'} grátis. Sem limite!</span><em>Ver meu código</em></button>
       ${eu.usuario ? `<div class="grade2"><div class="dado"><small>Usuário</small><b>${esc(eu.usuario)}</b><button data-c="${esc(eu.usuario)}">copiar</button></div><div class="dado"><small>Senha</small><b id="sv">••••••</b><button id="vs">ver</button></div></div>
       <div class="dado"><small>Onde você assiste</small><b>${esc((eu.apps || []).join(' e ') || '—')}</b> <button onclick="location.hash='#/conta'">mudar</button></div>` : ''}
-      <a class="item" href="#/recibos"><span><b>🧾 Meus recibos</b><small>${(eu.pedidos || []).filter((p) => p.status === 'confirmado').length} renovação(ões)</small></span><span>›</span></a></div>`;
+      <a class="item" href="#/recibos"><span><b>🧾 Meus recibos</b><small>${(eu.pedidos || []).filter((p) => p.status === 'confirmado').length} renovação(ões)</small></span><span>›</span></a>${faixaParceiros('conta')}</div>`;
     app().querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => copiar(b.dataset.c, 'Usuário copiado!')));
     const vs = $('#vs'); if (vs) vs.onclick = () => { const s = $('#sv'); const on = s.textContent.startsWith('•'); s.textContent = on ? eu.senha_iptv || '—' : '••••••'; vs.textContent = on ? 'esconder' : 'ver'; };
   };
