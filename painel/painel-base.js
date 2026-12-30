@@ -9,8 +9,23 @@
   // (v5.6) versão do código do painel: vai em todo pedido ao servidor (X-Painel). Painel antigo para de funcionar depois de cada atualização.
   const VERSAO_PAINEL = '5.8.4'; P.VERSAO_PAINEL = VERSAO_PAINEL;
   const cmpV = (a, b) => { const x = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0), y = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+  // (v5.8.4b) aberto como APK (Capacitor) ou pelo navegador (site do painel)?
+  P.ehApp = () => !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.platform && window.Capacitor.platform !== 'web'));
   P.telaAtualizar = (j) => {
-    if (document.getElementById('atualizar-painel')) return; const link = (j && j.link) || '';
+    if (document.getElementById('atualizar-painel')) return;
+    // (v5.8.4b) 🌐 painel aberto pelo SITE: não tem APK para baixar, é só recarregar a página (pega a versão nova sozinho)
+    if (!P.ehApp()) {
+      const chave = 'pet_recarreguei_' + String((j && j.versao) || '');
+      try { if (!sessionStorage.getItem(chave)) { sessionStorage.setItem(chave, '1'); location.reload(); return; } } catch (e) { /* segue */ }
+      const w = document.createElement('div'); w.id = 'atualizar-painel'; w.className = 'atualizar-fundo'; w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-label', 'Painel novo');
+      w.innerHTML = `<div class="atualizar-caixa"><div class="atualizar-ico" aria-hidden="true">🐾</div><h2>Painel novo disponível</h2>
+        <p>Saiu uma atualização${j && j.versao ? ` (${String(j.versao).replace(/[^0-9.]/g, '')})` : ''}. Toque em recarregar para usar a versão nova. Nada se perde: os dados ficam no servidor.</p>
+        <button class="bt laranja cheio" id="atualizar-recarregar" type="button">🔄 Recarregar o painel</button>
+        <small>Acabou de subir no Cloudflare? Espere 1 minuto e toque de novo.</small></div>`;
+      document.body.appendChild(w); w.querySelector('#atualizar-recarregar').onclick = () => { try { sessionStorage.removeItem(chave); } catch (e) { /* ok */ } location.reload(); };
+      return;
+    }
+    const link = (j && j.link) || '';
     const d = document.createElement('div'); d.id = 'atualizar-painel'; d.className = 'atualizar-fundo'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-label', 'Painel novo');
     d.innerHTML = `<div class="atualizar-caixa"><div class="atualizar-ico" aria-hidden="true">🐾</div><h2>Painel novo disponível</h2>
       <p>Este painel (${P.VERSAO_PAINEL}) é antigo e parou de funcionar. Baixe o painel novo${j && j.versao ? ` (${String(j.versao).replace(/[^0-9.]/g, '')})` : ''} e instale por cima deste. Nada se perde: os dados ficam no servidor.</p>
@@ -20,7 +35,7 @@
   };
   P.conferirVersao = async () => {
     try { const r = await fetch(P.api_base() + '/publico/painel-versao?v=' + encodeURIComponent(VERSAO_PAINEL), { cache: 'no-store' }); const j = await r.json();
-      if (j && cmpV(j.versao, VERSAO_PAINEL) > 0) { if (j.bloqueado) P.telaAtualizar(j); else if (P.toast) P.toast('🐾 Tem painel novo: baixe e instale por cima. Este para de funcionar em alguns minutos.', 9000); }
+      if (j && cmpV(j.versao, VERSAO_PAINEL) > 0) { if (j.bloqueado) P.telaAtualizar(j); else if (P.toast) P.toast(P.ehApp() ? '🐾 Tem painel novo: baixe e instale por cima. Este para de funcionar em alguns minutos.' : '🐾 Tem painel novo: recarregue a página para usar a versão nova.', 9000); }
       return j; } catch (e) { return null; }
   };
   const CFG = window.PET_PAINEL || {};
