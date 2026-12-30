@@ -6,7 +6,7 @@ self.addEventListener('fetch', (e) => { const u = new URL(e.request.url); if (e.
 // (v5.8.12) 🔔 avisos no celular (vencimento chegando, renovação confirmada, mensagens da Flow)
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { titulo: 'Flow Connection', texto: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Flow Connection', { body: d.texto || '', icon: 'icone-192.png', badge: 'icone-192.png', tag: d.tag || undefined, vibrate: [150, 60, 150], data: { link: d.link || '#/' } }));
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Flow Connection', { body: d.texto || '', icon: 'icone-192.png', badge: 'icone-192.png', tag: d.tag || undefined, vibrate: [250, 100, 250], renotify: !!d.tag, silent: false, requireInteraction: /venc|renova/i.test(String(d.titulo || '')), data: { link: d.link || '#/' } }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close(); const alvo = new URL('./' + String((e.notification.data || {}).link || '#/'), self.registration.scope).href;

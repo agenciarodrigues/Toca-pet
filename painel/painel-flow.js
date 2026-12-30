@@ -23,7 +23,7 @@
   const diasTxt = (d) => (d == null ? 'sem vencimento' : d < 0 ? `EXPIRADO há ${-d}d` : d === 0 ? 'vence hoje' : `${d}d`);
   const corDias = (d) => (d == null ? 'cin' : d < 0 ? 'ver' : d <= 5 ? 'am' : 'ok');
   const SITE = 'https://flow-connection.pages.dev';   // mesmo endereço do flow-site/config.js
-  const ABAS = [['', '📥 Pedidos'], ['clientes', '👥 Clientes'], ['pagamentos', '💵 Pagamentos'], ['indicacoes', '🎁 Indicações'], ['outros', '🔑 Esqueci / teste'], ['base', '🗂️ Base'], ['parceiros', '🤝 Parceiros'], ['avisos', '🔔 Avisos'], ['config', '🎨 Aparência e preços']];
+  const ABAS = [['', '📥 Pedidos'], ['sync', '🔄 Painel IPTV'], ['clientes', '👥 Clientes'], ['pagamentos', '💵 Pagamentos'], ['indicacoes', '🎁 Indicações'], ['outros', '🔑 Esqueci / teste'], ['base', '🗂️ Base'], ['parceiros', '🤝 Parceiros'], ['avisos', '🔔 Avisos'], ['config', '🎨 Aparência e preços']];
   const ini = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
   const ha = (d) => { if (!d) return ''; const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
   const estado = (d) => (d == null ? ['cin', 'Sem vencimento'] : d < 0 ? ['ver', `Expirado há ${-d} dia${d === -1 ? '' : 's'}`] : d === 0 ? ['ver', 'Vence hoje'] : d <= 5 ? ['am', `Vence em ${d} dia${d === 1 ? '' : 's'}`] : ['ok', `Ativo · ${d} dias`]);
@@ -37,7 +37,7 @@
   P.telas.flow = async (el, partes) => {
     zona(el); const [sub, id] = [(partes[0] || '').split('?')[0], partes[1]];
     if (sub === 'clientes' && id) return telaCliente(el, Number(id));
-    const f = { clientes: telaClientes, historico: telaPagamentos, pagamentos: telaPagamentos, indicacoes: telaIndicacoes, outros: telaOutros, base: telaBase, parceiros: telaParceiros, config: telaConfig, avisos: telaAvisos }[sub] || telaPedidos;
+    const f = { clientes: telaClientes, historico: telaPagamentos, pagamentos: telaPagamentos, indicacoes: telaIndicacoes, outros: telaOutros, base: telaBase, sync: telaSync, parceiros: telaParceiros, config: telaConfig, avisos: telaAvisos }[sub] || telaPedidos;
     return f(el, sub);
   };
   P.telas.flow.titulo = 'Flow IPTV';
@@ -249,6 +249,36 @@
   }
 
   // ---------------------------------------------------------------- base do painel IPTV (pré-cadastro)
+  // ---------------------------------------------------------------- 🔄 (v5.8.16) sincronizar com o painel IPTV oficial (copiar e colar, sem API)
+  async function telaSync(el) {
+    const [r0, sc] = await Promise.all([P.api('GET', '/admin/flow/resumo'), P.api('GET', '/admin/flow/sincronizar/sem-conta').catch(() => ({ itens: [] }))]);
+    let clientes = null; const listaCli = async () => clientes || (clientes = (await P.api('GET', '/admin/flow/clientes')).itens || []);
+    el.innerHTML = cab('sync', r0) + `<section class="fl-bloco sync-c"><h3 class="fl-h">🔄 Painel IPTV → app Flow</h3>
+      <p class="sub">Trocou a senha, renovou ou criou uma conta no painel oficial? <b>Copie o que o painel mostrou e cole aqui.</b> Pode ser a mensagem da conta (Usuário / Senha / Vencimento), o link M3U ou a lista de clientes. Pode colar <b>várias contas de uma vez</b>.</p>
+      <textarea id="sy-t" rows="7" placeholder="Usuário: joao123&#10;Senha: 8x7k2m&#10;Vencimento: 15/01/2027&#10;&#10;(ou o link M3U, ou: joao123; 8x7k2m; 15/01/2027; João; 11988887777)"></textarea>
+      <div class="linha-bts"><button class="bt" id="sy-c">🔍 Conferir</button><button class="bt claro" id="sy-cola">📋 Colar do celular</button></div><div class="msg" id="sy-m"></div><div id="sy-r"></div></section>
+      <section class="fl-bloco"><h3 class="fl-h">📲 App Flow → Painel IPTV</h3><p class="sub">Quem se cadastrou no app e ainda não tem conta (ou não foi conferido) no painel oficial. Copie e crie lá; depois volte e cole a mensagem da conta acima.</p>
+      <div class="lista">${sc.itens.length ? sc.itens.map((k) => `<div class="item"><span class="meio"><b>${esc(k.nome)}</b><small>${esc(k.whatsapp)}${k.usuario ? ' · usuário ' + esc(k.usuario) + ' (conferir)' : ' · sem usuário'}</small></span><button class="bt peq claro" data-cp="${k.id}">📋 Copiar</button></div>`).join('') : '<p class="sub">Ninguém esperando. ✅</p>'}</div></section>`;
+    el.querySelector('#sy-cola').onclick = async () => { try { el.querySelector('#sy-t').value = await navigator.clipboard.readText(); } catch (e) { P.toast('Segure dentro da caixa e toque em Colar.'); } };
+    el.querySelectorAll('[data-cp]').forEach((b) => (b.onclick = () => { const k = sc.itens.find((x) => String(x.id) === b.dataset.cp); copiar(`Nome: ${k.nome}\nWhatsApp: ${k.whatsapp}\nUsuário sugerido: ${k.usuario || k.sugestao}`, 'Copiado! Cole no painel IPTV.'); }));
+    let contas = [];
+    const desenha = async () => {
+      const cl = await listaCli(); const opc = (sel) => `<option value="">— Não é cliente do app: só guardar na base —</option>` + cl.map((k) => `<option value="${k.id}" ${String(sel) === String(k.id) ? 'selected' : ''}>${esc(k.nome)} · ${esc(k.usuario || 'sem usuário')} · ${esc(k.whatsapp)}</option>`).join('');
+      el.querySelector('#sy-r').innerHTML = `<div class="sync-l">${contas.map((c, i) => `<article class="sync-it ${c.cliente ? '' : 'novo'}"><label class="sync-ok"><input type="checkbox" data-i="${i}" checked> <b>${esc(c.usuario)}</b></label>
+        <div class="sync-d"><span>🔑 ${esc(c.senha || '— (sem senha no texto)')}</span><span>📅 ${c.vencimento ? dataBR(c.vencimento) : '—'}</span>${c.whatsapp ? `<span>📱 ${esc(c.whatsapp)}</span>` : ''}${c.nome ? `<span>👤 ${esc(c.nome)}</span>` : ''}</div>
+        <div class="sync-cli">${c.cliente ? `✅ Cliente: <b>${esc(c.cliente.nome)}</b> <small>(achei pelo ${c.achado_por})</small>` : '⚠️ Não achei no app. Escolha quem é:'}<select data-s="${i}">${opc(c.cliente ? c.cliente.id : '')}</select></div>
+        ${c.mudancas && c.mudancas.length ? `<div class="sync-mud">${c.mudancas.map((m) => `<span>${esc(m)}</span>`).join('')}</div>` : (c.cliente ? '<div class="sync-mud igual"><span>Já está igual no app</span></div>' : '')}</article>`).join('')}</div>
+        <label class="interruptor"><span><b>Avisar o cliente no app</b><br><small class="sub">Mensagem com os dados novos + notificação (a notificação não mostra a senha)</small></span><input type="checkbox" class="chave" id="sy-av" checked></label>
+        <button class="bt verde" id="sy-ap">✅ Aplicar ${contas.length} conta(s)</button>`;
+      el.querySelector('#sy-ap').onclick = async (e) => { const b = e.currentTarget; const itens = contas.map((c, i) => ({ ...c, cliente_id: el.querySelector(`[data-s="${i}"]`).value || null, on: el.querySelector(`[data-i="${i}"]`).checked })).filter((x) => x.on);
+        if (!itens.length) return P.toast('Marque pelo menos uma conta.'); b.disabled = true;
+        try { const r = await P.api('POST', '/admin/flow/sincronizar/aplicar', { itens, avisar: el.querySelector('#sy-av').checked }); clientes = null;
+          el.querySelector('#sy-r').innerHTML = `<div class="aviso-ok">✅ ${r.atualizados} cliente(s) atualizado(s) no app · ${r.base} na base${r.avisados ? ` · ${r.avisados} avisado(s) no celular` : ''}</div>${r.erros.length ? `<div class="aviso-erro">⚠️ ${r.erros.map(esc).join('<br>')}</div>` : ''}`; el.querySelector('#sy-t').value = ''; }
+        catch (x) { msg(el.querySelector('#sy-m'), x.message); b.disabled = false; } };
+    };
+    el.querySelector('#sy-c').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; msg(el.querySelector('#sy-m'), ''); el.querySelector('#sy-m').className = 'msg';
+      try { contas = (await P.api('POST', '/admin/flow/sincronizar/conferir', { texto: el.querySelector('#sy-t').value })).contas; await desenha(); } catch (x) { msg(el.querySelector('#sy-m'), x.message); } b.disabled = false; };
+  }
   async function telaBase(el) {
     const [r0, b] = await Promise.all([P.api('GET', '/admin/flow/resumo'), P.api('GET', '/admin/flow/base')]);
     el.innerHTML = cab('base', r0) + `<div class="cartao"><h3>Colar linhas do seu painel IPTV</h3><p class="sub">Uma pessoa por linha: <b>usuário; senha; vencimento; nome; WhatsApp; anotação</b>. Pode deixar campo vazio (ex.: <b>abc123;;10/01/2027;Maria;11999998888</b>). Quem já está na base é atualizado. Quem tiver WhatsApp entra reconhecido sozinho ao criar a conta; os outros você confere.</p>
@@ -338,6 +368,8 @@
         <li><i>3</i><div><b>Assine o canal no ntfy</b><span>Abra o ntfy › toque em <b>+</b> › cole o canal › <b>Subscribe</b> (Inscrever). ${cc.topico ? `<a class="bt peq claro" href="ntfy://ntfy.sh/${esc(cc.topico)}">Abrir no ntfy</a>` : ''}</span></div></li>
         <li><i>4</i><div><b>Teste</b><span><button class="bt peq" id="tst">🔔 Enviar aviso de teste</button> Se não descer na tela: no Android, Configurações › Apps › ntfy › Notificações: deixe ligadas e tire o ntfy da economia de bateria.</span></div></li>
       </ol>
+      <details class="fl-aparelho" style="background:rgba(255,181,71,.10);border-color:rgba(255,181,71,.35)"><summary><b>📳 Chega, mas não vibra e não aparece na tela?</b></summary>
+        <span class="sub">Quem decide isso é o Android, não o site. Faça 1 vez:<br>1) Quando chegar um aviso, <b>segure o dedo em cima dele</b> (na barra de notificações).<br>2) Escolha <b>Alertar</b> (ou <b>Padrão</b> / <b>Prioridade</b>), não "Silencioso".<br>3) Toque na <b>engrenagem ⚙</b> e ligue <b>Mostrar como pop-up</b> (ou "Pop-up na tela"), <b>Som</b> e <b>Vibração</b>.<br>4) Para tocar <b>alto</b>: na mesma tela, toque em <b>Som</b> e escolha um toque forte (pode ser o mesmo do despertador).<br>5) Confira se o celular não está no <b>Não perturbe</b> e se o volume de notificação está alto.<br>💡 Com o painel aberto na tela, ele mesmo toca um alarme alto quando chega aviso.<br>Depois toque em "Enviar aviso de teste" de novo.</span></details>
       ${P.pushPossivel() ? `<div class="fl-aparelho" id="aparelho"><b>📲 Ou sem app nenhum: avisos neste aparelho</b><span class="sub">O próprio painel manda a notificação neste celular/tablet (Android ou computador). Funciona junto com o ntfy ou no lugar dele.</span><div><button class="bt verde peq" id="ap-lig">🔔 Ligar avisos neste aparelho</button> <span class="sub" id="ap-st"></span></div></div>` : (P.ehApp() ? `<p class="sub" style="margin-top:10px">💡 Abra o painel pelo site (pata-lar-painel.pages.dev) para também poder receber avisos sem o app ntfy.</p>` : '')}</section>
       <section class="fl-bloco"><h3 class="fl-h">O que avisar</h3><label class="interruptor"><span><b>Avisos ligados</b></span><input type="checkbox" class="chave" id="lig" ${cc.ligado ? 'checked' : ''}></label>
         <div class="fl-cats">${Object.entries(cc.nomes).map(([k, t]) => `<label class="fl-check"><input type="checkbox" data-cat="${k}" ${cc.cats[k] !== false ? 'checked' : ''}> ${esc(t)}</label>`).join('')}</div>

@@ -123,7 +123,10 @@ h1,h2,h3{ margin:0; letter-spacing:-.01em; }
 .bolha b{ font-size:13px; line-height:1.2; max-width:100%; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
 .bolha small{ font-size:11.5px; color:var(--suave); }
 .mini-pets{ position:absolute; display:flex; gap:2px; }
-.bolha .mini-pets{ position:relative; margin-top:-22px; justify-content:center; }
+.bolha .mini-pets{ position:relative; z-index:1; margin-top:-24px; justify-content:center; }
+.bolha > span:first-of-type:not(.ava){ display:block; line-height:0; }
+.bolha > .mini-pets{ display:flex; }   /* (v5.8.16) a foto ocupa o espaço dela: o nome não fica mais por baixo */
+.bolha b{ position:relative; z-index:2; margin-top:2px; }
 .mini-pets span{ width:26px; height:26px; border-radius:50%; border:2px solid var(--fundo); overflow:hidden; background:var(--mel); display:flex; align-items:center; justify-content:center; font-size:13px; }
 .mini-pets span.gato{ background:var(--lilas); }
 .mini-pets img{ width:100%; height:100%; object-fit:cover; }
@@ -1079,3 +1082,26 @@ html[data-tema=escuro] .fl-lk{ color:#C9A6FF; }
 .inst-topo{display:flex;gap:14px;align-items:center}.inst-topo img{border-radius:18px;box-shadow:0 8px 22px rgba(0,0,0,.3)}.inst-topo>div>b{display:block;font:700 20px var(--serif,inherit)}
 .inst-vant{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.inst-vant li{font-size:13px;font-weight:700;padding:6px 10px;border-radius:99px;background:rgba(255,138,61,.12);border:1px solid rgba(255,138,61,.3)}
 .inst-dica{display:grid;gap:4px;padding:12px 14px;border-radius:14px;background:rgba(51,214,159,.08);border:1px solid rgba(51,214,159,.25)}
+
+/* (v5.8.16) 🔄 sincronizar com o painel IPTV */
+.sync-c textarea{width:100%;min-height:150px;font-family:ui-monospace,monospace;font-size:13.5px}
+.sync-l{display:grid;gap:10px;margin:12px 0}
+.sync-it{display:grid;gap:8px;padding:14px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(181,123,255,.25)}
+.sync-it.novo{border-color:rgba(255,181,71,.45)}
+.sync-ok{display:flex;gap:8px;align-items:center;font-size:16px}
+.sync-d{display:flex;flex-wrap:wrap;gap:6px}.sync-d span{font-size:13px;padding:4px 9px;border-radius:99px;background:rgba(255,255,255,.06)}
+.sync-cli{display:grid;gap:6px;font-size:14px}.sync-cli select{width:100%}
+.sync-mud{display:flex;flex-wrap:wrap;gap:6px}.sync-mud span{font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:99px;background:rgba(51,214,159,.14);color:#33D69F}
+.sync-mud.igual span{background:rgba(255,255,255,.06);color:inherit;opacity:.7}
+.aviso-ok{padding:12px 14px;border-radius:14px;background:rgba(51,214,159,.12);border:1px solid rgba(51,214,159,.35);margin:10px 0}
+.aviso-erro{padding:12px 14px;border-radius:14px;background:rgba(255,90,110,.10);border:1px solid rgba(255,90,110,.35);margin:10px 0;font-size:14px}
+
+/* (v5.8.16) 🗓️ montar cuidado pelo cliente */
+.mc-bloco{display:grid;gap:8px;padding:14px;border-radius:16px;background:var(--cartao2,rgba(255,255,255,.04));border:1px solid var(--linha)}
+.mc-bloco>b{font-size:15.5px}
+.mc-datas{display:flex;flex-wrap:wrap;gap:6px}.mc-d{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;padding:5px 6px 5px 10px;border-radius:99px;background:rgba(255,138,61,.14);border:1px solid rgba(255,138,61,.35)}
+.mc-d button{border:0;background:none;color:inherit;cursor:pointer;opacity:.7;font-size:12px}
+.mc-hw{display:inline-flex;align-items:center;gap:2px}.mc-hw input{width:120px}
+.chip-linha{display:flex;gap:8px;align-items:center;font-size:14.5px}
+.mc-resumo{font-size:14.5px;padding:10px 12px;border-radius:12px;background:rgba(51,214,159,.10)}
+.mc-resumo:empty{display:none}

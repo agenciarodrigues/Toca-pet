@@ -192,7 +192,8 @@ module.exports = function (c) {
       usuario: p.usuario, senha_iptv: p.senha_iptv ? decifrar(p.senha_iptv) : '', venc_atual: p.venc_atual ? (p.venc_atual instanceof Date ? p.venc_atual.toISOString() : String(p.venc_atual)).slice(0, 10) : null, apps: p.apps || [], reconhecido: p.reconhecido, indicado_por: p.indicado_por, preco_mes: Number(p.preco_mes || 0) })) });
   }));
   // (v5.8.12) 🔔 notificação no celular do cliente Flow (site instalado / navegador), sem APK
-  const pushCli = (cid, titulo, texto, link) => { if (!enviarPush || !cid) return; enviarPush('flow_cliente_id=?', [Number(cid)], { titulo: String(titulo).slice(0, 120), texto: String(texto || '').replace(/\s+/g, ' ').slice(0, 220), link: link || '#/mensagens', tag: 'flow-' + cid + '-' + Date.now() }).catch(() => {}); };
+  const pushCli = (cid, titulo, texto, link) => { if (!enviarPush || !cid) return; if (/senha|password/i.test(String(texto || '')) || /🔐/.test(String(titulo))) texto = 'Toque para ver no app.';   // a notificação nunca mostra senha na tela bloqueada
+    enviarPush('flow_cliente_id=?', [Number(cid)], { titulo: String(titulo).slice(0, 120), texto: String(texto || '').replace(/\s+/g, ' ').slice(0, 220), link: link || '#/mensagens', tag: 'flow-' + cid + '-' + Date.now() }).catch(() => {}); };
   const msgCli = async (cid, titulo, texto, pedido) => { await db.run('INSERT INTO flow_mensagens (cliente_id, titulo, texto, pedido_id) VALUES (?,?,?,?)', [cid, titulo, texto, pedido || null]); pushCli(cid, titulo, texto); };
   async function confirmar(req, p, b) {
     const m = Math.round(Number(b.meses != null && b.meses !== '' ? b.meses : p.meses_pedidos)); if (!(m >= 1 && m <= 60)) throw erro(400, 'Meses: de 1 a 60.');
@@ -294,6 +295,81 @@ module.exports = function (c) {
     const l = await db.all(`SELECT p.*, k.nome AS cnome, k.usuario, k.senha_iptv, k.whatsapp AS cwhats FROM flow_pedidos p LEFT JOIN flow_clientes k ON k.id=p.cliente_id WHERE ${t ? 'p.tipo=?' : "p.tipo IN ('esqueci','teste')"} ORDER BY p.id DESC LIMIT 100`, t ? [t] : []);
     res.json({ itens: l.map((x) => ({ id: x.id, tipo: x.tipo, status: x.status, dados: x.dados || {}, cliente_id: x.cliente_id, nome: x.cnome || (x.dados || {}).nome, usuario: x.usuario, senha_iptv: x.senha_iptv ? decifrar(x.senha_iptv) : '', whatsapp: x.cwhats || (x.dados || {}).whatsapp, criado_em: x.criado_em, obs: x.obs_admin })) }); }));
   // base de pré-cadastro: cole as linhas do seu painel (usuário, senha, vencimento, nome, WhatsApp — em qualquer ordem razoável)
+  // ================================================================ (v5.8.16) 🔄 SINCRONIZAR COM O PAINEL IPTV OFICIAL (sem API)
+  // Você cola o que o painel oficial mostrou (a mensagem da conta, a lista de clientes ou o link M3U) e o sistema entende,
+  // acha o cliente certo, mostra o que vai mudar e aplica com 1 toque (e avisa o cliente no app, se você quiser).
+  const dataDe = (t) => { t = String(t || '').trim(); let m;
+    if ((m = /(\d{4})-(\d{2})-(\d{2})/.exec(t))) return `${m[1]}-${m[2]}-${m[3]}`;
+    if ((m = /(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/.exec(t))) return `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    if ((m = /^(\d{10})$/.exec(t))) { const d = new Date(Number(m[1]) * 1000 - 3 * 3600e3); return d.toISOString().slice(0, 10); }   // data em segundos (alguns painéis mostram assim)
+    return null; };
+  const ROT = { usuario: /^(?:usu[aá]rio|user(?:name)?|login|usu)$/i, senha: /^(?:senha|pass(?:word)?|pwd)$/i, venc: /^(?:venc\w*|validade|expira\w*|exp(?:iration)?(?:\s*date)?|data\s*de\s*(?:vencimento|expira\w*)|vence(?:\s*em)?|v[aá]lido\s*at[eé]|expires?)$/i,
+    whats: /^(?:whats\w*|zap|telefone|tel|celular|cel|contato|fone|phone|n[uú]mero)$/i, nome: /^(?:nome|cliente|name|titular|revenda\s*cliente)$/i };
+  function lerContas(texto) {
+    const linhas = String(texto || '').replace(/\r/g, '').split('\n').map((l) => l.replace(/[*_`~]/g, '').trim());
+    const contas = []; let at = null; const fecha = () => { if (at && (at.usuario || at.senha)) contas.push(at); at = null; };
+    for (const l0 of linhas) {
+      if (!l0) { fecha(); continue; }
+      const m3u = /[?&]username=([^&\s]+)&password=([^&\s]+)/i.exec(l0);
+      if (m3u) { if (at && at.usuario && at.usuario !== decodeURIComponent(m3u[1])) fecha(); at = at || {}; at.usuario = at.usuario || decodeURIComponent(m3u[1]); at.senha = at.senha || decodeURIComponent(m3u[2]); continue; }
+      const lab = /^[^\p{L}\p{N}]*([\p{L}][\p{L}\s.]{1,28}?)\s*[:：=]\s*(.+)$/u.exec(l0);
+      if (lab) { const r = lab[1].trim(), v = lab[2].trim(); let campo = null; for (const [k, re] of Object.entries(ROT)) if (re.test(r)) { campo = k; break; }
+        if (campo) { if (campo === 'usuario') { if (at && at.usuario) fecha(); at = at || {}; at.usuario = v.split(/\s+/)[0]; }
+          else { at = at || {}; if (campo === 'senha') at.senha = v.split(/\s+/)[0]; if (campo === 'venc') at.vencimento = dataDe(v); if (campo === 'whats') at.whatsapp = fone(v); if (campo === 'nome') at.nome = txt(v, 80); }
+          continue; } }
+      if (/[;\t|]/.test(l0) || /\s{2,}/.test(l0)) {   // linha de lista: usuário; senha; vencimento; nome; WhatsApp
+        fecha(); const c = l0.split(/\s*[;\t|]\s*|\s{2,}/).map((x) => x.trim());
+        if (l0.includes(';') && c[0] && !/\s/.test(c[0])) { contas.push({ usuario: c[0], senha: c[1] || null, vencimento: dataDe(c[2]), nome: txt(c[3], 80) || null, whatsapp: fone(c[4]) || null }); continue; }
+        const p = c.filter(Boolean); const d = p.find((x) => dataDe(x)); const w = p.map(fone).find(Boolean); const resto = p.filter((x) => x !== d && fone(x) !== w);
+        if (resto[0] && !/\s/.test(resto[0])) contas.push({ usuario: resto[0], senha: resto[1] && !/\s/.test(resto[1]) ? resto[1] : null, vencimento: d ? dataDe(d) : null, nome: resto.slice(resto[1] ? 2 : 1).join(' ') || null, whatsapp: w || null });
+        continue; }
+    }
+    fecha();
+    const vistos = new Set(); return contas.filter((c) => c.usuario && !vistos.has(c.usuario.toLowerCase()) && vistos.add(c.usuario.toLowerCase())).slice(0, 500);
+  }
+  const vISO = (v) => (v ? (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10) : null);
+  app.post('/api/admin/flow/sincronizar/conferir', auth, h(async (req, res) => {
+    adm(req); const contas = lerContas((req.body || {}).texto); if (!contas.length) throw erro(400, 'Não achei nenhuma conta no texto. Cole a mensagem que o painel IPTV mostra (com Usuário e Senha), a lista ou o link M3U.');
+    const out = [];
+    for (const c of contas) {
+      let k = await db.get('SELECT * FROM flow_clientes WHERE lower(usuario)=lower(?) AND ativo', [c.usuario]); let por = k ? 'usuário' : null;
+      if (!k && c.whatsapp) { k = await db.get('SELECT * FROM flow_clientes WHERE whatsapp=? AND ativo', [c.whatsapp]); if (k) por = 'WhatsApp'; }
+      const mud = [];
+      if (k) { const sa = k.senha_iptv ? decifrar(k.senha_iptv) : '';
+        if (k.usuario !== c.usuario) mud.push(`usuário: ${k.usuario || '—'} → ${c.usuario}`);
+        if (c.senha && c.senha !== sa) mud.push('🔐 senha nova');
+        if (c.vencimento && c.vencimento !== vISO(k.vencimento)) mud.push(`📅 vence: ${dataBR(vISO(k.vencimento))} → ${dataBR(c.vencimento)}`);
+        if (c.whatsapp && c.whatsapp !== k.whatsapp) mud.push(`📱 WhatsApp: ${k.whatsapp} → ${c.whatsapp}`);
+        if (c.nome && !k.nome) mud.push(`nome: ${c.nome}`); }
+      out.push({ ...c, cliente: k ? { id: k.id, nome: k.nome, usuario: k.usuario, whatsapp: k.whatsapp, vencimento: vISO(k.vencimento) } : null, achado_por: por, mudancas: mud });
+    }
+    res.json({ contas: out });
+  }));
+  app.post('/api/admin/flow/sincronizar/aplicar', auth, h(async (req, res) => {
+    adm(req); const b = req.body || {}; const itens = Array.isArray(b.itens) ? b.itens.slice(0, 500) : []; const avisar = b.avisar !== false; const r = { atualizados: 0, base: 0, avisados: 0, erros: [] };
+    for (const it of itens) {
+      const usuario = txt(it.usuario, 60); if (!usuario || /\s/.test(usuario)) { r.erros.push(`${it.usuario || '?'}: usuário inválido`); continue; }
+      const senha = it.senha ? String(it.senha).slice(0, 60) : null; const venc = /^\d{4}-\d{2}-\d{2}$/.test(String(it.vencimento || '')) ? it.vencimento : null; const w = it.whatsapp ? fone(it.whatsapp) : null; const nome = txt(it.nome, 80);
+      await db.run(`INSERT INTO flow_base (usuario, senha, nome, vencimento, whatsapp) VALUES (?,?,?,?,?) ON CONFLICT (lower(usuario)) DO UPDATE SET senha=COALESCE(EXCLUDED.senha, flow_base.senha), nome=COALESCE(EXCLUDED.nome, flow_base.nome), vencimento=COALESCE(EXCLUDED.vencimento, flow_base.vencimento), whatsapp=COALESCE(EXCLUDED.whatsapp, flow_base.whatsapp)`,
+        [usuario, senha ? cifrar(senha) : null, nome || null, venc, w]); r.base++;
+      const cid = Number(it.cliente_id); if (!cid) continue;
+      const k = await db.get('SELECT * FROM flow_clientes WHERE id=?', [cid]); if (!k) { r.erros.push(`${usuario}: cliente não encontrado`); continue; }
+      const dup = await db.get('SELECT id, nome FROM flow_clientes WHERE lower(usuario)=lower(?) AND id<>?', [usuario, cid]); if (dup) { r.erros.push(`${usuario}: esse usuário já está com ${dup.nome}`); continue; }
+      const o = { usuario, reconhecido: true }; const sa = k.senha_iptv ? decifrar(k.senha_iptv) : ''; const mudou = { usuario: k.usuario !== usuario, senha: !!senha && senha !== sa, venc: !!venc && venc !== vISO(k.vencimento) };
+      if (senha) o.senha_iptv = cifrar(senha); if (venc) o.vencimento = venc; if (nome && !k.nome) o.nome = nome;
+      if (w && w !== k.whatsapp) { const dw = await db.get('SELECT nome FROM flow_clientes WHERE whatsapp=? AND id<>?', [w, cid]); if (dw) r.erros.push(`${usuario}: o WhatsApp ${w} já é de ${dw.nome} (não troquei)`); else o.whatsapp = w; }
+      const ks = Object.keys(o); await db.run(`UPDATE flow_clientes SET ${ks.map((x) => x + '=?').join(', ')} WHERE id=?`, [...ks.map((x) => o[x]), cid]); r.atualizados++;
+      if (avisar && (mudou.usuario || mudou.senha)) { await msgCli(cid, '🔐 Seus dados de acesso foram atualizados', `Usuário: ${usuario}\nSenha: ${senha || sa || '—'}${venc ? `\nVence em: ${dataBR(venc)}` : ''}\n\nSe o app da TV pedir, entre de novo com estes dados.`); r.avisados++; }
+      else if (avisar && mudou.venc) { await msgCli(cid, '📅 Seu vencimento foi atualizado', `Agora o seu plano vence em ${dataBR(venc)}.`); r.avisados++; }
+    }
+    await auditar(req, 'Flow: sincronizou com o painel IPTV', `${r.atualizados} cliente(s) · ${r.base} na base · ${r.avisados} avisado(s)`); res.json(r);
+  }));
+  // o caminho de volta: quem se cadastrou no app e ainda não tem conta no painel oficial (para copiar e criar lá)
+  app.get('/api/admin/flow/sincronizar/sem-conta', auth, h(async (req, res) => {
+    adm(req); const l = await db.all("SELECT id, nome, whatsapp, usuario, criado_em FROM flow_clientes WHERE ativo AND (usuario IS NULL OR NOT reconhecido) ORDER BY criado_em DESC LIMIT 100");
+    res.json({ itens: l.map((k) => ({ id: k.id, nome: k.nome, whatsapp: k.whatsapp, usuario: k.usuario, criado_em: k.criado_em, sugestao: (String(k.nome || 'cliente').normalize('NFD').replace(/[^A-Za-z]/g, '').toLowerCase().slice(0, 10) || 'cliente') + String(k.whatsapp || '').slice(-4) })) });
+  }));
+
   app.post('/api/admin/flow/base', auth, h(async (req, res) => {
     adm(req); const linhas = String((req.body || {}).texto || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 3000); let n = 0; const erros = [];
     for (const l of linhas) {

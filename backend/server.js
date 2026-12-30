@@ -586,7 +586,8 @@ require('./v51')(ctx);   // (v5.1) 💬 conversas reais com tutores no site
 require('./v52')(ctx);   // (v5.2) 📣 captação: busca de parceiros no mapa aberto e QR por local
 require('./vitrine')(ctx);   // (v5.7) 🏆 pet shops parceiros no site (páginas estilo capa de revista)
 require('./flow')({ ...ctx, enviarPush: Ponto.enviarPush });   // (v5.8) 📺 Flow Connection: clientes do IPTV (separado da pet)
-ctx.avisarAdmin = require('./avisos-admin')({ ...ctx, AvisosFim, enviarPush: Ponto.enviarPush }).avisarAdmin;   // (v5.8.2) 🔔 avisos no celular do administrador (ntfy)
+ctx.avisarAdmin = require('./avisos-admin')({ ...ctx, AvisosFim, enviarPush: Ponto.enviarPush }).avisarAdmin;
+require('./cuidado-manual')({ ...ctx, enviarPush: Ponto.enviarPush });   // (v5.8.16) 🗓️ montar o cuidado pelo perfil do cliente   // (v5.8.2) 🔔 avisos no celular do administrador (ntfy)
 async function lembrarRestantes() {
   const hojeSP = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   const l = await db.all("SELECT id, cliente_id, valor, vencimento::text AS venc FROM pagamentos WHERE parcela='restante' AND status='pendente' AND lembrado_em IS NULL AND vencimento <= (?::date + 1)", [hojeSP]);

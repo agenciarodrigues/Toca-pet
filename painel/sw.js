@@ -8,9 +8,11 @@ self.addEventListener('fetch', (e) => {
 });
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { titulo: 'Painel', texto: e.data ? e.data.text() : '' }; }
+  // painel aberto na tela: avisa a página para tocar o alarme alto e vibrar
+  self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => l.forEach((c) => { try { c.postMessage({ tipo: 'aviso-push', titulo: d.titulo || '', flow: /flow/i.test(String(d.link || '')) }); } catch (x) { /* ok */ } }));
   e.waitUntil(self.registration.showNotification(d.titulo || 'Novidade no painel', {
     body: d.texto || '', icon: 'icone-192.png', badge: 'icone-192.png', tag: d.tag || undefined,
-    vibrate: [200, 80, 200, 80, 200], requireInteraction: /flow/i.test(String(d.link || '')), data: { link: d.link || '#/' },
+    vibrate: [300, 100, 300, 100, 300], requireInteraction: true, renotify: true, silent: false, timestamp: Date.now(), data: { link: d.link || '#/' },
   }));
 });
 self.addEventListener('notificationclick', (e) => {

@@ -17,6 +17,14 @@
       itens: ['Flow: cadastro, teste grátis, renovação, comprovante, "já paguei", esqueci', 'Pata & Lar: pedido novo, cancelamento, comprovante, mensagem', 'Cliente novo, avaliação, lista de espera, parceria, lojinha'], pular: true }); };
   let tent = 0; const espera = setInterval(() => { if (P.eu) { clearInterval(espera); setTimeout(exigir, 1500); } else if (++tent > 120) clearInterval(espera); }, 2000);
   addEventListener('hashchange', () => { if (P.eu) exigir(); });
+  // (v5.8.15) 🔊 painel aberto: quando chega aviso, toca um alarme ALTO e vibra (com o painel fechado, quem toca é o som de notificação do Android)
+  let ctxAudio = null; const destravar = () => { try { if (!ctxAudio) ctxAudio = new (window.AudioContext || window.webkitAudioContext)(); if (ctxAudio.state === 'suspended') ctxAudio.resume(); } catch (e) { /* ok */ } };
+  addEventListener('pointerdown', destravar, { passive: true }); addEventListener('keydown', destravar);
+  P.tocarAlarme = (flow) => { try { navigator.vibrate && navigator.vibrate([400, 120, 400, 120, 600]); } catch (e) { /* ok */ }
+    try { destravar(); if (!ctxAudio) return; const t0 = ctxAudio.currentTime; const notas = flow ? [988, 1319, 988, 1319, 1568] : [880, 1175, 880, 1175];
+      notas.forEach((f, i) => { const o = ctxAudio.createOscillator(), g = ctxAudio.createGain(); o.type = 'square'; o.frequency.value = f; const t = t0 + i * 0.22;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.connect(g); g.connect(ctxAudio.destination); o.start(t); o.stop(t + 0.21); }); } catch (e) { /* ok */ } };
+  try { if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { const d = e.data || {}; if (d.tipo === 'aviso-push') { P.tocarAlarme(d.flow); if (P.toast) P.toast('🔔 ' + (d.titulo || 'Aviso novo'), 6000); } }); } catch (e) { /* ok */ }
   P.telas.instalar = async (el) => {
     const ja = IA.instalado(), app = IA.nativo;
     el.innerHTML = `<div class="titulo-tela"><h2>📲 Painel no seu celular</h2></div>

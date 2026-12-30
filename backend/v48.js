@@ -120,7 +120,7 @@ module.exports = function (c, extra) {
     return [v.cuidador_id, v.cuidador2_id].map(Number).includes(Number(req.usuario.id));
   }
   app.get('/api/admin/visita/:id', auth, h(async (req, res) => {
-    const v = await db.get(`SELECT v.id, v.contrato_id, v.cliente_id, v.data::text AS data, v.horario, v.duracao_min, v.tipo, v.status, v.checkin_em, v.checkout_em, v.cuidador_id, v.cuidador2_id, v.recado, v.ponto_obs,
+    const v = await db.get(`SELECT v.id, v.contrato_id, v.cliente_id, v.data::text AS data, v.horario, v.duracao_min, v.tipo, v.status, v.checkin_em, v.checkout_em, v.cuidador_id, v.cuidador2_id, v.recado, v.ponto_obs, v.local,
         e.nome AS cuidador, e2.nome AS cuidador2 FROM visitas v LEFT JOIN equipe e ON e.id=v.cuidador_id LEFT JOIN equipe e2 ON e2.id=v.cuidador2_id WHERE v.id=?`, [Number(req.params.id)]);
     if (!v) throw erro(404, 'Visita não encontrada.');
     if (!(await podeVer(req, v))) throw erro(403, 'Esta visita é de outra pessoa da equipe.');
