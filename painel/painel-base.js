@@ -4,10 +4,10 @@
 (function () {
   'use strict';
   const P = window.P = {};
-  const VERSAO_APK = '5.8.1';   // o GitHub troca este número a cada APK gerado
+  const VERSAO_APK = '5.8.2';   // o GitHub troca este número a cada APK gerado
   P.versao = VERSAO_APK;
   // (v5.6) versão do código do painel: vai em todo pedido ao servidor (X-Painel). Painel antigo para de funcionar depois de cada atualização.
-  const VERSAO_PAINEL = '5.8.1'; P.VERSAO_PAINEL = VERSAO_PAINEL;
+  const VERSAO_PAINEL = '5.8.2'; P.VERSAO_PAINEL = VERSAO_PAINEL;
   const cmpV = (a, b) => { const x = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0), y = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
   P.telaAtualizar = (j) => {
     if (document.getElementById('atualizar-painel')) return; const link = (j && j.link) || '';
@@ -231,7 +231,7 @@
     if (!$('#tela')) P.montarMoldura();
     while (pilha.length) { const f = pilha.pop(); f.remove(); }
     const partes = location.hash.slice(2).split('/').filter(Boolean); const k = partes[0] || 'inicio';
-    const soAdmin = ['mapa', 'aovivo', 'rodrigues', 'flow'].includes(k) && !(P.eu && P.eu.papel === 'dono');   // (v4.5) mapa e localização: só o administrador
+    const soAdmin = ['mapa', 'aovivo', 'rodrigues', 'flow', 'avisoscel'].includes(k) && !(P.eu && P.eu.papel === 'dono');   // (v4.5) mapa e localização: só o administrador
     const tela = soAdmin ? P.telaSoAdmin : (P.telas[k] || P.telas.inicio); const m = P.MENU.find((x) => x.k === k);
     $('#titulo').innerHTML = k === 'inicio' ? `<span class="marca">${Ilustra.pata}<span>${esc(P.marca || 'Painel')}</span></span>` : esc((m && m.n0 && m.n !== m.n0 ? m.n : '') || tela.titulo || (m && m.n) || '');   // (v5.7) aba renomeada: o título acompanha
     $('#voltar').classList.toggle('escondido', !(partes.length > 1 || (!m || !m.base) && k !== 'inicio' && k !== 'mais'));
@@ -273,7 +273,7 @@
     P.montarMoldura(); $('#tela').innerHTML = P.carregando('Abrindo o painel…');
     try { P.eu = await P.api('GET', '/admin/eu'); } catch (e) { if (!P.token) return; }
     if (P.eu && (P.eu.papel === 'freelancer' || P.eu.perfil_restrito) && P.modoFreela) P.modoFreela();   // (v4.6) perfil da Carina: só o trabalho dela
-    if (!(P.eu && P.eu.papel === 'dono')) P.MENU = P.MENU.filter((m) => !['mapa', 'aovivo', 'rodrigues', 'flow'].includes(m.k));   // (v4.5) mapa só para o administrador
+    if (!(P.eu && P.eu.papel === 'dono')) P.MENU = P.MENU.filter((m) => !['mapa', 'aovivo', 'rodrigues', 'flow', 'avisoscel'].includes(m.k));   // (v4.5) mapa só para o administrador
     await P.carregarEquipe(); P.desenharPerfil();
     try { const s = await P.api('GET', '/publico/site'); P.marca = s.site.marca.nome; } catch (e) {}
     P.contadores(); clearInterval(P.tmCont); P.tmCont = setInterval(() => { if (!document.hidden) P.contadores(); }, 30000);

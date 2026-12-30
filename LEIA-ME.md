@@ -344,3 +344,11 @@ O nome **Toca** é provisório: você troca no painel em **Editar o site › Mar
   Secret no GitHub: `FLOW_APK_SEGREDO` (um texto longo, diferente do da pet). Link fixo em Releases › `flow-apk`.
 - **Indicação**: o amigo cria a conta com o código. Quando ele renova pela 1ª vez, o painel mostra "renovou ✓" no código;
   você soma o mês grátis no cliente que indicou (botão "+1 mês").
+
+## v5.8.2 — 🔔 avisos no celular, Flow premium, saidinha inclusa
+- **Avisos no celular** (`backend/avisos-admin.js`): notificação de verdade pelo app grátis **ntfy**. Painel › Flow IPTV › 🔔 Avisos
+  (ou menu Sistema › Avisos no celular): gerar canal, assinar no ntfy, testar, escolher o que avisar. Flow chega como urgente.
+- **Flow IPTV no painel**: visual premium, guia "Como funciona a renovação", pedido em 3 blocos (cliente, acesso, pagamento),
+  "Abrir painel IPTV" + "Já renovei no painel IPTV" antes do OK, 🎁 bônus de indicação com 1 toque, cliente com vencimento em destaque.
+- **Pata & Lar — saidinha do cão**: 30 min inclusos em cada horário de 1 hora (Planos › Cuidado em casa › "Saidinha do cão":
+  incluída / cobrada à parte / desligada, minutos editáveis). Passeio à parte continua no "Só passeio" (R$ 75/hora).

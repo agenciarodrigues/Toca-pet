@@ -43,7 +43,7 @@
       const ag0 = ((C.agenda || [])[0] || {}).data; const pedidoEm = k.criado_em ? new Date(new Date(k.criado_em).getTime() - 3 * 3600e3).toISOString().slice(0, 10) : null;
       if (ag0 && pedidoEm && (new Date(ag0 + 'T12:00:00Z') - new Date(pedidoEm + 'T12:00:00Z')) / 864e5 <= 1) linhas.push('⚡ <b>Pedido de última hora</b> (sem taxa, mesmo valor da diária)');
       if (C.grupo && C.grupo.profissionais > 1) linhas.push('👥 <b>Dois cuidadores de animais</b> (4 ou mais pets)');
-      if (C.saida_cao) linhas.push(`🦮 Saída com o cão · ${P.brl(C.valor_saida)}`);
+      if (C.saida_cao) linhas.push(C.saida_inclusa || !C.valor_saida ? `🦮 Saidinha de ${C.saida_minutos || 30} min inclusa` : `🦮 Saída com o cão · ${P.brl(C.valor_saida)}`);
       if (C.itens_cao || C.itens_gato) linhas.push(`🧸 Levar itens nossos: ${[C.itens_cao ? C.itens_cao + ' de cão' : '', C.itens_gato ? C.itens_gato + ' de gato' : ''].filter(Boolean).join(' + ')} · ${P.brl(C.valor_itens)}`);
       if (C.banho) linhas.push(`🛁 Banho em casa · ${P.brl(C.valor_banho)}`);
       if ((C.dias_festivos || []).length) linhas.push(`🎉 Datas festivas: ${C.dias_festivos.map((x) => `${P.dataBR(x.data).slice(0, 5)} ${esc(x.nome)}`).join(', ')}`);
@@ -124,8 +124,10 @@
           <label class="campo"><span>Horas que a diária cobre</span>${n('k-hinc', HI, 'min="1" max="12"')}</label></div></div>
         <div class="cartao" style="background:var(--areia);border:0;margin-top:4px"><b>⏱️ Hora extra, por pet</b><p class="sub" style="margin:4px 0 10px">Cada hora além das ${HI} da diária (um horário a mais no dia). Depende da agenda: ao aceitar o pedido, você pode aceitar só a diária. Em data festiva, a hora extra sobe a mesma diferença da diária.</p>
           <div class="grade g2"><label class="campo"><span>🐶 Hora extra do cão · R$</span>${n('k-xcao', VX.cao)}</label><label class="campo"><span>🐱 Hora extra do gato · R$</span>${n('k-xgato', VX.gato)}</label></div></div>
-        <label class="interruptor"><span><b>🦮 Saída de casa com o cão</b><br><small class="sub">Valor por cão, por dia de cuidado. O cliente marca se quiser.</small></span><input type="checkbox" class="chave" id="k-saida-on" ${K.saida_cao.ativo !== false ? 'checked' : ''}></label>
-        <div class="grade g2"><label class="campo"><span>Saída · R$ por cão/dia</span>${n('k-saida', K.saida_cao.valor)}</label><label class="campo"><span>Máximo de pets pelo site</span>${n('k-max', K.max_pets, 'max="10"')}</label>
+        <div class="cartao" style="background:var(--areia);border:0;margin-top:4px"><b>🦮 Saidinha do cão durante o cuidado</b><p class="sub" style="margin:4px 0 10px">Incluída: todo cão ganha a saidinha em cada horário de 1 hora, sem custo (o site mostra isso). Cobrada à parte: o cliente marca se quiser e paga o valor por cão/dia. O passeio sozinho (Só passeio) continua com o valor por hora lá embaixo.</p>
+          <div class="grade g2"><label class="campo"><span>Como funciona</span><select id="k-saida-modo"><option value="inclusa" ${K.saida_cao.ativo !== false && K.saida_cao.inclusa !== false ? 'selected' : ''}>Incluída no cuidado</option><option value="cobrada" ${K.saida_cao.ativo !== false && K.saida_cao.inclusa === false ? 'selected' : ''}>Cobrada à parte</option><option value="desligada" ${K.saida_cao.ativo === false ? 'selected' : ''}>Desligada</option></select></label>
+          <label class="campo"><span>Minutos de saidinha por horário</span><input type="number" min="5" max="60" step="5" id="k-saida-min" value="${Number(K.saida_cao.minutos) || 30}"></label><label class="campo"><span>Se cobrada à parte · R$ por cão/dia</span>${n('k-saida', K.saida_cao.valor)}</label></div></div>
+        <div class="grade g2"><label class="campo"><span>Máximo de pets pelo site</span>${n('k-max', K.max_pets, 'max="10"')}</label>
           <label class="campo"><span>Horários por dia (máximo, contando os extras)</span><input type="number" min="1" max="6" id="k-maxv" value="${(K.visitas_dia || {}).max || 3}"></label></div>
         <label class="campo"><span>Explicação das visitas no site</span><input type="text" id="k-vtexto" maxlength="300" value="${esc((K.visitas_dia || {}).texto || '')}"></label>
         <h3 style="margin:14px 0 6px">Por quanto tempo</h3><div id="k-per">${(K.periodos || []).map(linhaPer).join('')}</div><button type="button" class="bt peq claro" id="k-per-mais">+ Período</button>
@@ -168,7 +170,7 @@
     const ler = () => {
       const c = JSON.parse(JSON.stringify(cfg));
       c.casa = { ...K, valor_dia: { cao: Number($('#k-cao').value), gato: Number($('#k-gato').value) }, valor_dia_festivo: { cao: Number($('#k-fcao').value), gato: Number($('#k-fgato').value) }, valor_hora_extra: { cao: Number($('#k-xcao').value), gato: Number($('#k-xgato').value) }, horas_incluidas: Number($('#k-hinc').value) || 2,
-        saida_cao: { ...K.saida_cao, ativo: $('#k-saida-on').checked, valor: Number($('#k-saida').value) }, max_pets: Number($('#k-max').value) || 5, horas: (K.horas && K.horas.length ? K.horas : [1]),
+        saida_cao: { ...K.saida_cao, ativo: $('#k-saida-modo').value !== 'desligada', inclusa: $('#k-saida-modo').value === 'inclusa', minutos: Math.max(5, Math.min(60, Number($('#k-saida-min').value) || 30)), valor: Number($('#k-saida').value) }, max_pets: Number($('#k-max').value) || 5, horas: (K.horas && K.horas.length ? K.horas : [1]),
         visitas_dia: { ...(K.visitas_dia || {}), max: Math.max(1, Math.min(6, Number($('#k-maxv').value) || 3)), texto: $('#k-vtexto').value.trim() }, texto: $('#k-texto').value.trim(),
         periodos: $$('[data-per]', el).map((d, i) => ({ id: d.dataset.per || 'p' + i, nome: d.querySelector('[data-k=nome]').value.trim(), dias: Number(d.querySelector('[data-k=dias]').value) })).filter((p) => p.dias > 0),
         grupos: $$('[data-grupo]', el).map((d) => ({ pets: Number(d.dataset.grupo), id: d.querySelector('[data-k=id]').value, nome: d.querySelector('[data-k=nome]').value.trim(), profissionais: Number(d.querySelector('[data-k=profissionais]').value), texto: d.querySelector('[data-k=texto]').value.trim(), cor: d.querySelector('[data-k=cor]').value })) };

@@ -15,6 +15,7 @@ const PADRAO = {
   marca: 'Flow Connection', preco_mes: 30, precos_ano: {}, contato_whatsapp: '', pix: { chave: '', tipo: '', nome: 'FLOW CONNECTION', cidade: 'SAO PAULO' },
   apps: ['Flow Player', 'IPTV Smarters', 'XCIPTV (TV Box)', 'Smart TV Samsung', 'Smart TV LG', 'Roku', 'Android TV', 'Fire Stick', 'Celular Android', 'iPhone'],
   descontos: [], logo: null, personagem: null, indicacao_meses: 1, mostrar_adulto: true,
+  painel_iptv_url: 'https://flow.painelr.top/lines/manage',
   parceiros: [], parc: { cor: 'colorido', forma: 'quadrado', tamanho: 64, velocidade: 'devagar', entrada: true, fundo: true, conta: true, nomes: true },
   vitrine: ['🎬 Filmes lançamento', '📺 Séries completas', '⚽ Futebol ao vivo', '🏆 Todos os campeonatos', '🥊 Lutas e esportes', '📡 Canais abertos e fechados', '🧸 Desenhos e infantil', '🎵 Shows e música', '🌍 Documentários', '✨ 4K e Full HD', '🔞 +18 Adulto'],
   mensagem: '✅ *Renovação confirmada!*\n\nOlá, {nome}! Sua assinatura *{marca}* foi renovada.\n\n📅 Renovado: *{meses_txt}*\n💰 Valor: *{valor}*\n🗓️ Novo vencimento: *{vencimento}*\n\n🔐 *Seus dados de acesso*\nUsuário: {usuario}\nSenha: {senha}\n\n{obs}Obrigado por continuar com a gente! 💜',
@@ -158,8 +159,8 @@ module.exports = function (c) {
       (SELECT COALESCE(SUM(valor),0) FROM flow_pedidos WHERE tipo='renovacao' AND status='confirmado' AND resolvido_em >= ?::date)::float AS recebido_mes,
       (SELECT COUNT(*) FROM flow_clientes WHERE ativo AND usuario IS NOT NULL AND NOT reconhecido)::int AS conferir`, [hj, hj, hj, m0]);
     const pend = await db.all(`SELECT p.*, k.nome, k.whatsapp, k.usuario, k.senha_iptv, k.vencimento AS venc_atual, k.apps, k.reconhecido, k.indicado_por FROM flow_pedidos p LEFT JOIN flow_clientes k ON k.id=p.cliente_id WHERE p.status='pendente' ORDER BY p.id`);
-    const F = await conf();
-    res.json({ ...r, preco_mes: precoMes(F), pedidos: pend.map((p) => ({ ...pedidoCli(p), dados: p.dados || {}, comprovante_id: p.comprovante, cliente_id: p.cliente_id, nome: p.nome || (p.dados || {}).nome, whatsapp: p.whatsapp || (p.dados || {}).whatsapp,
+    const F = await conf(); const bonus = await db.all(SQL_BONUS);
+    res.json({ ...r, bonus_pendentes: bonus, indicacao_meses: Number(F.indicacao_meses) || 1, painel_iptv_url: F.painel_iptv_url || '', preco_mes: precoMes(F), pedidos: pend.map((p) => ({ ...pedidoCli(p), dados: p.dados || {}, comprovante_id: p.comprovante, cliente_id: p.cliente_id, nome: p.nome || (p.dados || {}).nome, whatsapp: p.whatsapp || (p.dados || {}).whatsapp,
       usuario: p.usuario, senha_iptv: p.senha_iptv ? decifrar(p.senha_iptv) : '', venc_atual: p.venc_atual ? (p.venc_atual instanceof Date ? p.venc_atual.toISOString() : String(p.venc_atual)).slice(0, 10) : null, apps: p.apps || [], reconhecido: p.reconhecido, indicado_por: p.indicado_por, preco_mes: Number(p.preco_mes || 0) })) });
   }));
   async function confirmar(req, p, b) {
@@ -181,6 +182,24 @@ module.exports = function (c) {
   app.post('/api/admin/flow/pedidos/:id/confirmar', auth, h(async (req, res) => {
     adm(req); const p = await db.get("SELECT * FROM flow_pedidos WHERE id=? AND tipo='renovacao' AND status='pendente'", [Number(req.params.id)]); if (!p) throw erro(404, 'Pedido não encontrado (ou já resolvido).');
     res.json(await confirmar(req, p, req.body || {}));
+  }));
+
+  // (v5.8.2) 🎁 bônus de indicação: quem indicou ganha os meses grátis quando o indicado renova pela 1ª vez (você confirma com 1 toque)
+  const SQL_BONUS = `SELECT i.id AS indicado_id, i.nome AS indicado, d.id AS dono_id, d.nome AS dono, d.usuario AS dono_usuario, d.whatsapp AS dono_whatsapp,
+      (SELECT MIN(p.resolvido_em) FROM flow_pedidos p WHERE p.cliente_id=i.id AND p.tipo='renovacao' AND p.status='confirmado' AND COALESCE(p.dados->>'bonus_indicacao','')='') AS renovou_em
+    FROM flow_clientes i JOIN flow_clientes d ON d.codigo=i.indicado_por
+    WHERE i.indicado_por IS NOT NULL AND d.ativo
+      AND EXISTS (SELECT 1 FROM flow_pedidos p WHERE p.cliente_id=i.id AND p.tipo='renovacao' AND p.status='confirmado' AND COALESCE(p.dados->>'bonus_indicacao','')='')
+      AND NOT EXISTS (SELECT 1 FROM flow_pedidos b WHERE b.dados->>'bonus_indicacao' = i.id::text AND b.status='confirmado')
+    ORDER BY renovou_em`;
+  app.get('/api/admin/flow/bonus-pendentes', auth, h(async (req, res) => { adm(req); res.json({ itens: await db.all(SQL_BONUS), meses: Number((await conf()).indicacao_meses) || 1 }); }));
+  app.post('/api/admin/flow/clientes/:id/bonus', auth, h(async (req, res) => {
+    adm(req); const F = await conf(); const dono = await db.get('SELECT * FROM flow_clientes WHERE id=?', [Number(req.params.id)]); if (!dono) throw erro(404, 'Cliente não encontrado.');
+    const ind = await db.get('SELECT * FROM flow_clientes WHERE id=? AND indicado_por=?', [Number((req.body || {}).indicado_id), dono.codigo]); if (!ind) throw erro(400, 'Esse cliente não foi indicado por ele.');
+    const pend = (await db.all(SQL_BONUS)).find((x) => x.indicado_id === ind.id); if (!pend) throw erro(400, 'Esse bônus já foi dado ou o indicado ainda não renovou.');
+    const m = Math.max(1, Number(F.indicacao_meses) || 1);
+    const p = await db.get("INSERT INTO flow_pedidos (cliente_id, tipo, meses_pedidos, valor_pedido, preco_mes, dados) VALUES (?, 'renovacao', ?, 0, ?, ?::jsonb) RETURNING *", [dono.id, m, precoMes(F), JSON.stringify({ por_fora: true, forma: 'Mês grátis (indicação)', bonus_indicacao: String(ind.id) })]);
+    res.json(await confirmar(req, p, { meses: m, valor: 0, obs: `🎁 Mês grátis por indicar ${String(ind.nome).split(' ')[0]}. Obrigado por indicar a Flow!` }));
   }));
   // (v5.8) 💵 pagou por fora: o administrador registra direto no cadastro (gera recibo, mensagem e entra no histórico)
   app.post('/api/admin/flow/clientes/:id/pagamento', auth, h(async (req, res) => {
@@ -249,7 +268,7 @@ module.exports = function (c) {
     res.json({ itens: l.map((x) => ({ id: x.id, usuario: x.usuario, senha: x.senha ? decifrar(x.senha) : '', nome: x.nome, vencimento: x.vencimento ? (x.vencimento instanceof Date ? x.vencimento.toISOString() : String(x.vencimento)).slice(0, 10) : null, whatsapp: x.whatsapp, obs: x.obs || '', cliente_id: x.cliente_id })) }); }));
   app.delete('/api/admin/flow/base/:id', auth, h(async (req, res) => { adm(req); await db.run('DELETE FROM flow_base WHERE id=?', [Number(req.params.id)]); res.json({ ok: true }); }));
   app.get('/api/admin/flow/indicacao/:codigo', auth, h(async (req, res) => { adm(req); const k = await db.get('SELECT * FROM flow_clientes WHERE codigo=?', [String(req.params.codigo || '').toUpperCase().trim()]); if (!k) throw erro(404, 'Código não existe.');
-    const ind = await db.all("SELECT f.id, f.nome, f.usuario, f.criado_em, (SELECT COUNT(*) FROM flow_pedidos p WHERE p.cliente_id=f.id AND p.tipo='renovacao' AND p.status='confirmado')::int AS renovou FROM flow_clientes f WHERE indicado_por=? ORDER BY f.id DESC", [k.codigo]);
+    const ind = await db.all("SELECT f.id, f.nome, f.usuario, f.criado_em, (SELECT COUNT(*) FROM flow_pedidos p WHERE p.cliente_id=f.id AND p.tipo='renovacao' AND p.status='confirmado' AND COALESCE(p.dados->>'bonus_indicacao','')='')::int AS renovou, EXISTS (SELECT 1 FROM flow_pedidos b WHERE b.dados->>'bonus_indicacao'=f.id::text AND b.status='confirmado') AS bonus_dado FROM flow_clientes f WHERE indicado_por=? ORDER BY f.id DESC", [k.codigo]);
     res.json({ dono: cliPainel(k), indicados: ind }); }));
   app.get('/api/admin/flow/config', auth, h(async (req, res) => { adm(req); res.json(await conf()); }));
   app.put('/api/admin/flow/config', auth, h(async (req, res) => {
@@ -265,6 +284,7 @@ module.exports = function (c) {
     for (const k of ['logo', 'personagem']) if (k in b) v[k] = Number(b[k]) || null;
     if ('vitrine' in b) v.vitrine = (Array.isArray(b.vitrine) ? b.vitrine : []).map((x) => txt(x, 40)).filter(Boolean).slice(0, 24);
     if ('mostrar_adulto' in b) v.mostrar_adulto = !!b.mostrar_adulto;
+    if ('painel_iptv_url' in b) { const u = String(b.painel_iptv_url || '').trim(); if (u && !/^https:\/\/[^\s]{4,300}$/.test(u)) throw erro(400, 'Endereço do painel IPTV inválido (comece com https://).'); v.painel_iptv_url = u; }
     // (v5.8.1) 🤝 empresas parceiras: só a logo e o nome (não clicável), passando no app/site do cliente
     if ('parceiros' in b) v.parceiros = (Array.isArray(b.parceiros) ? b.parceiros : []).map((x) => ({ img: Math.round(Number(x && x.img)) || null, nome: txt(x && x.nome, 40) || '' })).filter((x) => x.img).slice(0, 80);
     if ('parc' in b) { const o = b.parc || {}; v.parc = { cor: o.cor === 'cinza' ? 'cinza' : 'colorido', forma: ['quadrado', 'retangulo', 'redondo'].includes(o.forma) ? o.forma : 'quadrado', tamanho: Math.max(36, Math.min(140, Math.round(Number(o.tamanho) || 64))),

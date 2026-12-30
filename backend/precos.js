@@ -59,7 +59,8 @@ const PADRAO = {
     valor_dia_festivo: { cao: 120, gato: 110 },
     horas_incluidas: 2,
     valor_hora_extra: { cao: 80, gato: 70 },
-    saida_cao: { ativo: true, valor: 25, texto: 'Saída de casa com o cão durante o cuidado (passeio no quarteirão)' },
+    // (v5.8.2) 🦮 saidinha do cão: INCLUSA em cada horário de 1 hora (30 min). Dá para trocar no painel para 'cobrada à parte' ou desligar.
+    saida_cao: { ativo: true, inclusa: true, minutos: 30, valor: 25, texto: 'Saidinha de 30 minutos com o cão em cada horário de 1 hora (passeio no quarteirão)' },
     horas: [1],
     periodos: [{ id: 'avulso', nome: 'Só um dia', dias: 1 }, { id: 'semana', nome: '1 semana', dias: 7 }, { id: 'quinzena', nome: '15 dias', dias: 15 }, { id: 'mes', nome: '1 mês', dias: 30 }],
     grupos: [
@@ -246,8 +247,9 @@ function calcularCasa(C, pedido) {
   for (const b of blocos) { nDiarias++; hExtra += Math.max(0, b * horas - Hinc); }
   { const dc = Number(VH.cao) || 0, dg = Number(VH.gato) || 0, cusSep = nDiarias * (caes * dc + gatos * dg) + hExtra * (caes * xc + gatos * xg), hSeg = Math.max(0, horasDia - Hinc), cusSeg = (caes * dc + gatos * dg) + hSeg * (caes * xc + gatos * xg);
     if (cusSeg > cusSep) { nDiarias = 1; hExtra = hSeg; } }
-  const saida = !!pedido.saida_cao && caes > 0 && (K.saida_cao || {}).ativo !== false;
-  const vSaida = saida ? Number((K.saida_cao || {}).valor || 0) : 0;
+  const SC = K.saida_cao || {}; const inclusa = SC.ativo !== false && SC.inclusa !== false && caes > 0;   // (v5.8.2) inclusa: todo cão ganha a saidinha, sem custo
+  const saida = inclusa || (!!pedido.saida_cao && caes > 0 && SC.ativo !== false);
+  const vSaida = saida && !inclusa ? Number(SC.valor || 0) : 0;
   const dias = datas.map((d) => {
     const fest = festivoDe(C, d);
     const tc = Number(fest ? (VF.cao ?? VH.cao) : VH.cao) || 0, tg = Number(fest ? (VF.gato ?? VH.gato) : VH.gato) || 0;
@@ -272,7 +274,7 @@ function calcularCasa(C, pedido) {
     segunda_visita: false, valor_segunda_visita: 0, total,
     casa: { horas, chegada: hhmm(ini), fim, visitas_dia: nV, incluidas: nV - Math.round(hExtra / horas), extras: Math.round(hExtra / horas), horas_incluidas: Hinc, horas_dia: horasDia,
       valor_dia: { cao: Number(VH.cao) || 0, gato: Number(VH.gato) || 0 }, valor_diarias: r2(dias.reduce((a, x) => a + x.diaria, 0)), valor_horas_extras: r2(dias.reduce((a, x) => a + x.extra, 0)), chegadas: inis.map(hhmm), faixas, pets: pets.length, caes, gatos, grupo: { id: grupo.id, nome: grupo.nome, profissionais: Number(grupo.profissionais) || 1 },
-      valor_hora_extra: { cao: xc, gato: xg }, horas_extras_dia: hExtra, diarias_dia: nDiarias, blocos: blocos.length, seguidos: blocos.length === 1, saida_cao: saida, valor_saida: totSaida, itens_cao: qc, itens_gato: qg, valor_itens: vItens,
+      valor_hora_extra: { cao: xc, gato: xg }, horas_extras_dia: hExtra, diarias_dia: nDiarias, blocos: blocos.length, seguidos: blocos.length === 1, saida_cao: saida, saida_inclusa: inclusa, saida_minutos: Number(SC.minutos) || 30, valor_saida: totSaida, itens_cao: qc, itens_gato: qg, valor_itens: vItens,
       banho, valor_banho: vBanho, dias_festivos: dias.filter((x) => x.festivo).map((x) => ({ data: x.data, nome: x.festivo })), dias,
       agenda: datas.flatMap((d) => inis.map((m) => ({ data: d, hora: hhmm(m), minutos: horas * 60 }))) }
   };
