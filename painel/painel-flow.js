@@ -288,7 +288,7 @@
     ['pc', 'pf', 'pv', 'pt'].forEach((i) => (el.querySelector('#' + i).oninput = prev));
     el.querySelector('#onde').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; b.classList.toggle('on'); o[b.dataset.k] = b.classList.contains('on'); prev(); };
     el.querySelector('#pa').onchange = async (e) => { const fs = [...e.target.files]; for (const f of fs) { try { P.toast('Enviando ' + f.name + '…');
-        const dataUrl = f.type === 'image/png' ? await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(f); }) : await P.lerFoto(f, 800);
+        const dataUrl = await P.lerFoto(f, 800, { png: f.type === 'image/png', formato: 'quadrado' });
         const r = await P.api('POST', '/admin/arquivos', { dataUrl, dono_tipo: 'site', tipo: 'foto' }); L.push({ img: r.id, nome: f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').slice(0, 40) }); lista(); } catch (x) { P.toast(x.message); } }
       e.target.value = ''; P.toast('Confira os nomes e toque em Salvar.'); };
     el.querySelector('#ps').onclick = async () => { ler(); try { await P.api('PUT', '/admin/flow/config', { parceiros: L, parc: o }); msg(el.querySelector('#pm'), 'Salvo ✅ Já aparece no app e no site dos clientes.', true); } catch (x) { msg(el.querySelector('#pm'), x.message); } };
@@ -316,7 +316,7 @@
       <div class="msg fl-larga"></div><button class="bt fl-larga" type="submit">Salvar</button></form>`;
     const fc = el.querySelector('#fc'); const imgs = { logo: c.logo, personagem: c.personagem };
     fc.querySelectorAll('.fl-img').forEach((l) => { const inp = l.querySelector('input'); inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { P.toast('Enviando…');
-      const dataUrl = f.type === 'image/png' ? await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(f); }) : await P.lerFoto(f, 1200);   // PNG fica PNG: o fundo transparente do ET não some
+      const dataUrl = await P.lerFoto(f, 1200, { png: f.type === 'image/png' });   // PNG fica PNG: o fundo transparente do ET não some
       const r = await P.api('POST', '/admin/arquivos', { dataUrl, dono_tipo: 'site', tipo: 'foto' }); imgs[l.dataset.k] = r.id; await P.api('PUT', '/admin/flow/config', { [l.dataset.k]: r.id }); P.toast('Imagem salva ✅'); telaConfig(el); } catch (e) { P.toast(e.message); } }; });
     fc.querySelectorAll('[data-tira]').forEach((b) => (b.onclick = async () => { await P.api('PUT', '/admin/flow/config', { [b.dataset.tira]: null }); telaConfig(el); }));
     el.querySelector('#dmais').onclick = () => el.querySelector('#ds').insertAdjacentHTML('beforeend', '<div class="fl-anos"><label>A partir de (meses)<input data-dm inputmode="numeric"></label><label>Desconto (R$)<input data-dv inputmode="decimal"></label></div>');

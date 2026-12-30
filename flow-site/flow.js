@@ -333,7 +333,12 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.token) { S.eu = null; const r = location.hash.replace(/^#\/?/, '').split('/')[0]; if (['inicio', 'mensagens', 'recibos', ''].includes(r)) rotear(); } });
   window.addEventListener('hashchange', rotear);
   (async function () {
-    try { S.cfg = await api('/flow/config'); } catch (e) { S.cfg = { marca: 'Flow Connection', apps: [], preco_mes: 0 }; }
+    // (v5.8.4) a configuração (parceiros, faixa, logo, preços) fica guardada no aparelho: se o servidor estiver acordando
+    // depois de uma atualização, o site mostra a última que veio e tenta de novo sozinho — nada some.
+    let guardada = null; try { guardada = JSON.parse(ls.get('flow_cfg') || 'null'); } catch (e) {}
+    const buscar = async (n) => { for (let i = 0; i < n; i++) { try { const c = await api('/flow/config'); ls.set('flow_cfg', JSON.stringify(c)); return c; } catch (e) { await new Promise((r) => setTimeout(r, 2500 + i * 2500)); } } return null; };
+    if (guardada) { S.cfg = guardada; buscar(1).then((c) => { if (c && JSON.stringify(c) !== JSON.stringify(guardada)) { S.cfg = c; rotear(); } else if (!c) buscar(6).then((c2) => { if (c2) { S.cfg = c2; rotear(); } }); }); }
+    else { S.cfg = (await buscar(3)) || { marca: 'Flow Connection', apps: [], preco_mes: 0 }; if (!S.cfg.parceiros) buscar(6).then((c2) => { if (c2) { S.cfg = c2; rotear(); } }); }
     document.title = marca(); rotear();
     if (!nativo && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   })();

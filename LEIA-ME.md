@@ -360,3 +360,10 @@ O nome **Toca** é provisório: você troca no painel em **Editar o site › Mar
 - Site do Flow: página **📲 Baixar o app (Android)** com passo a passo ilustrado (Chrome, permitir fonte, Play Protect).
   O botão só aparece quando o arquivo `flow-site/flow-connection.apk` estiver no site.
 - Pata & Lar: passeio por fora de **30 min (R$ 50)** além do de 1 hora (R$ 75). Editável em Planos › Só passeio.
+
+## v5.8.4 — ⚡ última hora, ✂️ editor de foto, Flow guarda a configuração
+- Pata & Lar: pedido de **última hora** (hoje ou amanhã): diária de R$ 100 por pet (cão e gato), 2 horas por direito; pedido feito à noite
+  (a partir das 18h) para o mesmo dia: só 1 hora. Editável em Planos › Cuidado em casa › "Pedido de última hora".
+- ✂️ **Editor de foto** (`editor-foto.js`) em todo envio de foto do painel e do site: arrastar, pinça/zoom, girar, formatos
+  (livre, quadrado, redondo, 4:3, 3:4, 16:9) ou "usar sem cortar". Vídeo não tem editor.
+- Site do Flow guarda a última configuração (parceiros, faixa, logo) no aparelho e tenta de novo sozinho se o servidor estiver acordando.

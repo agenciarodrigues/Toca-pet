@@ -23,7 +23,7 @@ const Pix = require('./pix');
 const Bairros = require('./bairros');
 const Padrao = require('./conteudo-padrao');
 
-const VERSAO = '5.8.3';
+const VERSAO = '5.8.4';
 const JWT_SECRET = process.env.JWT_SECRET || '';
 if (JWT_SECRET.length < 16) { console.error('❌ Falta a variável JWT_SECRET (texto longo e secreto, 16+ letras).'); process.exit(1); }
 const CHAVE_CRIPTO = crypto.createHash('sha256').update(String(process.env.CRIPTO_CHAVE || ('pet:' + JWT_SECRET))).digest();
@@ -40,7 +40,7 @@ app.use((req, res, next) => { if (req.method === 'POST' && req.path.startsWith('
 // (v5.6) 🔒 painel antigo para de funcionar a cada atualização. O painel manda a versão dele (X-Painel).
 // Quando o servidor sobe com um painel novo, os painéis antigos ainda funcionam por PAINEL_FOLGA_MIN minutos (padrão 20:
 // o tempo do GitHub gerar o APK novo). Depois, só o painel novo entra. Emergência: no Render, PAINEL_BLOQUEIO=desligado.
-const PAINEL_VERSAO = '5.8.3';   // ⚠️ suba este número sempre que o painel (APK) mudar
+const PAINEL_VERSAO = '5.8.4';   // ⚠️ suba este número sempre que o painel (APK) mudar
 const PAINEL_APK_URL = process.env.PAINEL_APK_URL || 'https://github.com/agenciarodrigues/Toca-pet/releases/download/pet-admin-apk/pet-admin.apk';
 let PAINEL_DESDE = Date.now();
 const cmpVersao = (a, b) => { const x = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0), y = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
@@ -273,6 +273,15 @@ async function atualizarPasseio30() {
   if (P && P.valor && P.valor.passeio_hora) { const v = P.valor; const S = v.passeio_hora; S.horas = [...new Set([0.5, ...(S.horas || [1, 2]).map(Number)])].sort((a, b) => a - b); if (S.valor_meia == null) S.valor_meia = 50; if (S.valor_meia_festivo == null) S.valor_meia_festivo = S.valor_meia;
     await db.run("UPDATE config SET valor=?, atualizado_em=NOW() WHERE chave='planos'", [JSON.stringify(v)]); }
   feitas.passeio_30 = new Date().toISOString();
+  await db.run("INSERT INTO config (chave, valor) VALUES ('migracoes', ?) ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, atualizado_em=NOW()", [JSON.stringify(feitas)]);
+  CACHE_CFG.clear();
+}
+// (v5.8.4) ⚡ última hora: coloca a regra nos planos salvos (cão e gato R$ 100, 2 horas; à noite para hoje: 1 hora), uma vez
+async function atualizarUltimaHora() {
+  const m = await db.get("SELECT valor FROM config WHERE chave='migracoes'"); const feitas = (m && m.valor) || {}; if (feitas.ultima_hora) return;
+  const P = await db.get("SELECT valor FROM config WHERE chave='planos'");
+  if (P && P.valor && P.valor.casa && !P.valor.casa.ultima_hora) { const v = P.valor; v.casa.ultima_hora = { ...Precos.PADRAO.casa.ultima_hora }; await db.run("UPDATE config SET valor=?, atualizado_em=NOW() WHERE chave='planos'", [JSON.stringify(v)]); }
+  feitas.ultima_hora = new Date().toISOString();
   await db.run("INSERT INTO config (chave, valor) VALUES ('migracoes', ?) ON CONFLICT (chave) DO UPDATE SET valor=EXCLUDED.valor, atualizado_em=NOW()", [JSON.stringify(feitas)]);
   CACHE_CFG.clear();
 }
@@ -623,6 +632,7 @@ async function iniciar() {
   await atualizarV56().catch((e) => console.error('v5.6:', e.message));
   await atualizarNomePataLar().catch((e) => console.error('nome Pata & Lar:', e.message));
   await atualizarPasseio30().catch((e) => console.error('passeio 30 min:', e.message));
+  await atualizarUltimaHora().catch((e) => console.error('última hora:', e.message));
   await marcarVersaoPainel().catch((e) => console.error('painel:', e.message));
   app.listen(porta, () => console.log(`🐾 Pet sitter API ${VERSAO} na porta ${porta}`));
   setTimeout(() => { renovarCiclos().catch(() => {}); ctx.rotinaDiaria().catch(() => {}); lembrarRestantes().catch(() => {}); }, 20000);

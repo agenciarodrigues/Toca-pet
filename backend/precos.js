@@ -73,6 +73,9 @@ const PADRAO = {
     max_pets: 5,
     visitas_dia: { min: 2, max: 3, padrao: 2, texto: TEXTO_VISITAS },
     horarios_seguidos: true,   // (v5.6) no site, só horários seguidos; separados = combinar com o suporte (WhatsApp)
+    // (v5.8.4) ⚡ pedido de ÚLTIMA HORA (para hoje ou amanhã): diária própria por pet (cão e gato R$ 100), 2 horas por direito.
+    // Pedido feito à noite (a partir de 'noite_desde') para o mesmo dia: só 1 hora naquele dia.
+    ultima_hora: { ativo: true, valor_dia: { cao: 100, gato: 100 }, dias: 1, noite_desde: '18:00', noite_horas: 1 },
     chegada: { de: '05:00', ate: '23:00' }   // limite geral; os horários de verdade saem da Escala
   },
   // ===== v4: 🦮 só passeio (cães), por hora de saída
@@ -251,13 +254,21 @@ function calcularCasa(C, pedido) {
   const SC = K.saida_cao || {}; const inclusa = SC.ativo !== false && SC.inclusa !== false && caes > 0;   // (v5.8.2) inclusa: todo cão ganha a saidinha, sem custo
   const saida = inclusa || (!!pedido.saida_cao && caes > 0 && SC.ativo !== false);
   const vSaida = saida && !inclusa ? Number(SC.valor || 0) : 0;
+  // (v5.8.4) ⚡ última hora: o dia do pedido é hoje ou amanhã (padrão). Diária própria por pet. À noite, para hoje: só 1 hora.
+  const UH = { ...PADRAO.casa.ultima_hora, ...(K.ultima_hora || {}) }; const agoraSP = pedido._agora ? new Date(pedido._agora) : new Date(Date.now() - 3 * 3600e3);
+  const hojeSP = agoraSP.toISOString().slice(0, 10), minAgora = agoraSP.getUTCHours() * 60 + agoraSP.getUTCMinutes();
+  const limiteUH = (() => { const t = new Date(hojeSP + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + Math.max(0, Number(UH.dias) || 0)); return t.toISOString().slice(0, 10); })();
+  const ehUH = (d) => UH.ativo !== false && d <= limiteUH && d >= hojeSP;
+  const noite = UH.ativo !== false && minAgora >= (minutos(UH.noite_desde) ?? 1080);
+  if (noite && datas[0] === hojeSP && !pedido.permitir_separados && horasDia > (Number(UH.noite_horas) || 1)) throw erro400(`Pedido de última hora feito à noite: hoje só dá ${Number(UH.noite_horas) || 1} hora. Escolha só 1 horário, ou comece amanhã.`);
   const dias = datas.map((d) => {
-    const fest = festivoDe(C, d);
-    const tc = Number(fest ? (VF.cao ?? VH.cao) : VH.cao) || 0, tg = Number(fest ? (VF.gato ?? VH.gato) : VH.gato) || 0;
+    const fest = festivoDe(C, d); const uh = ehUH(d); const UV = UH.valor_dia || {};
+    let tc = Number(fest ? (VF.cao ?? VH.cao) : VH.cao) || 0, tg = Number(fest ? (VF.gato ?? VH.gato) : VH.gato) || 0;
+    if (uh) { tc = Math.max(tc, Number(UV.cao) || 0); tg = Math.max(tg, Number(UV.gato) || 0); }
     const ec = xc + Math.max(0, tc - (Number(VH.cao) || 0)), eg = xg + Math.max(0, tg - (Number(VH.gato) || 0));   // festiva: a hora extra sobe a mesma diferença
     const diaria = r2(nDiarias * (caes * tc + gatos * tg)), extra = r2(hExtra * (caes * ec + gatos * eg));
     const cuidado = r2(diaria + extra); const s = r2(caes * vSaida);
-    return { data: d, festivo: fest, diarias: nDiarias, diaria, extra, cuidado, saida: s, valor: r2(cuidado + s), horas_extras: hExtra, hora_extra: { cao: ec, gato: eg }, valor_dia: { cao: tc, gato: tg } };
+    return { data: d, festivo: fest, ultima_hora: uh, diarias: nDiarias, diaria, extra, cuidado, saida: s, valor: r2(cuidado + s), horas_extras: hExtra, hora_extra: { cao: ec, gato: eg }, valor_dia: { cao: tc, gato: tg } };
   });
   const cuidado = r2(dias.reduce((a, x) => a + x.cuidado, 0)), totSaida = r2(dias.reduce((a, x) => a + x.saida, 0));
   const EX = C.extras || PADRAO.extras, IT = EX.itens_nossos || {};
@@ -276,7 +287,7 @@ function calcularCasa(C, pedido) {
     casa: { horas, chegada: hhmm(ini), fim, visitas_dia: nV, incluidas: nV - Math.round(hExtra / horas), extras: Math.round(hExtra / horas), horas_incluidas: Hinc, horas_dia: horasDia,
       valor_dia: { cao: Number(VH.cao) || 0, gato: Number(VH.gato) || 0 }, valor_diarias: r2(dias.reduce((a, x) => a + x.diaria, 0)), valor_horas_extras: r2(dias.reduce((a, x) => a + x.extra, 0)), chegadas: inis.map(hhmm), faixas, pets: pets.length, caes, gatos, grupo: { id: grupo.id, nome: grupo.nome, profissionais: Number(grupo.profissionais) || 1 },
       valor_hora_extra: { cao: xc, gato: xg }, horas_extras_dia: hExtra, diarias_dia: nDiarias, blocos: blocos.length, seguidos: blocos.length === 1, saida_cao: saida, saida_inclusa: inclusa, saida_minutos: Number(SC.minutos) || 30, valor_saida: totSaida, itens_cao: qc, itens_gato: qg, valor_itens: vItens,
-      banho, valor_banho: vBanho, dias_festivos: dias.filter((x) => x.festivo).map((x) => ({ data: x.data, nome: x.festivo })), dias,
+      banho, valor_banho: vBanho, dias_festivos: dias.filter((x) => x.festivo).map((x) => ({ data: x.data, nome: x.festivo })), dias_ultima_hora: dias.filter((x) => x.ultima_hora).map((x) => x.data), ultima_hora: { valor_dia: UH.valor_dia, noite: noite && datas[0] === hojeSP }, dias,
       agenda: datas.flatMap((d) => inis.map((m) => ({ data: d, hora: hhmm(m), minutos: horas * 60 }))) }
   };
 }

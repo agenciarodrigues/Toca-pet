@@ -61,6 +61,7 @@
     if (!animOk('trilha') || !('IntersectionObserver' in window)) { ch.classList.remove('espera'); return tudo(); }
     const ob = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { ob.disconnect(); tocar(); } }, { threshold: 0.35 }); ob.observe(ch);
   }
+  const hTxt0 = (h) => { const [a, b] = String(h || '18:00').split(':'); return b === '00' ? Number(a) + 'h' : Number(a) + 'h' + b; };
   function blocoDiaria(P) {
     const K = P.casa; const { d, x, h } = diariaDe(K); const PS = P.passeio_hora;
     return `<div class="diaria">
@@ -71,7 +72,7 @@
         <ul class="dia-regras"><li><i aria-hidden="true">⭐</i><span><b>Horários seguidos, no mesmo local:</b> ex.: das 9h às ${9 + h}h.</span></li>
           ${K.horarios_seguidos !== false ? `<li><i aria-hidden="true">💬</i><span><b>Horários separados no mesmo dia?</b> Só combinando com o suporte, conforme a região. Cada horário separado conta como uma diária nova.</span></li>` : `<li><i aria-hidden="true">🌅</i><span><b>Também pode:</b> um de manhã e outro à tarde ou à noite (até as 21h).</span></li>`}
           ${K.saida_cao && K.saida_cao.ativo !== false && K.saida_cao.inclusa !== false ? `<li><i aria-hidden="true">🦮</i><span><b>Cães: saidinha de ${Number(K.saida_cao.minutos) || 30} min inclusa</b> em cada horário de 1 hora (na diária de ${h} horas são ${h} saidinhas).${PS && PS.ativo !== false ? ` Quer um passeio à parte? ${brl0(PS.valor_hora)} por hora, na opção Só passeio.` : ''}</span></li>` : ''}
-          <li><i aria-hidden="true">⚡</i><span><b>Só 1 hora ou de última hora?</b> Pode pedir, se tiver horário livre: o valor é o mesmo da diária, sem taxa.</span></li></ul>
+          ${K.ultima_hora && K.ultima_hora.ativo !== false ? `<li><i aria-hidden="true">⚡</i><span><b>Pedido de última hora</b> (para hoje${Number(K.ultima_hora.dias) >= 1 ? ' ou amanhã' : ''}), se tiver horário livre: diária de 🐶 ${brl0((K.ultima_hora.valor_dia || {}).cao)} e 🐱 ${brl0((K.ultima_hora.valor_dia || {}).gato)} por pet, com ${h} horas por direito. Pedido feito à noite (a partir das ${hTxt0(K.ultima_hora.noite_desde)}) para o mesmo dia: só ${Number(K.ultima_hora.noite_horas) || 1} hora naquele dia.</span></li>` : `<li><i aria-hidden="true">⚡</i><span><b>Só 1 hora ou de última hora?</b> Pode pedir, se tiver horário livre: o valor é o mesmo da diária, sem taxa.</span></li>`}</ul>
       </div>
       ${x ? `<div class="dia-card extra">
         <span class="dia-rot">⏱️ Precisa de mais tempo? Hora extra</span>
@@ -140,7 +141,12 @@
   function erroNa(el, e) { el.innerHTML = `<div class="vazio">${Ilustra.gato}<p>${esc(e.message)}</p><button class="bt claro" data-recarregar>Tentar de novo</button></div>`; }
 
   // ------------------------------------------------ fotos (diminui antes de enviar; funciona no iPhone)
-  function lerFoto(arquivo, max = 1400) {
+  // (v5.8.4) ✂️ o cliente também enquadra a foto antes de enviar (arrastar, pinça, girar, formato)
+  function lerFoto(arquivo, max = 1400, opc) {
+    return (window.EditorFoto ? window.EditorFoto.deArquivo(arquivo, { max, ...(opc || {}) }) : Promise.resolve(undefined))
+      .then((r) => { if (r === null) throw new Error('Foto não enviada: a edição foi cancelada.'); return r || lerFotoBase(arquivo, max); });
+  }
+  function lerFotoBase(arquivo, max = 1400) {
     return new Promise((ok, falhou) => {
       if (!arquivo) return falhou(new Error('Nenhuma foto escolhida.'));
       if (arquivo.type === 'application/pdf') { if (arquivo.size > 5.5e6) return falhou(new Error('PDF grande demais (máximo 5 MB).')); const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => falhou(new Error('Não deu para ler o arquivo.')); return fr.readAsDataURL(arquivo); }
@@ -699,7 +705,7 @@
     E.horas = 1;   // (v5.3) cada horário é de 1 hora; mais tempo = mais um horário (hora extra)
     // (v5.3) minV = horários que a diária cobre (2). Basta 1 para pedir (mesmo valor). Do 3º em diante, hora extra.
     const VD = K.visitas_dia || { min: 2, max: 3, padrao: 2 }; const maxV = Math.max(1, Number(VD.max) || 3); const minV = Math.max(1, Math.min(maxV, Number(K.horas_incluidas) || 2));
-    const amanhaISO = () => somaDias(hojeISO(), 1); const ultimaHora = () => !!E.inicio && E.inicio <= amanhaISO();
+    const amanhaISO = () => somaDias(hojeISO(), 1); const UHc = K.ultima_hora || {}; const ultimaHora = () => UHc.ativo !== false && !!E.inicio && E.inicio <= somaDias(hojeISO(), Math.max(0, Number(UHc.dias ?? 1))); const noiteHoje = () => ultimaHora() && E.inicio === hojeISO() && (new Date().getHours() * 60 + new Date().getMinutes()) >= mi(UHc.noite_desde || '18:00');
     const hTxt = (h) => { const [a, b] = String(h || '').split(':'); return b === '00' ? Number(a) + 'h' : Number(a) + 'h' + b; };
     const mi = (h) => { const [a, b] = String(h).split(':').map(Number); return a * 60 + b; };
     const sobrepoe = (h) => E.chegadas.some((c) => c !== h && Math.abs(mi(c) - mi(h)) < E.horas * 60);
@@ -804,7 +810,7 @@
         <div class="cartao passo-c"><h3>Por quanto tempo?</h3><div class="seg" role="group">${(K.periodos || []).map((p) => `<button type="button" data-per="${p.id}" aria-pressed="${p.id === E.periodo}">${esc(p.nome)}</button>`).join('')}</div>
           ${multi() ? `<h4 style="margin:14px 0 8px">Em quais dias da semana?</h4><div class="opcoes">${DSEM.map((d, i) => `<label class="opcao"><input type="checkbox" data-dow="${i}" ${E.dias.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>` : ''}</div>
         <div class="cartao passo-c"><div class="h-vivo"><h3>${multi() ? 'Começa quando? E os horários das visitas?' : 'Que dia? E os horários das visitas?'}</h3>${vivo}</div>
-          ${ultimaHora() ? `<div class="ultima-hora">⚡ <b>Pedido de última hora, sem taxa:</b> mesmo valor da diária (promoção), se tiver horário livre.</div>` : ''}
+          ${ultimaHora() ? (UHc.valor_dia ? `<div class="ultima-hora">⚡ <b>Pedido de última hora:</b> diária de ${nC ? `🐶 ${brl0(UHc.valor_dia.cao)}` : ''}${nC && nG ? ' e ' : ''}${nG ? `🐱 ${brl0(UHc.valor_dia.gato)}` : ''} por pet, ${diariaDe(K).h} horas por direito, se tiver horário livre.${noiteHoje() ? ` <b>Pedido feito à noite: hoje só dá ${Number(UHc.noite_horas) || 1} hora.</b> Escolha 1 horário ou comece amanhã.` : ''}</div>` : `<div class="ultima-hora">⚡ <b>Pedido de última hora, sem taxa:</b> mesmo valor da diária (promoção), se tiver horário livre.</div>`) : ''}
           <p class="sub-c">${minV > 1 ? `A diária cobre <b>até ${minV} horários de 1 hora</b>. Precisa só de 1 hora? Pode: o valor é o mesmo.` : 'Escolha o horário.'}${multi() ? ' Os horários valem para todos os dias do período.' : ''}</p>
           ${E.chegadas.length ? `<div class="vis-esc">${E.chegadas.slice().sort().map((c, i) => `<span class="${i >= minV ? 've-extra' : ''}">${i >= minV ? '⏱️ Hora extra' : i + 1 + 'º horário'} · <b>${c}</b> às ${String(Math.floor((mi(c) + E.horas * 60) / 60)).padStart(2, '0')}:${String((mi(c) + E.horas * 60) % 60).padStart(2, '0')}</span>`).join('')}</div>` : ''}
           <div class="dia-hora">${calendario()}<div class="horarios-vivo">${E.inicio ? `<h4 class="dia-esc">${new Date(E.inicio + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</h4>` : ''}${horariosCasa()}</div></div>
@@ -844,7 +850,7 @@
           ${C ? `<dt>Dias</dt><dd>${dts.length === 1 ? dataBR(dts[0]) : `${dts.length} dias · ${dataBR(dts[0])} a ${dataBR(dts[dts.length - 1])}`}</dd><dt>${(C.visitas_dia || 1) > 1 ? C.visitas_dia + ' horários por dia' : 'Horário'}</dt><dd>${esc((C.faixas || [C.chegada + ' às ' + C.fim]).join(' e '))}</dd>
             ${C.grupo.profissionais > 1 ? '<dt>Cuidadores de animais</dt><dd>2</dd>' : ''}${C.valor_diarias != null ? `</dl><dl class="rs-valores"><dt>📅 ${Number(C.diarias_dia) > 1 ? `${C.diarias_dia} diárias por dia (horários separados)` : `Diária (${C.horas_incluidas} horas por dia)`} × ${dts.length} dia${dts.length > 1 ? 's' : ''}</dt><dd>${brl(C.valor_diarias)}</dd>
             ${C.valor_horas_extras ? `<dt>⏱️ Hora extra (+${C.horas_extras_dia}h por dia)</dt><dd>${brl(C.valor_horas_extras)}</dd>` : ''}` : `<dt>Cuidado</dt><dd>${brl(O.total - (C.valor_saida || 0) - (C.valor_itens || 0) - (C.valor_banho || 0))}</dd>`}
-            ${C.valor_saida ? `<dt>Saída com o cão</dt><dd>${brl(C.valor_saida)}</dd>` : C.saida_inclusa ? `<dt>🦮 Saidinha ${C.saida_minutos || 30} min</dt><dd>inclusa</dd>` : ''}${C.valor_itens ? `<dt>Itens nossos</dt><dd>${brl(C.valor_itens)}</dd>` : ''}${C.valor_banho ? `<dt>Banho</dt><dd>${brl(C.valor_banho)}</dd>` : ''}
+            ${(C.dias_ultima_hora || []).length ? `<dt>⚡ Última hora</dt><dd>${C.dias_ultima_hora.map(dataBR).join(', ')}</dd>` : ''}${C.valor_saida ? `<dt>Saída com o cão</dt><dd>${brl(C.valor_saida)}</dd>` : C.saida_inclusa ? `<dt>🦮 Saidinha ${C.saida_minutos || 30} min</dt><dd>inclusa</dd>` : ''}${C.valor_itens ? `<dt>Itens nossos</dt><dd>${brl(C.valor_itens)}</dd>` : ''}${C.valor_banho ? `<dt>Banho</dt><dd>${brl(C.valor_banho)}</dd>` : ''}
             ${(C.dias_festivos || []).length ? `<dt>🎉 Data festiva</dt><dd>${C.dias_festivos.map((x) => esc(x.nome)).join(', ')}</dd>` : ''}`
           : `<dt>Saídas</dt><dd>${W.saidas} de ${Number(W.horas) === 0.5 ? '30 min' : String(W.horas).replace('.', ',') + 'h'}</dd><dt>Dias</dt><dd>${esc((W.dias_semana || []).map((d) => DSEM[d]).join(', '))} · ${W.semanas} sem.</dd><dt>Começa</dt><dd>${dataBR(dts[0])}</dd>
             ${(W.dias_festivos || []).length ? `<dt>🎉 Data festiva</dt><dd>${W.dias_festivos.length} dia(s)</dd>` : ''}`}</dl>
