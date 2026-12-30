@@ -7,7 +7,7 @@
   const esc = P.esc || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   // ordem recomendada: o que mais se usa no dia primeiro; o que quase não se mexe por último
   const RECOMENDADO = [
-    ['Dia a dia', ['inicio', 'pedidos', 'visitas', 'agenda', 'escala', 'diario', 'ponto', 'aovivo', 'mapa']],
+    ['Dia a dia', ['inicio', 'montar', 'pedidos', 'visitas', 'agenda', 'escala', 'diario', 'ponto', 'aovivo', 'mapa']],
     ['Clientes', ['clientes', 'conversas', 'avisos', 'captacao', 'avaliacoes', 'espera', 'patinhas', 'termos']],
     ['Dinheiro', ['financeiro', 'valores', 'contratos', 'planos', 'loja']],
     ['Site', ['site', 'vitrine', 'galeria', 'prints', 'bairros', 'letreiro', 'qrcode']],
@@ -27,8 +27,9 @@
   function montar(L) {
     const M = P.MENU || []; const por = {}; for (const m of M) por[m.k] = m;
     const usados = new Set(); const pega = (k) => { const m = por[k]; if (!m || usados.has(k)) return null; usados.add(k); return m; };
-    const padraoBarra = () => { const b = ['inicio', 'visitas', 'pedidos', 'agenda', 'clientes'].filter((k) => por[k]); if (b.length < 5 && por.diario) b.push('diario'); return b; };   // a mesma barra de sempre
+    const padraoBarra = () => { const b = ['inicio', 'visitas', 'pedidos', 'agenda', 'clientes'].filter((k) => por[k]); if (b.length < 5 && por.montar && por.financeiro) b.push('financeiro'); else if (b.length < 5 && por.diario) b.push('diario'); return b; };   // (v5.8.17) Administrador: dinheiro na barra, não o diário   // a mesma barra de sempre
     let barra = (L ? L.barra : padraoBarra()).map(pega).filter(Boolean);
+    if (por.montar && !barra.includes(por.montar)) { usados.add('montar'); barra.splice(Math.min(1, barra.length), 0, por.montar); if (barra.length > MAX_BARRA) { const fora = barra.pop(); usados.delete(fora.k); } }   // (v5.8.17) Administrador: "Montar escala" sempre na barra de baixo
     if (!barra.length && M.length) barra = [pega(M[0].k)];
     const grupos = (L ? L.grupos : RECOMENDADO.map(([n, itens]) => ({ n, itens }))).map((g) => ({ n: g.n, itens: (g.itens || []).map(pega).filter(Boolean) }));
     for (const m of M) if (!usados.has(m.k)) { const r = RECOMENDADO.find(([, it]) => it.includes(m.k)); const nome = r ? r[0] : 'Mais';

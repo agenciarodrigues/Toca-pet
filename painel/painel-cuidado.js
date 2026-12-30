@@ -5,11 +5,11 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const SEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   const dia = (iso) => new Date(iso + 'T12:00:00Z').getUTCDay();
-  P.montarCuidado = async function (d, petId, depois) {
+  P.montarCuidado = async function (d, petId, depois, opc) {
     const c = d.cliente; const pets = (d.pets || []).filter((p) => p.ativo !== false);
-    let equipe = []; try { equipe = (await P.api('GET', '/admin/equipe?todos=1')).filter((e) => e.ativo !== false); } catch (e) { /* segue */ }
+    let equipe = []; try { equipe = (await P.api('GET', '/admin/equipe')).filter((e) => e.ativo !== false); } catch (e) { /* segue */ }
     const hoje = P.hoje(); const endCli = [c.rua, c.numero, c.complemento, c.bairro].filter(Boolean).join(', ');
-    const f = P.folha('🗓️ Montar cuidado · ' + c.nome, `<form class="grade mc" id="mc">
+    const f = P.folha('🗓️ Montar cuidado · ' + c.nome, `${opc && opc.passos ? '<div class="me-passos"><span class="ok">1 · Cliente ✓</span><span class="sel">2 · Cuidado</span><span>3 · Enviar</span></div>' : ''}<form class="grade mc" id="mc">
       <div class="mc-bloco"><b>🐾 Quais pets</b>${pets.length ? `<div class="chips">${pets.map((p) => `<label class="chip"><input type="checkbox" name="pet" value="${p.id}" ${!petId || petId === p.id ? 'checked' : ''}><span>${p.especie === 'gato' ? '🐱' : '🐶'} ${esc(p.nome)}</span></label>`).join('')}</div>`
         : '<p class="sub" style="margin:4px 0 0">Ainda sem pets cadastrados: o cuidado fica no nome do cliente e os pets entram depois.</p>'}</div>
       <div class="mc-bloco"><b>📅 Dias</b><div class="grade g2"><label class="campo"><span>De</span><input type="date" id="mc-de" value="${hoje}" min="${P.somaDias(hoje, -30)}"></label><label class="campo"><span>Até</span><input type="date" id="mc-ate" value="${hoje}"></label></div>
@@ -19,7 +19,7 @@
         <label class="campo" style="margin-top:8px"><span>Horas em cada visita</span><select id="mc-dur">${[0.5, 1, 1.5, 2, 3, 4, 6, 8, 12].map((x) => `<option value="${x}" ${x === 1 ? 'selected' : ''}>${String(x).replace('.', ',')}h</option>`).join('')}</select></label></div>
       <div class="mc-bloco"><b>📍 Local</b><label class="chip-linha"><input type="radio" name="loc" value="cli" checked> Casa do cliente${endCli ? `: <small>${esc(endCli)}</small>` : ' <small>(sem endereço ainda)</small>'}</label>
         <label class="chip-linha"><input type="radio" name="loc" value="outro"> Outro endereço</label><input type="text" id="mc-local" placeholder="Rua, número, bairro (ex.: casa da praia, hotel…)" hidden></div>
-      <div class="mc-bloco"><b>👤 Quem vai</b><div class="grade g2"><label class="campo"><span>Atendente</span><select id="mc-c1"><option value="">— Decidir depois (fica na escala sem nome) —</option>${equipe.map((e) => `<option value="${e.id}">${esc(e.nome)}${e.papel === 'dono' ? ' (você)' : ''}</option>`).join('')}</select></label>
+      <div class="mc-bloco"><b>👤 Quem vai</b><div class="grade g2"><label class="campo"><span>Atendente</span><select id="mc-c1"><option value="">— Decidir depois (fica na escala sem nome) —</option>${equipe.map((e) => `<option value="${e.id}">${esc(e.nome)}${e.papel === 'dono' ? ' (TuTu)' : ''}</option>`).join('')}</select></label>
         <label class="campo"><span>Junto (opcional)</span><select id="mc-c2"><option value="">— Ninguém —</option>${equipe.map((e) => `<option value="${e.id}">${esc(e.nome)}</option>`).join('')}</select></label></div></div>
       <div class="mc-bloco"><b>💰 Valor e pagamento</b><label class="campo"><span>Valor total (R$)</span><input type="text" inputmode="decimal" id="mc-total" placeholder="0,00"></label><small class="sub" id="mc-porvis"></small>
         <div class="chips" id="mc-pg"><label class="chip"><input type="radio" name="pg" value="nao" checked><span>⏳ Ainda não pagou</span></label><label class="chip"><input type="radio" name="pg" value="sim"><span>✅ Já pagou tudo</span></label><label class="chip"><input type="radio" name="pg" value="parcial"><span>➗ Pagou uma parte</span></label></div>
@@ -47,7 +47,7 @@
       const corpo = { pets: [...f.querySelectorAll('[name=pet]:checked')].map((i) => Number(i.value)), datas: datas(), horarios: horas(), horas: $('#mc-dur').value, local: f.querySelector('[name=loc]:checked').value === 'outro' ? $('#mc-local').value : '',
         cuidador_id: $('#mc-c1').value || null, cuidador2_id: $('#mc-c2').value || null, valor_total: $('#mc-total').value || '0', pago: pg, valor_pago: $('#mc-vp').value, forma: pg === 'nao' ? null : $('#mc-forma').value, obs: $('#mc-obs').value, forcar };
       if (pets.length && !corpo.pets.length) { m.className = 'msg erro'; m.textContent = 'Marque pelo menos um pet.'; return; }
-      try { const r = await P.api('POST', `/admin/clientes/${c.id}/cuidado`, corpo); P.toast(`🗓️ ${r.visitas} visita(s) na escala${r.falta > 0 ? ' · falta pagar ' + P.brl(r.falta) : ' · pago ✅'}`, 6000); f.fechar(); }
+      try { const r = await P.api('POST', `/admin/clientes/${c.id}/cuidado`, corpo); P.toast(`🗓️ ${r.visitas} visita(s) na escala${r.falta > 0 ? ' · falta pagar ' + P.brl(r.falta) : ' · pago ✅'}`, 6000); if (opc && opc.passos && P.montarDia) P.montarDia(corpo.datas[0]); f.fechar(); }
       catch (e) { if (/cruzando na escala/.test(e.message) && !forcar) { if (await P.confirmar(e.message + '\n\nMarcar mesmo assim?', 'Marcar mesmo assim')) return enviar(true); m.textContent = ''; return; } m.className = 'msg erro'; m.textContent = e.message; } };
     $('#mc').onsubmit = (ev) => { ev.preventDefault(); enviar(false); };
   };

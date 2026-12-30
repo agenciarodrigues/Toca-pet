@@ -23,7 +23,9 @@ const nome1 = (t) => String(t || '').trim().split(/\s+/)[0].slice(0, 30);
 const corta = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const MESES = (n) => { n = Number(n) || 0; const a = Math.floor(n / 12), m = n % 12; return [a ? `${a} ${a > 1 ? 'anos' : 'ano'}` : '', m ? `${m} ${m > 1 ? 'meses' : 'mês'}` : ''].filter(Boolean).join(' e '); };
 
-module.exports = function ({ app, db, h, erro, txt, cfg, salvarCfg, cifrar, decifrar, autenticar, AvisosFim, enviarPush }) {
+module.exports = function ({ app, db, h, erro, txt, cfg, salvarCfg, cifrar, decifrar, autenticar, AvisosFim, enviarPush, tutuId }) {
+  // (v5.8.17) o celular do TuTu pode estar inscrito pelo perfil dele (mesmo aparelho): os avisos do Administrador chegam lá também
+  const ONDE_DONO = () => `(equipe_id IN (SELECT id FROM equipe WHERE papel='dono')${tutuId && tutuId() ? ' OR equipe_id=' + Number(tutuId()) : ''})`;
   const auth = autenticar('equipe');
   const adm = (req) => { if (!(req.usuario && req.usuario.papel === 'dono')) throw erro(403, 'Só o perfil Administrador mexe nos avisos.'); };
   const conf = async () => { const v = (await cfg('avisos_admin')) || {}; return { ligado: true, servidor: 'https://ntfy.sh', cats: {}, ...v, cats: { ...Object.fromEntries(Object.keys(CATS).map((k) => [k, true])), ...(v.cats || {}) } }; };
@@ -46,7 +48,7 @@ module.exports = function ({ app, db, h, erro, txt, cfg, salvarCfg, cifrar, deci
   // 📲 também manda direto para o painel (site instalado / navegador) de quem ligou "avisos neste aparelho"
   async function viaAparelho(cat, titulo, texto) {
     if (!enviarPush) return 0;
-    try { return await enviarPush("equipe_id IN (SELECT id FROM equipe WHERE papel='dono')", [], { titulo: corta(titulo, 120), texto: corta(texto || '', 300), link: cat === 'flow' ? '#/flow' : '#/', tag: 'adm-' + cat + '-' + Date.now() }); } catch (e) { return 0; }
+    try { return await enviarPush(ONDE_DONO(), [], { titulo: corta(titulo, 120), texto: corta(texto || '', 300), link: cat === 'flow' ? '#/flow' : '#/', tag: 'adm-' + cat + '-' + Date.now() }); } catch (e) { return 0; }
   }
   // envia (nunca derruba o pedido do cliente se o aviso falhar)
   async function avisarAdmin(cat, titulo, texto, opc, detalhe) {
@@ -103,7 +105,7 @@ module.exports = function ({ app, db, h, erro, txt, cfg, salvarCfg, cifrar, deci
     await salvarCfg('avisos_admin', C); res.json({ ok: true });
   }));
   app.post('/api/admin/avisos-celular/teste', auth, h(async (req, res) => {
-    adm(req); const C = await conf(); const qts = Number((await db.get("SELECT COUNT(*) AS n FROM push_inscricoes WHERE equipe_id IN (SELECT id FROM equipe WHERE papel='dono')")).n);
+    adm(req); const C = await conf(); const qts = Number((await db.get("SELECT COUNT(*) AS n FROM push_inscricoes WHERE " + ONDE_DONO())).n);
     if (!topicoDe(C) && !qts) throw erro(400, 'Primeiro gere o seu canal (ntfy) ou ligue "Avisos neste aparelho".');
     if (!C.ligado) throw erro(400, 'Os avisos estão desligados. Ligue a chave "Avisos ligados" abaixo.');
     const r = await avisarAdmin('flow', '🔔 Avisos ligados!', 'É assim que chegam os avisos da Flow e da Pata & Lar no seu celular.', null, true);

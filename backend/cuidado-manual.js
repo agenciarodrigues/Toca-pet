@@ -7,7 +7,7 @@
 // ======================================================================
 'use strict';
 module.exports = function (c) {
-  const { app, db, h, erro, txt, auditar, autenticar, avisar, enviarPush } = c;
+  const { app, db, h, erro, txt, auditar, autenticar, avisar, enviarPush, tutuId } = c;
   const auth = autenticar('equipe');
   const adm = (req) => { if (!req.usuario || req.usuario.papel === 'freelancer') throw erro(403, 'Só a equipe do painel monta cuidados.'); };
   const hojeSP = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
@@ -16,6 +16,13 @@ module.exports = function (c) {
   const brl = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
   const num = (v) => { const n = Number(String(v == null ? '' : v).replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN; };
   db.run('ALTER TABLE visitas ADD COLUMN IF NOT EXISTS local TEXT').catch(() => {});
+  db.run('ALTER TABLE visitas ADD COLUMN IF NOT EXISTS ponto_ajustado BOOLEAN NOT NULL DEFAULT FALSE').catch(() => {});
+  // o TuTu usa o mesmo celular no Administrador e no perfil dele: o aviso da escala dele chega nos dois
+  const alvos = async (ids) => { const l = [...new Set(ids.filter(Boolean).map(Number))]; if (!l.length) return [];
+    const donos = (await db.all("SELECT id FROM equipe WHERE papel='dono'")).map((x) => Number(x.id)); const tt = tutuId && tutuId() ? Number(tutuId()) : null;
+    const eTutu = l.some((i) => donos.includes(i) || i === tt); return [...new Set([...l, ...(eTutu ? [...donos, tt].filter(Boolean) : [])])]; };
+  const pushEquipe = async (ids, dados) => { if (!enviarPush) return; const a = await alvos(ids); if (a.length) await enviarPush('equipe_id = ANY(?::int[])', [a], dados).catch(() => {}); };
+  c.pushEquipe = pushEquipe;
 
   app.post('/api/admin/clientes/:id/cuidado', auth, h(async (req, res) => {
     adm(req); const b = req.body || {};
@@ -61,8 +68,69 @@ module.exports = function (c) {
       return { id: ct.id, visitas: nVis, falta };
     });
     avisar(cli.id, '🗓️ Seu cuidado foi agendado', `${nVis} visita${nVis > 1 ? 's' : ''} a partir de ${dataBR(datas[0])}.${r.falta > 0 ? ` Falta pagar ${brl(r.falta)}: é só abrir Pagamentos.` : ' Pagamento confirmado ✅'}`, '#/area');
-    if (enviarPush) for (const cid of [c1, c2].filter(Boolean)) enviarPush('equipe_id=?', [cid], { titulo: '🗓️ Escala nova: ' + cli.nome, texto: `${nVis} visita${nVis > 1 ? 's' : ''} · a partir de ${dataBR(datas[0])} às ${horas[0]}`, link: '#/escala', tag: 'escala-' + r.id }).catch(() => {});
+    pushEquipe([c1, c2], { titulo: '🗓️ Escala nova: ' + cli.nome, texto: `${nVis} visita${nVis > 1 ? 's' : ''} · a partir de ${dataBR(datas[0])} às ${horas[0]}${local ? ' · ' + local : ''}`, link: '#/agenda', tag: 'escala-' + r.id });
     await auditar(req, 'Montou um cuidado pelo painel', `${cli.nome} · ${nVis} visita(s) · ${brl(total)} · ${pago === 'sim' ? 'pago' : pago === 'parcial' ? 'pagou ' + brl(vPago) : 'a pagar'}`);
     res.json({ ok: true, ...r, pets: pets.map((p) => p.nome) });
+  }));
+
+  // ====================================================================
+  // (v5.8.17) ✏️ EDITAR UM HORÁRIO DA ESCALA (Administrador)
+  //  Muda dia, hora, duração, local e quem vai; e acerta o ponto quando a pessoa chegou mas não conseguiu bater
+  //  (sem internet, celular descarregado…). Quem vai e o cliente recebem o aviso na hora.
+  // ====================================================================
+  const HM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+  const LEG = { manha: '08:00', tarde: '13:00', noite: '18:00' };
+  const instante = (data, hm) => `${data}T${hm}:00-03:00`;
+  const horaSP = (t) => { if (!t) return null; const d = new Date(new Date(t).getTime() - 3 * 3600e3); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+  app.put('/api/admin/escala/visitas/:id', auth, h(async (req, res) => {
+    adm(req); const id = Number(req.params.id), b = req.body || {};
+    const v = await db.get('SELECT v.*, v.data::text AS data, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id WHERE v.id=?', [id]); if (!v) throw erro(404, 'Horário não encontrado.');
+    const o = {};
+    if (b.data !== undefined) { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.data))) throw erro(400, 'Dia inválido.'); o.data = b.data; }
+    if (b.horario !== undefined) { if (!HM.test(String(b.horario))) throw erro(400, 'Horário inválido.'); o.horario = b.horario; }
+    if (b.horas !== undefined) o.duracao_min = Math.round(Math.max(0.5, Math.min(12, Number(String(b.horas).replace(',', '.')) || 1)) * 60);
+    if (b.local !== undefined) o.local = txt(b.local, 300) || null;
+    for (const k of ['cuidador_id', 'cuidador2_id']) if (b[k] !== undefined) { const n = b[k] ? Number(b[k]) : null; if (n && !(await db.get('SELECT 1 AS x FROM equipe WHERE id=? AND ativo', [n]))) throw erro(400, 'Pessoa da equipe não encontrada.'); o[k] = n; }
+    if (b.status !== undefined) { if (!['agendada', 'em_andamento', 'feita', 'falta', 'cancelada'].includes(b.status)) throw erro(400, 'Situação inválida.'); o.status = b.status; }
+    if (b.recado !== undefined) o.recado = txt(b.recado, 1000) || null;
+    const dia = o.data || v.data; let ajustou = false;
+    // ponto acertado à mão
+    if (b.entrada !== undefined) { if (b.entrada && !HM.test(String(b.entrada))) throw erro(400, 'Hora de chegada inválida.'); o.checkin_em = b.entrada ? instante(dia, b.entrada) : null; ajustou = true; }
+    if (b.saida !== undefined) { if (b.saida && !HM.test(String(b.saida))) throw erro(400, 'Hora de saída inválida.'); o.checkout_em = b.saida ? instante(dia, b.saida) : null; ajustou = true; }
+    if (ajustou) {
+      const en = 'checkin_em' in o ? o.checkin_em : v.checkin_em, sa = 'checkout_em' in o ? o.checkout_em : v.checkout_em;
+      if (sa && !en) throw erro(400, 'Coloque também a hora em que chegou.');
+      if (en && sa && new Date(sa) <= new Date(en)) throw erro(400, 'A saída tem que ser depois da chegada.');
+      if (o.status === undefined) o.status = sa ? 'feita' : en ? 'em_andamento' : (['feita', 'em_andamento'].includes(v.status) ? 'agendada' : v.status);
+      const motivo = txt(b.motivo, 200) || 'sem internet no local';
+      o.ponto_obs = `Ponto acertado pelo Administrador (${motivo})`; o.ponto_ajustado = true;
+    }
+    const ks = Object.keys(o); if (!ks.length) return res.json({ ok: true, nada: true });
+    // conflito: mesmo dia, mesma pessoa, horário que se cruza (pode marcar mesmo assim)
+    const hNovo = o.horario || LEG[v.horario] || v.horario, durN = o.duracao_min || Number(v.duracao_min) || 60;
+    const quem = [('cuidador_id' in o ? o.cuidador_id : v.cuidador_id), ('cuidador2_id' in o ? o.cuidador2_id : v.cuidador2_id)].filter(Boolean);
+    if (!b.forcar && quem.length && (o.data || o.horario || o.duracao_min || 'cuidador_id' in o || 'cuidador2_id' in o) && (o.status || v.status) !== 'cancelada') {
+      const ex = await db.all(`SELECT v.id, v.horario, v.duracao_min, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id WHERE v.data=? AND v.id<>? AND v.status NOT IN ('cancelada','falta') AND (v.cuidador_id = ANY(?::int[]) OR v.cuidador2_id = ANY(?::int[]))`, [dia, id, quem, quem]);
+      const a = mins(hNovo), z = a + durN; const ch = ex.filter((x) => { const va = mins(x.horario); return va != null && a < va + (Number(x.duracao_min) || 60) + 30 && va < z + 30; });
+      if (ch.length) throw erro(409, 'Tem horário cruzando na escala:\n' + ch.map((x) => `${dataBR(dia)}: já está com ${x.cliente} (${LEG[x.horario] || x.horario})`).join('\n'));
+    }
+    await db.run(`UPDATE visitas SET ${ks.map((k) => k + '=?').join(', ')} WHERE id=?`, [...ks.map((k) => o[k]), id]);
+    // avisos: quem vai (antes e depois) e o cliente quando muda dia, hora, pessoa ou é cancelado
+    const mudouAgenda = (o.data && o.data !== v.data) || (o.horario && o.horario !== v.horario) || (o.duracao_min && o.duracao_min !== Number(v.duracao_min));
+    const mudouPessoa = ('cuidador_id' in o && o.cuidador_id !== v.cuidador_id) || ('cuidador2_id' in o && o.cuidador2_id !== v.cuidador2_id);
+    const quando = `${dataBR(dia)} às ${hNovo}`;
+    if (o.status === 'cancelada' && v.status !== 'cancelada') {
+      avisar(v.cliente_id, '❌ Horário cancelado', `O horário de ${dataBR(v.data)} às ${LEG[v.horario] || v.horario} foi cancelado. Qualquer dúvida, fale com a gente.`, '#/area');
+      pushEquipe([v.cuidador_id, v.cuidador2_id], { titulo: '❌ Saiu da sua escala: ' + v.cliente, texto: `${dataBR(v.data)} às ${LEG[v.horario] || v.horario}`, link: '#/agenda', tag: 'visita-' + id });
+    } else if (mudouAgenda || mudouPessoa || 'local' in o) {
+      if (mudouAgenda) avisar(v.cliente_id, '🗓️ Horário atualizado', `Seu cuidado agora é ${quando}${o.duracao_min ? ` (${String(durN / 60).replace('.', ',')}h)` : ''}.`, '#/area');
+      else if (mudouPessoa) avisar(v.cliente_id, '🐾 Escala atualizada', `O cuidado de ${quando} está confirmado.`, '#/area');
+      const saiu = [v.cuidador_id, v.cuidador2_id].filter((x) => x && !quem.includes(x));
+      if (saiu.length) pushEquipe(saiu, { titulo: '↩️ Saiu da sua escala: ' + v.cliente, texto: `${dataBR(v.data)} às ${LEG[v.horario] || v.horario}`, link: '#/agenda', tag: 'visita-' + id });
+      if (quem.length) pushEquipe(quem, { titulo: (mudouPessoa ? '🗓️ Escala nova: ' : '✏️ Escala mudou: ') + v.cliente, texto: `${quando}${(o.local || v.local) ? ' · ' + (o.local || v.local) : ''}`, link: '#/agenda', tag: 'visita-' + id });
+    }
+    await auditar(req, 'Editou um horário da escala', `#${id} ${v.cliente} · ${ks.join(', ')}`);
+    const nv = await db.get('SELECT v.*, v.data::text AS data FROM visitas v WHERE v.id=?', [id]);
+    res.json({ ok: true, visita: { ...nv, entrada: horaSP(nv.checkin_em), saida: horaSP(nv.checkout_em) } });
   }));
 };
