@@ -197,6 +197,11 @@
 
   // ---------- (v5.8.13) 🔔 ATIVAR NOTIFICAÇÕES (obrigatório): tela na frente até a pessoa ligar os avisos
   //  ok: () => Promise<bool> (já está ligado?) · ligar: () => Promise<bool> · itens: o que ela vai receber · pular: deixa "continuar sem avisos" só quando o aparelho bloqueou
+  const TUNE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="vertical-align:-2px"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>';
+  // desenho do Chrome (igual ao do celular): o botão ao lado do endereço › Permissões › Notificações
+  const mockPermissoes = () => `<div class="ia-chrome" aria-hidden="true"><div class="ia-ch-barra"><span class="ia-ch-casa">⌂</span><span class="ia-ch-url"><span class="ia-ch-tune ia-foco">${TUNE}</span>${host()}</span><span class="ia-ch-pt">⋮</span></div>
+    <div class="ia-ch-pop"><div class="ia-ch-top">${host()} <span>✕</span></div><div class="ia-ch-it">🔒 A conexão é segura</div><div class="ia-ch-it">🍪 Cookies e dados de sites</div>
+    <div class="ia-ch-it ia-foco"><span class="ia-ch-ic">${TUNE}</span><div><b>Permissões</b><small>Notificações › <u>Permitir</u></small></div></div></div></div>`;
   let gate = null;
   async function exigirAvisos(o) {
     if (NATIVO || gate || (navigator.webdriver && !window.__iaGate)) return;   // testes automáticos não travam na tela
@@ -211,8 +216,8 @@
       g.innerHTML = `<div class="ia-gate-c"><div class="ia-sino" aria-hidden="true">🔔</div><img class="ia-gate-logo" src="${esc(C.icone)}" alt="">
         <h2>${neg ? 'Notificações bloqueadas' : 'Ative as notificações'}</h2>
         <p class="ia-gate-sub">${neg ? 'Este aparelho bloqueou os avisos. Libere em 3 toques:' : esc(o.texto || 'Para não perder nada importante, ative os avisos no celular.')}</p>
-        ${neg ? `<ol class="ia-gate-pass"><li>Toque no <b>cadeado 🔒</b> (ou nos <b>⋮</b>) ao lado do endereço</li><li>Toque em <b>Permissões</b> › <b>Notificações</b></li><li>Escolha <b>Permitir</b> e volte aqui</li></ol>
-          <p class="ia-gate-mini">App na tela inicial? Configurações do celular › Apps › ${esc(C.nome)} (ou Chrome) › Notificações › Permitir.</p>`
+        ${neg ? (instalado() ? `<ol class="ia-gate-pass"><li>Segure o dedo no <b>ícone do app</b> na tela do celular</li><li>Toque em <b>ⓘ Informações do app</b> › <b>Notificações</b></li><li>Ligue <b>Permitir notificações</b> e volte aqui</li></ol>`
+            : `<ol class="ia-gate-pass"><li>Toque no botão <b>${TUNE}</b> ao lado do endereço, lá em cima</li><li>Toque em <b>Permissões</b></li><li>Em <b>Notificações</b>, escolha <b>Permitir</b> e volte aqui</li></ol>${mockPermissoes()}`)
           : `<ul class="ia-gate-l">${(o.itens || []).map((t) => `<li><span>✓</span>${esc(t)}</li>`).join('')}</ul>`}
         <button class="ia-bt" type="button" id="ia-gate-bt">${neg ? '✅ Já liberei, conferir' : '🔔 Ativar notificações'}</button>
         <p class="ia-gate-msg" id="ia-gate-msg" role="alert"></p>
@@ -241,6 +246,14 @@
 .ia-gate-mini{margin:0;font-size:13px;opacity:.7}.ia-gate-msg{margin:0;min-height:18px;font-size:14px;color:#FF5A6E}
 .ia-gate .ia-bt{--ia-c:${C.cor};--ia-c2:${C.cor2};font-size:17px;padding:16px}
 .ia-gate-pular{background:none;border:0;color:inherit;opacity:.6;font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer}
+.ia-chrome{width:100%;border-radius:18px;overflow:hidden;background:#202124;color:#E8EAED;text-align:left;font-size:13px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.ia-ch-barra{display:flex;align-items:center;gap:8px;padding:10px;background:#35363A}.ia-ch-casa,.ia-ch-pt{opacity:.8;font-size:16px}
+.ia-ch-url{flex:1;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:99px;background:#202124;font-size:12.5px;white-space:nowrap;overflow:hidden}
+.ia-ch-tune{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.08)}
+.ia-ch-pop{margin:8px;border-radius:14px;background:#2D2E31;padding:6px 0}.ia-ch-top{display:flex;justify-content:space-between;padding:8px 14px;font-weight:700;opacity:.9}
+.ia-ch-it{display:flex;gap:10px;align-items:center;padding:9px 14px;border-top:1px solid rgba(255,255,255,.06)}.ia-ch-it b{display:block}.ia-ch-it small{opacity:.8}
+.ia-ch-it.ia-foco{background:rgba(51,214,159,.14);outline:2px solid #33D69F;outline-offset:-2px;border-radius:10px;margin:2px 6px}
+.ia-chrome .ia-foco{animation:ia-p 1.2s ease-in-out infinite}.ia-ch-tune.ia-foco{outline:3px solid #33D69F;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.ia-sino{animation:none}}`;
     document.head.appendChild(s);
   }
