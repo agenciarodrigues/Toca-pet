@@ -195,6 +195,56 @@
     setTimeout(() => { if (faixa === d) tirarFaixa(); }, 20000);
   }
 
+  // ---------- (v5.8.13) 🔔 ATIVAR NOTIFICAÇÕES (obrigatório): tela na frente até a pessoa ligar os avisos
+  //  ok: () => Promise<bool> (já está ligado?) · ligar: () => Promise<bool> · itens: o que ela vai receber · pular: deixa "continuar sem avisos" só quando o aparelho bloqueou
+  let gate = null;
+  async function exigirAvisos(o) {
+    if (NATIVO || gate || (navigator.webdriver && !window.__iaGate)) return;   // testes automáticos não travam na tela
+    try { if (await o.ok()) { sincronizar(o); return; } } catch (e) { /* segue */ }
+    const temPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    if (IOS && !instalado()) { const k = 'ia_ios_aviso_' + new Date().toISOString().slice(0, 10); if (!ler(k)) { guardar(k, '1'); setTimeout(() => abrir(), 1200); } return; }   // iPhone: avisos só pelo ícone na tela de início
+    if (!temPush) return;
+    estilo(); estiloGate();
+    const g = document.createElement('div'); g.className = 'ia-gate'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true'); g.setAttribute('aria-label', 'Ativar notificações');
+    let falhas = 0;
+    const desenha = () => { const neg = Notification.permission === 'denied';
+      g.innerHTML = `<div class="ia-gate-c"><div class="ia-sino" aria-hidden="true">🔔</div><img class="ia-gate-logo" src="${esc(C.icone)}" alt="">
+        <h2>${neg ? 'Notificações bloqueadas' : 'Ative as notificações'}</h2>
+        <p class="ia-gate-sub">${neg ? 'Este aparelho bloqueou os avisos. Libere em 3 toques:' : esc(o.texto || 'Para não perder nada importante, ative os avisos no celular.')}</p>
+        ${neg ? `<ol class="ia-gate-pass"><li>Toque no <b>cadeado 🔒</b> (ou nos <b>⋮</b>) ao lado do endereço</li><li>Toque em <b>Permissões</b> › <b>Notificações</b></li><li>Escolha <b>Permitir</b> e volte aqui</li></ol>
+          <p class="ia-gate-mini">App na tela inicial? Configurações do celular › Apps › ${esc(C.nome)} (ou Chrome) › Notificações › Permitir.</p>`
+          : `<ul class="ia-gate-l">${(o.itens || []).map((t) => `<li><span>✓</span>${esc(t)}</li>`).join('')}</ul>`}
+        <button class="ia-bt" type="button" id="ia-gate-bt">${neg ? '✅ Já liberei, conferir' : '🔔 Ativar notificações'}</button>
+        <p class="ia-gate-msg" id="ia-gate-msg" role="alert"></p>
+        ${(neg || falhas >= 2) && o.pular ? '<button class="ia-gate-pular" type="button" id="ia-gate-pular">Continuar sem avisos por agora</button>' : ''}</div>`;
+      g.querySelector('#ia-gate-bt').onclick = async (e) => { const b = e.currentTarget; b.disabled = true; const m = g.querySelector('#ia-gate-msg'); m.textContent = '';
+        try { if (await o.ligar()) { guardar('ia_avisos_sync', new Date().toISOString().slice(0, 10)); g.classList.add('ok'); g.querySelector('.ia-gate-c').innerHTML = '<div class="ia-sino ok" aria-hidden="true">✅</div><h2>Avisos ligados!</h2><p class="ia-gate-sub">Pronto. Você vai receber tudo no celular.</p>'; setTimeout(() => { g.remove(); gate = null; document.documentElement.style.removeProperty('overflow'); }, 1400); return; } } catch (x) { m.textContent = x.message || 'Não deu certo. Tente de novo.'; }
+        falhas++; if (Notification.permission === 'denied' || falhas === 2) { const t = m.textContent; desenha(); const m2 = g.querySelector('#ia-gate-msg'); if (m2 && Notification.permission !== 'denied') m2.textContent = t; } else { b.disabled = false; if (!m.textContent) m.textContent = 'Toque em "Permitir" quando o celular perguntar.'; } };
+      const pu = g.querySelector('#ia-gate-pular'); if (pu) pu.onclick = () => { g.remove(); gate = null; document.documentElement.style.removeProperty('overflow'); };
+    };
+    desenha(); document.body.appendChild(g); gate = g; document.documentElement.style.overflow = 'hidden';
+  }
+  // já ligado: 1x por dia confirma a inscrição no servidor (se ela se perdeu, volta sozinha)
+  async function sincronizar(o) { const hoje = new Date().toISOString().slice(0, 10); if (ler('ia_avisos_sync') === hoje || !o.sync) return; try { if (await o.sync()) guardar('ia_avisos_sync', hoje); } catch (e) { /* tenta amanhã */ } }
+  function estiloGate() {
+    if (document.getElementById('ia-gate-css')) return; const s = document.createElement('style'); s.id = 'ia-gate-css';
+    s.textContent = `.ia-gate{position:fixed;inset:0;z-index:2147483100;display:grid;place-items:center;padding:20px;background:${C.escuro ? 'radial-gradient(120% 80% at 50% 0%,#2A1758,#0B0716 70%)' : 'radial-gradient(120% 80% at 50% 0%,#FFE9D2,#FFF7EC 70%)'};color:${C.escuro ? '#F1ECFF' : '#2B1B12'};animation:ia-f .25s ease;font-family:inherit;overflow:auto}
+.ia-gate-c{width:min(440px,100%);display:grid;gap:14px;justify-items:center;text-align:center}
+.ia-gate-c h2{margin:0;font-size:25px;line-height:1.2}.ia-gate-sub{margin:0;font-size:15.5px;opacity:.82;line-height:1.5}
+.ia-gate-logo{width:46px;height:46px;border-radius:14px;margin:-50px 0 0 84px;border:3px solid ${C.escuro ? '#1B1033' : '#FFF7EC'};box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.ia-sino{width:110px;height:110px;border-radius:50%;display:grid;place-items:center;font-size:52px;background:linear-gradient(135deg,${C.cor},${C.cor2});box-shadow:0 18px 50px ${C.escuro ? 'rgba(181,123,255,.45)' : 'rgba(255,138,61,.4)'};animation:ia-balanca 2.4s ease-in-out infinite}
+.ia-sino.ok{background:linear-gradient(135deg,#1FA855,#33D69F);animation:none}
+@keyframes ia-balanca{0%,60%,100%{transform:rotate(0)}10%{transform:rotate(14deg)}20%{transform:rotate(-12deg)}30%{transform:rotate(8deg)}40%{transform:rotate(-5deg)}}
+.ia-gate-l{list-style:none;margin:0;padding:14px 16px;display:grid;gap:8px;text-align:left;width:100%;border-radius:18px;background:${C.escuro ? 'rgba(255,255,255,.06)' : 'rgba(43,27,18,.05)'}}
+.ia-gate-l li{display:flex;gap:10px;font-size:14.5px;line-height:1.4}.ia-gate-l li span{color:#1FA855;font-weight:900}
+.ia-gate-pass{margin:0;padding:14px 16px 14px 34px;text-align:left;width:100%;display:grid;gap:8px;font-size:14.5px;border-radius:18px;background:${C.escuro ? 'rgba(255,255,255,.06)' : 'rgba(43,27,18,.05)'}}
+.ia-gate-mini{margin:0;font-size:13px;opacity:.7}.ia-gate-msg{margin:0;min-height:18px;font-size:14px;color:#FF5A6E}
+.ia-gate .ia-bt{--ia-c:${C.cor};--ia-c2:${C.cor2};font-size:17px;padding:16px}
+.ia-gate-pular{background:none;border:0;color:inherit;opacity:.6;font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.ia-sino{animation:none}}`;
+    document.head.appendChild(s);
+  }
+
   window.InstalarApp = {
     iniciar(cfg) {
       C = Object.assign(C, cfg || {});
@@ -203,7 +253,7 @@
       setTimeout(mostrarFaixa, espera);
       ouvintes.push(() => setTimeout(mostrarFaixa, 600));
     },
-    abrir, instalarAgora, fechar,
+    abrir, instalarAgora, fechar, exigirAvisos,
     disponivel: () => !NATIVO && !instalado(),
     instalado, ios: IOS, android: ANDROID, nativo: NATIVO,
     temToqueUnico: () => !!pedido,

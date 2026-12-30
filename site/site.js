@@ -1114,6 +1114,13 @@
   const instalado = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
   async function inscricaoAtual() { try { if (!pushPossivel()) return null; const r = await navigator.serviceWorker.getRegistration(); return r ? await r.pushManager.getSubscription() : null; } catch (e) { return null; } }
   function chaveBytes(b64) { const p = '='.repeat((4 - (b64.length % 4)) % 4); const s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...s].map((c) => c.charCodeAt(0))); }
+  function exigirAvisosPet() {
+    if (!window.InstalarApp) return;
+    window.InstalarApp.exigirAvisos({ texto: 'Para saber na hora quando chegamos, saímos e o relatório do seu pet, ative as notificações.',
+      ok: async () => !!(await inscricaoAtual()), ligar: async () => { const ok = await ativarAvisos(); const c = document.querySelector('.cartao-avisos'); if (ok && c) c.remove(); return ok; },
+      sync: async () => { const sub = await inscricaoAtual(); if (!sub) return false; await api('POST', '/cliente/push', { inscricao: sub.toJSON() }); return true; },
+      itens: ['Chegamos e saímos da sua casa', 'Relatório e fotos da visita', 'Confirmação do pedido e mensagens'], pular: true });
+  }
   async function ativarAvisos(bt) {
     if (!pushPossivel() && ehIphone() && !instalado() && window.InstalarApp) { window.InstalarApp.abrir(); return false; }   // (v5.8.5) iPhone: só avisa pelo ícone → mostra o passo a passo
     if (!pushPossivel()) { toast(ehIphone() && !instalado() ? 'No iPhone: toque em Compartilhar › "Adicionar à Tela de Início", abra o site por esse ícone e ative os avisos.' : 'Este navegador não recebe avisos. Use o Chrome, o Edge ou o Safari atualizado.', 9000); return false; }
@@ -1893,7 +1900,7 @@
         await carregarEu(); app.innerHTML = moldura(aba, carregando()); const el = $('#area-corpo');
         const mapa = { '': areaInicio, patinhas: areaPatinhas, pets: areaPets, contratar: areaContratar, diario: areaDiario, visitas: areaVisitas, relatorios: areaDiario, pagamentos: areaPagamentos, conversa: areaConversa, dados: async (e) => { await areaDados(e, /novo=1/.test(qs || '')); const on = !!(await inscricaoAtual()); e.insertAdjacentHTML('beforeend', `<div class="cartao"><h2>🔔 Avisos neste aparelho</h2><p style="color:var(--texto2)">${on ? 'Ligados: você recebe aqui quando batemos o ponto de entrada e de saída, fotos novas e pagamentos.' : 'Desligados. Ligue para saber na hora quando chegamos e saímos.'}</p><button class="bt ${on ? 'claro' : 'laranja'}" data-avisos="${on ? 'desligar' : 'ligar'}">${on ? 'Desligar neste aparelho' : '🔔 Ativar avisos'}</button></div>`); }, avisos: areaAvisos };
         if (sub === 'pet') await areaPet(el, partes[2]); else if (sub === 'pagar') await areaPagar(el, partes[2]); else await (mapa[sub] || areaInicio)(el);
-        agendarTermos();
+        agendarTermos(); exigirAvisosPet();   // (v5.8.13) 🔔 avisos obrigatórios para o cliente logado
       } catch (e) { const el = $('#area-corpo'); if (el) erroNa(el, e); }
       return;
     }

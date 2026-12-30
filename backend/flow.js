@@ -74,7 +74,7 @@ module.exports = function (c) {
     await db.run(`INSERT INTO push_inscricoes (cliente_id, equipe_id, flow_cliente_id, endpoint, chaves, aparelho) VALUES (NULL, NULL, ?, ?, ?, ?)
       ON CONFLICT (endpoint) DO UPDATE SET cliente_id=NULL, equipe_id=NULL, flow_cliente_id=EXCLUDED.flow_cliente_id, chaves=EXCLUDED.chaves, aparelho=EXCLUDED.aparelho`,
     [req.flow.id, s0.endpoint, JSON.stringify({ p256dh: String(k.p256dh).slice(0, 200), auth: String(k.auth).slice(0, 100) }), txt(req.get('user-agent'), 160)]);
-    const n = enviarPush ? await enviarPush('flow_cliente_id=?', [req.flow.id], { titulo: '🔔 Avisos ligados!', texto: 'Vamos te avisar antes de vencer e quando a renovação for confirmada.', link: '#/', tag: 'flow-teste' }) : 0;
+    const n = enviarPush && !(req.body || {}).silencioso ? await enviarPush('flow_cliente_id=?', [req.flow.id], { titulo: '🔔 Avisos ligados!', texto: 'Vamos te avisar antes de vencer e quando a renovação for confirmada.', link: '#/', tag: 'flow-teste' }) : 0;
     res.json({ ok: true, enviados: n });
   }));
   app.get('/api/flow/push', authFlow, h(async (req, res) => { res.json({ aparelhos: Number((await db.get('SELECT COUNT(*) AS n FROM push_inscricoes WHERE flow_cliente_id=?', [req.flow.id])).n) }); }));

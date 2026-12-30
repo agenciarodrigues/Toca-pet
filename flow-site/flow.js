@@ -86,6 +86,7 @@
     desenharNav(S.token ? rota || 'inicio' : null); window.scrollTo(0, 0);
     fundoParceiros(!S.token && ['', 'entrar', 'criar'].includes(rota || ''));
     try { await f(arg); } catch (e) { erroTela(e.message); }
+    if (S.token && S.eu && !nativo && window.InstalarApp) exigirAvisosFlow();   // (v5.8.13) 🔔 avisos obrigatórios para o cliente logado
   }
   const app = () => $('#app');
   function erroTela(m) { app().innerHTML = `<div class="pilha" style="padding-top:40px"><h2>Ops!</h2><p class="sub">${esc(m)}</p><button class="bt" id="denovo">Tentar de novo</button></div>`; $('#denovo').onclick = () => { S.eu = null; rotear(); }; }
@@ -318,6 +319,12 @@
     await api('/flow/push', { method: 'POST', body: { inscricao: sub.toJSON() } }); toast('🔔 Avisos ligados!'); return true;
   }
   const cartaoAvisos = () => (pushPossivel() || (window.InstalarApp && window.InstalarApp.ios)) && !nativo ? `<div class="cartao avisos-cel" id="avisos-cel"><span class="ac-ic" aria-hidden="true">🔔</span><div><b>Avisar antes de vencer</b><small>No celular: 5, 3 e 1 dia antes, e quando a renovação for confirmada.</small></div><button class="bt peq" id="ac-lig" type="button">Ligar</button></div>` : '';
+  function exigirAvisosFlow() {
+    window.InstalarApp.exigirAvisos({ texto: 'Para receber o aviso antes do seu plano vencer, ative as notificações.', ok: avisosLigados,
+      ligar: async () => { const ok = await ligarAvisos(); const c = $('#avisos-cel'); if (ok && c) c.remove(); return ok; },
+      sync: async () => { const r = await navigator.serviceWorker.getRegistration(); const sub = r && await r.pushManager.getSubscription(); if (!sub) return false; await api('/flow/push', { method: 'POST', body: { inscricao: sub.toJSON(), silencioso: true } }); return true; },
+      itens: ['Aviso 5, 3 e 1 dia antes de vencer', 'Renovação confirmada na hora', 'Mensagens e respostas da Flow'], pular: true });
+  }
   { const _ini = RT.inicio; RT.inicio = async (...a) => { await _ini(...a); prepararAvisos().catch(() => {}); }; }
   async function prepararAvisos() { const c = $('#avisos-cel'); if (!c) return; if (await avisosLigados()) { c.remove(); return; } $('#ac-lig').onclick = async (e) => { e.currentTarget.disabled = true; try { if (await ligarAvisos()) c.remove(); } catch (x) { toast(x.message); } const b = $('#ac-lig'); if (b) b.disabled = false; }; }
 

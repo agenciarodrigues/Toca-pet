@@ -9,6 +9,14 @@
   const ic = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   P.ICO.instalar = ic('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/><path d="M10 18.5h4"/>');
   if (!P.MENU.some((m) => m.k === 'instalar')) P.MENU.push({ k: 'instalar', n: 'Instalar o painel', i: 'instalar', cor: '#FFE1C7' });
+  // (v5.8.13) 🔔 avisos obrigatórios para o Administrador: o painel só libera depois de ligar as notificações neste aparelho
+  const exigir = () => { if (!(P.eu && P.eu.papel === 'dono') || !P.pushPossivel || !P.pushPossivel()) return;
+    IA.exigirAvisos({ texto: 'Ative as notificações para receber na hora os pedidos da Pata & Lar e tudo do Flow.', ok: P.pushEstado,
+      ligar: async () => { await P.ligarPushAparelho(); return true; },
+      sync: async () => { if (!(await P.pushEstado())) return false; await P.ligarPushAparelho(); return true; },
+      itens: ['Flow: cadastro, teste grátis, renovação, comprovante, "já paguei", esqueci', 'Pata & Lar: pedido novo, cancelamento, comprovante, mensagem', 'Cliente novo, avaliação, lista de espera, parceria, lojinha'], pular: true }); };
+  let tent = 0; const espera = setInterval(() => { if (P.eu) { clearInterval(espera); setTimeout(exigir, 1500); } else if (++tent > 120) clearInterval(espera); }, 2000);
+  addEventListener('hashchange', () => { if (P.eu) exigir(); });
   P.telas.instalar = async (el) => {
     const ja = IA.instalado(), app = IA.nativo;
     el.innerHTML = `<div class="titulo-tela"><h2>📲 Painel no seu celular</h2></div>
