@@ -4,10 +4,10 @@
 (function () {
   'use strict';
   const P = window.P = {};
-  const VERSAO_APK = '5.8.2';   // o GitHub troca este número a cada APK gerado
+  const VERSAO_APK = '5.8.3';   // o GitHub troca este número a cada APK gerado
   P.versao = VERSAO_APK;
   // (v5.6) versão do código do painel: vai em todo pedido ao servidor (X-Painel). Painel antigo para de funcionar depois de cada atualização.
-  const VERSAO_PAINEL = '5.8.2'; P.VERSAO_PAINEL = VERSAO_PAINEL;
+  const VERSAO_PAINEL = '5.8.3'; P.VERSAO_PAINEL = VERSAO_PAINEL;
   const cmpV = (a, b) => { const x = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0), y = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
   P.telaAtualizar = (j) => {
     if (document.getElementById('atualizar-painel')) return; const link = (j && j.link) || '';

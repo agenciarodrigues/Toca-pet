@@ -16,6 +16,8 @@ const PADRAO = {
   apps: ['Flow Player', 'IPTV Smarters', 'XCIPTV (TV Box)', 'Smart TV Samsung', 'Smart TV LG', 'Roku', 'Android TV', 'Fire Stick', 'Celular Android', 'iPhone'],
   descontos: [], logo: null, personagem: null, indicacao_meses: 1, mostrar_adulto: true,
   painel_iptv_url: 'https://flow.painelr.top/lines/manage',
+  teste_horas: 4,   // (v5.8.3) teste grátis: 4 horas
+  lembrete: 'Oi, {nome}! 👽📺 Sua assinatura {marca} {quando}. Renove pelo app em 1 minuto: {link}\nQualquer dúvida, é só chamar.',
   parceiros: [], parc: { cor: 'colorido', forma: 'quadrado', tamanho: 64, velocidade: 'devagar', entrada: true, fundo: true, conta: true, nomes: true },
   vitrine: ['🎬 Filmes lançamento', '📺 Séries completas', '⚽ Futebol ao vivo', '🏆 Todos os campeonatos', '🥊 Lutas e esportes', '📡 Canais abertos e fechados', '🧸 Desenhos e infantil', '🎵 Shows e música', '🌍 Documentários', '✨ 4K e Full HD', '🔞 +18 Adulto'],
   mensagem: '✅ *Renovação confirmada!*\n\nOlá, {nome}! Sua assinatura *{marca}* foi renovada.\n\n📅 Renovado: *{meses_txt}*\n💰 Valor: *{valor}*\n🗓️ Novo vencimento: *{vencimento}*\n\n🔐 *Seus dados de acesso*\nUsuário: {usuario}\nSenha: {senha}\n\n{obs}Obrigado por continuar com a gente! 💜',
@@ -63,7 +65,7 @@ module.exports = function (c) {
   const tentativas = new Map(); const limite = (req, n, q) => { const ip = (q || '') + ':' + String(req.ip || ''); const t = Date.now(); const l = (tentativas.get(ip) || []).filter((x) => t - x < 3600e3); if (l.length >= n) throw erro(429, 'Muitas tentativas. Espere um pouco ou fale com a Flow no WhatsApp.'); l.push(t); tentativas.set(ip, l); if (tentativas.size > 5000) tentativas.clear(); };
 
   app.get('/api/flow/config', h(async (req, res) => { const F = await conf(); res.setHeader('Cache-Control', 'no-store');
-    res.json({ marca: F.marca, preco_mes: precoMes(F), apps: F.apps, contato: F.contato_whatsapp ? 'https://wa.me/55' + so(F.contato_whatsapp) : null, logo: F.logo, personagem: F.personagem, descontos: F.descontos || [], indicacao_meses: Number(F.indicacao_meses) || 1, parceiros: (F.parceiros || []).filter((x) => x && x.img), parc: { ...PADRAO.parc, ...(F.parc || {}) }, vitrine: (F.vitrine || PADRAO.vitrine).filter((x) => F.mostrar_adulto !== false || !/\+18|adult/i.test(x)) }); }));
+    res.json({ marca: F.marca, preco_mes: precoMes(F), apps: F.apps, contato: F.contato_whatsapp ? 'https://wa.me/55' + so(F.contato_whatsapp) : null, logo: F.logo, personagem: F.personagem, descontos: F.descontos || [], indicacao_meses: Number(F.indicacao_meses) || 1, teste_horas: Number(F.teste_horas) || 4, parceiros: (F.parceiros || []).filter((x) => x && x.img), parc: { ...PADRAO.parc, ...(F.parc || {}) }, vitrine: (F.vitrine || PADRAO.vitrine).filter((x) => F.mostrar_adulto !== false || !/\+18|adult/i.test(x)) }); }));
   app.post('/api/flow/cadastro', h(async (req, res) => {
     limite(req, 8, 'c'); const b = req.body || {}; const nome = txt(b.nome, 80); const w = fone(b.whatsapp); const s = String(b.senha || '');
     if (!nome || nome.length < 3) throw erro(400, 'Escreva o seu nome.'); if (!w) throw erro(400, 'WhatsApp: celular com DDD (ex.: 11 98888-7777).'); if (s.length < 6) throw erro(400, 'A senha do app precisa de pelo menos 6 letras ou números.');
@@ -95,15 +97,15 @@ module.exports = function (c) {
   }));
 
   const pedidoCli = (x) => ({ id: x.id, tipo: x.tipo, status: x.status, meses_pedidos: x.meses_pedidos, valor_pedido: Number(x.valor_pedido || 0), meses: x.meses, valor: x.valor != null ? Number(x.valor) : null,
-    venc_antes: x.venc_antes, venc_depois: x.venc_depois, comprovante: !!x.comprovante, paguei: !!(x.dados && x.dados.paguei_em), recibo: x.recibo, criado_em: x.criado_em, resolvido_em: x.resolvido_em, obs: x.obs_admin || '' });
+    venc_antes: x.venc_antes, venc_depois: x.venc_depois, comprovante: !!x.comprovante, paguei: !!(x.dados && x.dados.paguei_em), origem: x.dados && x.dados.bonus_indicacao ? 'bonus' : x.dados && x.dados.por_fora ? 'fora' : 'app', bonus_de: (x.dados && x.dados.bonus_nome) || null, recibo: x.recibo, criado_em: x.criado_em, resolvido_em: x.resolvido_em, obs: x.obs_admin || '' });
   app.get('/api/flow/eu', authFlow, h(async (req, res) => {
     const k = req.flow; const F = await conf(); await db.run('UPDATE flow_clientes SET visto_em=NOW() WHERE id=?', [k.id]);
     const ped = await db.all("SELECT * FROM flow_pedidos WHERE cliente_id=? AND tipo='renovacao' ORDER BY id DESC LIMIT 30", [k.id]);
     const msgs = await db.all('SELECT id, titulo, texto, lida, criado_em FROM flow_mensagens WHERE cliente_id=? ORDER BY id DESC LIMIT 40', [k.id]);
-    const ind = await db.all('SELECT nome, criado_em, (SELECT COUNT(*) FROM flow_pedidos p WHERE p.cliente_id=f.id AND p.tipo=\'renovacao\' AND p.status=\'confirmado\')::int AS renovou FROM flow_clientes f WHERE indicado_por=? ORDER BY id DESC', [k.codigo]);
+    const ind = await db.all('SELECT nome, criado_em, (SELECT COUNT(*) FROM flow_pedidos p WHERE p.cliente_id=f.id AND p.tipo=\'renovacao\' AND p.status=\'confirmado\' AND COALESCE(p.dados->>\'bonus_indicacao\',\'\')=\'\')::int AS renovou, (SELECT MAX(b.resolvido_em) FROM flow_pedidos b WHERE b.dados->>\'bonus_indicacao\'=f.id::text AND b.status=\'confirmado\') AS bonus_em FROM flow_clientes f WHERE indicado_por=? ORDER BY id DESC', [k.codigo]);
     res.json({ id: k.id, nome: k.nome, whatsapp: k.whatsapp, usuario: k.usuario, senha_iptv: k.senha_iptv ? decifrar(k.senha_iptv) : null, vencimento: k.vencimento ? String(k.vencimento instanceof Date ? k.vencimento.toISOString() : k.vencimento).slice(0, 10) : null,
       dias: diasAte(k.vencimento instanceof Date ? k.vencimento.toISOString() : k.vencimento), apps: k.apps || [], reconhecido: k.reconhecido, sem_conta: k.sem_conta, codigo: k.codigo,
-      pedidos: ped.map(pedidoCli), mensagens: msgs, indicados: ind.map((x) => ({ nome: String(x.nome).split(' ')[0], desde: x.criado_em, renovou: x.renovou > 0 })), preco_mes: precoMes(F) });
+      pedidos: ped.map(pedidoCli), mensagens: msgs, indicados: ind.map((x) => ({ nome: String(x.nome).split(' ')[0], desde: x.criado_em, renovou: x.renovou > 0, bonus_em: x.bonus_em || null })), indicado_por: k.indicado_por || null, preco_mes: precoMes(F) });
   }));
   // ligar a conta do IPTV (quem já é cliente). Reconhece pela base (usuário + senha) → vencimento vem certo.
   app.post('/api/flow/ligar', authFlow, h(async (req, res) => {
@@ -192,13 +194,29 @@ module.exports = function (c) {
       AND EXISTS (SELECT 1 FROM flow_pedidos p WHERE p.cliente_id=i.id AND p.tipo='renovacao' AND p.status='confirmado' AND COALESCE(p.dados->>'bonus_indicacao','')='')
       AND NOT EXISTS (SELECT 1 FROM flow_pedidos b WHERE b.dados->>'bonus_indicacao' = i.id::text AND b.status='confirmado')
     ORDER BY renovou_em`;
+  app.get('/api/admin/flow/indicacoes', auth, h(async (req, res) => {
+    adm(req); const F = await conf();
+    const links = await db.all(`SELECT i.id AS indicado_id, i.nome AS indicado, i.usuario AS indicado_usuario, i.criado_em, d.id AS dono_id, d.nome AS dono, d.codigo,
+        (SELECT COUNT(*) FROM flow_pedidos p WHERE p.cliente_id=i.id AND p.tipo='renovacao' AND p.status='confirmado' AND COALESCE(p.dados->>'bonus_indicacao','')='')::int AS renovou,
+        (SELECT MAX(b.resolvido_em) FROM flow_pedidos b WHERE b.dados->>'bonus_indicacao'=i.id::text AND b.status='confirmado') AS bonus_em
+      FROM flow_clientes i JOIN flow_clientes d ON d.codigo=i.indicado_por ORDER BY i.id DESC LIMIT 500`);
+    const dados = await db.all(`SELECT p.id, p.meses, p.recibo, p.resolvido_em, p.dados->>'bonus_nome' AS indicado, k.nome AS dono, k.id AS dono_id FROM flow_pedidos p JOIN flow_clientes k ON k.id=p.cliente_id WHERE p.status='confirmado' AND p.dados->>'bonus_indicacao' IS NOT NULL ORDER BY p.resolvido_em DESC LIMIT 300`);
+    const clientes = await db.all('SELECT id, nome, codigo, indicado_por FROM flow_clientes WHERE ativo ORDER BY nome');
+    res.json({ meses: Number(F.indicacao_meses) || 1, pendentes: await db.all(SQL_BONUS), links, dados, clientes });
+  }));
+  app.get('/api/admin/flow/lembretes', auth, h(async (req, res) => {
+    adm(req); const hj = hojeSP(); const F = await conf();
+    const l = await db.all(`SELECT k.id, k.nome, k.whatsapp, k.usuario, k.vencimento FROM flow_clientes k WHERE k.ativo AND k.vencimento BETWEEN ?::date - 10 AND ?::date + 5
+      AND NOT EXISTS (SELECT 1 FROM flow_pedidos p WHERE p.cliente_id=k.id AND p.status='pendente' AND p.tipo='renovacao') ORDER BY k.vencimento`, [hj, hj]);
+    res.json({ modelo: F.lembrete || PADRAO.lembrete, marca: F.marca, itens: l.map((k) => { const v = (k.vencimento instanceof Date ? k.vencimento.toISOString() : String(k.vencimento)).slice(0, 10); return { id: k.id, nome: k.nome, whatsapp: k.whatsapp, usuario: k.usuario, vencimento: v, dias: diasAte(v) }; }) });
+  }));
   app.get('/api/admin/flow/bonus-pendentes', auth, h(async (req, res) => { adm(req); res.json({ itens: await db.all(SQL_BONUS), meses: Number((await conf()).indicacao_meses) || 1 }); }));
   app.post('/api/admin/flow/clientes/:id/bonus', auth, h(async (req, res) => {
     adm(req); const F = await conf(); const dono = await db.get('SELECT * FROM flow_clientes WHERE id=?', [Number(req.params.id)]); if (!dono) throw erro(404, 'Cliente não encontrado.');
     const ind = await db.get('SELECT * FROM flow_clientes WHERE id=? AND indicado_por=?', [Number((req.body || {}).indicado_id), dono.codigo]); if (!ind) throw erro(400, 'Esse cliente não foi indicado por ele.');
     const pend = (await db.all(SQL_BONUS)).find((x) => x.indicado_id === ind.id); if (!pend) throw erro(400, 'Esse bônus já foi dado ou o indicado ainda não renovou.');
     const m = Math.max(1, Number(F.indicacao_meses) || 1);
-    const p = await db.get("INSERT INTO flow_pedidos (cliente_id, tipo, meses_pedidos, valor_pedido, preco_mes, dados) VALUES (?, 'renovacao', ?, 0, ?, ?::jsonb) RETURNING *", [dono.id, m, precoMes(F), JSON.stringify({ por_fora: true, forma: 'Mês grátis (indicação)', bonus_indicacao: String(ind.id) })]);
+    const p = await db.get("INSERT INTO flow_pedidos (cliente_id, tipo, meses_pedidos, valor_pedido, preco_mes, dados) VALUES (?, 'renovacao', ?, 0, ?, ?::jsonb) RETURNING *", [dono.id, m, precoMes(F), JSON.stringify({ por_fora: true, forma: 'Mês grátis (indicação)', bonus_indicacao: String(ind.id), bonus_nome: String(ind.nome).split(' ')[0] })]);
     res.json(await confirmar(req, p, { meses: m, valor: 0, obs: `🎁 Mês grátis por indicar ${String(ind.nome).split(' ')[0]}. Obrigado por indicar a Flow!` }));
   }));
   // (v5.8) 💵 pagou por fora: o administrador registra direto no cadastro (gera recibo, mensagem e entra no histórico)
@@ -228,7 +246,8 @@ module.exports = function (c) {
     if ('nome' in b) o.nome = txt(b.nome, 80) || k.nome; if ('whatsapp' in b) { const w = fone(b.whatsapp); if (!w) throw erro(400, 'WhatsApp inválido.'); o.whatsapp = w; }
     if ('usuario' in b) o.usuario = txt(b.usuario, 60) || null; if ('senha_iptv' in b) o.senha_iptv = b.senha_iptv ? cifrar(String(b.senha_iptv).slice(0, 60)) : null;
     if ('vencimento' in b) o.vencimento = /^\d{4}-\d{2}-\d{2}$/.test(String(b.vencimento || '')) ? b.vencimento : null; if ('obs' in b) o.obs = txt(b.obs, 600) || null;
-    if ('reconhecido' in b) o.reconhecido = !!b.reconhecido; if ('ativo' in b) o.ativo = !!b.ativo; if ('apps' in b) o.apps = JSON.stringify((Array.isArray(b.apps) ? b.apps : []).slice(0, 2));
+    if ('reconhecido' in b) o.reconhecido = !!b.reconhecido;
+    if ('indicado_por' in b) { const c2 = String(b.indicado_por || '').toUpperCase().trim(); if (!c2) o.indicado_por = null; else { if (c2 === k.codigo) throw erro(400, 'O cliente não pode indicar ele mesmo.'); if (!(await db.get('SELECT 1 AS x FROM flow_clientes WHERE codigo=?', [c2]))) throw erro(400, 'Esse código de indicação não existe.'); o.indicado_por = c2; } } if ('ativo' in b) o.ativo = !!b.ativo; if ('apps' in b) o.apps = JSON.stringify((Array.isArray(b.apps) ? b.apps : []).slice(0, 2));
     let nova = null; if (b.nova_senha_app) { nova = String(Math.random().toString(36).slice(2, 8)); o.senha_hash = await bcrypt.hash(nova, 10); o.sessao = Number(k.sessao) + 1; }
     const ks = Object.keys(o); if (ks.length) await db.run(`UPDATE flow_clientes SET ${ks.map((x) => (x === 'apps' ? 'apps=?::jsonb' : x + '=?')).join(', ')} WHERE id=?`, [...ks.map((x) => o[x]), k.id]);
     await auditar(req, 'Flow: cliente editado', `${k.nome}${nova ? ' · senha do app nova' : ''}`); res.json({ cliente: cliPainel(await db.get('SELECT * FROM flow_clientes WHERE id=?', [k.id])), nova_senha_app: nova });
@@ -238,9 +257,9 @@ module.exports = function (c) {
   app.get('/api/admin/flow/historico', auth, h(async (req, res) => {
     adm(req); const de = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.de || '')) ? req.query.de : hojeSP().slice(0, 7) + '-01'; const ate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.ate || '')) ? req.query.ate : hojeSP();
     const l = await db.all(`SELECT p.*, k.nome, k.usuario, k.whatsapp FROM flow_pedidos p LEFT JOIN flow_clientes k ON k.id=p.cliente_id WHERE p.tipo='renovacao' AND p.status IN ('confirmado','recusado') AND (p.resolvido_em AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN ?::date AND ?::date ORDER BY p.resolvido_em DESC`, [de, ate]);
-    const ok = l.filter((x) => x.status === 'confirmado');
+    const ok = l.filter((x) => x.status === 'confirmado' && !(x.dados && x.dados.bonus_indicacao));   // mês grátis não é pagamento
     res.json({ de, ate, total: Math.round(ok.reduce((s, x) => s + Number(x.valor || 0), 0) * 100) / 100, meses: ok.reduce((s, x) => s + Number(x.meses || 0), 0), quantidade: ok.length,
-      itens: l.map((x) => ({ id: x.id, status: x.status, nome: x.nome, usuario: x.usuario, whatsapp: x.whatsapp, meses_pedidos: x.meses_pedidos, meses: x.meses, valor_pedido: Number(x.valor_pedido || 0), valor: x.valor != null ? Number(x.valor) : null, venc_antes: x.venc_antes, venc_depois: x.venc_depois, recibo: x.recibo, obs: x.obs_admin, criado_em: x.criado_em, resolvido_em: x.resolvido_em, por: x.resolvido_por })) });
+      itens: l.map((x) => ({ origem: x.dados && x.dados.bonus_indicacao ? 'bonus' : x.dados && x.dados.por_fora ? 'fora' : 'app', forma: (x.dados && x.dados.forma) || (x.dados && x.dados.por_fora ? 'por fora' : 'Pix pelo app'), bonus_de: (x.dados && x.dados.bonus_nome) || null, id: x.id, status: x.status, nome: x.nome, usuario: x.usuario, whatsapp: x.whatsapp, meses_pedidos: x.meses_pedidos, meses: x.meses, valor_pedido: Number(x.valor_pedido || 0), valor: x.valor != null ? Number(x.valor) : null, venc_antes: x.venc_antes, venc_depois: x.venc_depois, recibo: x.recibo, obs: x.obs_admin, criado_em: x.criado_em, resolvido_em: x.resolvido_em, por: x.resolvido_por })) });
   }));
   app.get('/api/admin/flow/pedidos', auth, h(async (req, res) => { adm(req); const t = ['esqueci', 'teste'].includes(req.query.tipo) ? req.query.tipo : null;
     const l = await db.all(`SELECT p.*, k.nome AS cnome, k.usuario, k.senha_iptv, k.whatsapp AS cwhats FROM flow_pedidos p LEFT JOIN flow_clientes k ON k.id=p.cliente_id WHERE ${t ? 'p.tipo=?' : "p.tipo IN ('esqueci','teste')"} ORDER BY p.id DESC LIMIT 100`, t ? [t] : []);
@@ -284,6 +303,8 @@ module.exports = function (c) {
     for (const k of ['logo', 'personagem']) if (k in b) v[k] = Number(b[k]) || null;
     if ('vitrine' in b) v.vitrine = (Array.isArray(b.vitrine) ? b.vitrine : []).map((x) => txt(x, 40)).filter(Boolean).slice(0, 24);
     if ('mostrar_adulto' in b) v.mostrar_adulto = !!b.mostrar_adulto;
+    if ('teste_horas' in b) v.teste_horas = Math.max(1, Math.min(72, Math.round(Number(b.teste_horas) || 4)));
+    if ('lembrete' in b) v.lembrete = String(b.lembrete || '').slice(0, 800) || PADRAO.lembrete;
     if ('painel_iptv_url' in b) { const u = String(b.painel_iptv_url || '').trim(); if (u && !/^https:\/\/[^\s]{4,300}$/.test(u)) throw erro(400, 'Endereço do painel IPTV inválido (comece com https://).'); v.painel_iptv_url = u; }
     // (v5.8.1) 🤝 empresas parceiras: só a logo e o nome (não clicável), passando no app/site do cliente
     if ('parceiros' in b) v.parceiros = (Array.isArray(b.parceiros) ? b.parceiros : []).map((x) => ({ img: Math.round(Number(x && x.img)) || null, nome: txt(x && x.nome, 40) || '' })).filter((x) => x.img).slice(0, 80);

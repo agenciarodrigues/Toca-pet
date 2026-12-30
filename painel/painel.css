@@ -1056,3 +1056,17 @@ html[data-tema=escuro] .fl-lk{ color:#C9A6FF; }
 .fl-code{background:#0B0618;border:1px solid var(--fz-ln);border-radius:8px;padding:3px 8px;font-size:13px;color:#FFE08A;word-break:break-all}
 [data-zona="flow"] .fl-selo.ok{background:rgba(51,214,159,.14);color:#7DEBC1}[data-zona="flow"] .fl-selo.am{background:rgba(255,181,71,.14);color:#FFCE7A}[data-zona="flow"] .fl-selo.ver{background:rgba(255,90,110,.16);color:#FF9CA6}[data-zona="flow"] .fl-selo.cin{background:var(--fz-cart2);color:var(--fz-tx2)}
 [data-zona="flow"] .fl-tab th{background:var(--fz-cart2)}[data-zona="flow"] .fl-msgtxt{background:var(--fz-cart2)}
+
+/* (v5.8.3) Flow: pagamentos × indicações separados */
+.fl-explica{display:grid;gap:4px;padding:13px 15px;border-radius:16px;margin-bottom:12px;background:linear-gradient(135deg,rgba(181,123,255,.16),rgba(106,59,255,.08));border:1px solid rgba(181,123,255,.35)}
+.fl-explica span{color:var(--fz-tx2,#B3A6D9);font-size:13.5px;line-height:1.5}
+.fl-caixa{background:var(--fz-cart,#171029);border:1px solid var(--fz-ln,rgba(181,123,255,.2));border-radius:18px;padding:14px;margin-bottom:12px}
+.fl-caixa h3{margin:0 0 6px}.fl-caixa.pag{border-top:3px solid #33D69F}.fl-caixa.ind{border-top:3px solid #FFE08A}
+.fl-duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.fl-codigo{display:inline-flex;align-items:center;gap:10px;background:#0B0618;border:1.5px dashed #FFE08A;border-radius:12px;padding:8px 12px}.fl-codigo b{font-size:18px;letter-spacing:.06em;color:#FFE08A!important}
+.fl-orig{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:17px;background:var(--fz-cart2,#201640)}
+.fl-orig.app{background:rgba(106,59,255,.25)}.fl-orig.fora{background:rgba(51,214,159,.18)}.fl-orig.bonus{background:rgba(255,224,138,.18)}
+.fl-val{white-space:nowrap}
+[data-zona="flow"] .fl-alerta.ouro{background:rgba(255,224,138,.12);color:#FFE08A;border-color:rgba(255,224,138,.45)}
+[data-zona="flow"] .item .fl-av{width:36px;height:36px;border-radius:12px;font-size:13px}
+[data-zona="flow"] .fl-anos input{background:#0B0618;color:var(--fz-tx);border-color:var(--fz-ln)}

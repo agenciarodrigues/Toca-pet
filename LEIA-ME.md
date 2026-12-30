@@ -352,3 +352,11 @@ O nome **Toca** é provisório: você troca no painel em **Editar o site › Mar
   "Abrir painel IPTV" + "Já renovei no painel IPTV" antes do OK, 🎁 bônus de indicação com 1 toque, cliente com vencimento em destaque.
 - **Pata & Lar — saidinha do cão**: 30 min inclusos em cada horário de 1 hora (Planos › Cuidado em casa › "Saidinha do cão":
   incluída / cobrada à parte / desligada, minutos editáveis). Passeio à parte continua no "Só passeio" (R$ 75/hora).
+
+## v5.8.3 — 💵 Pagamentos × 🎁 Indicações separados, teste 4h, passeio 30 min
+- Flow IPTV: abas novas **💵 Pagamentos** (só quem pagou: pelo app e por fora; registrar pagamento por fora) e **🎁 Indicações**
+  (códigos, quem indicou quem, mês grátis para dar e já dados, ligar indicação na mão). Ficha do cliente com as duas caixas separadas.
+  ⏰ Lembretes de vencimento com WhatsApp pronto. Teste grátis: 4 horas (editável).
+- Site do Flow: página **📲 Baixar o app (Android)** com passo a passo ilustrado (Chrome, permitir fonte, Play Protect).
+  O botão só aparece quando o arquivo `flow-site/flow-connection.apk` estiver no site.
+- Pata & Lar: passeio por fora de **30 min (R$ 50)** além do de 1 hora (R$ 75). Editável em Planos › Só passeio.

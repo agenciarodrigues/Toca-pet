@@ -142,3 +142,18 @@ h1,h2,h3{margin:0;letter-spacing:-.02em;line-height:1.15} h1{font-size:28px} h2{
 #fundo-parc img{width:84%;height:84%;object-fit:contain}#fundo-parc.pf-cinza img{filter:grayscale(1)}
 @keyframes pisca{0%,100%{opacity:0;transform:scale(.85)}35%,65%{opacity:.13;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.pf-trilho{animation:none;flex-wrap:wrap;width:auto;justify-content:center}#fundo-parc{display:none}}
+
+/* (v5.8.3) 📲 baixar o APK: passos com telinha ilustrada */
+.passos-apk{display:grid;gap:12px}
+.pa{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;background:var(--sf);border:1px solid var(--ln);border-radius:20px;padding:14px;align-items:start}
+.pa-n{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-weight:700;color:#14092E;background:linear-gradient(135deg,var(--c1),var(--c2))}
+.pa-t b{font-size:16px}.pa-t p{margin:4px 0 0;color:var(--tx2);font-size:14.5px;line-height:1.5}
+.mk-cel{grid-column:1/-1;justify-self:center;width:220px;border-radius:26px;padding:8px;background:#05030A;box-shadow:0 0 0 2px #2A1F4C,0 12px 30px rgba(0,0,0,.4)}
+.mk-top{width:60px;height:6px;border-radius:9px;background:#2A1F4C;margin:2px auto 8px}
+.mk-fundo{border-radius:18px;min-height:150px;display:grid;place-items:center;padding:12px;background:linear-gradient(160deg,#3B2A6B,#1A1033)}
+.mk-dlg{background:#FCFAFF;color:#1B1230;border-radius:16px;padding:12px;width:100%;font-size:12px;line-height:1.4;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.mk-dlg b{display:block;font-size:13px;margin-bottom:4px}.mk-dlg p{margin:0 0 10px;color:#4A3F66}
+.mk-bts{display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap}.mk-bts span{font-weight:700;color:#5B3FD6;padding:4px 6px;border-radius:8px}
+.mk-bts span.foco{background:#5B3FD6;color:#fff;box-shadow:0 0 0 3px rgba(91,63,214,.35);animation:mk-pulsa 1.6s infinite}
+@keyframes mk-pulsa{50%{box-shadow:0 0 0 7px rgba(91,63,214,.12)}}
+@media (prefers-reduced-motion:reduce){.mk-bts span.foco{animation:none}}

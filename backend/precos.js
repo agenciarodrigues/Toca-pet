@@ -78,7 +78,8 @@ const PADRAO = {
   // ===== v4: 🦮 só passeio (cães), por hora de saída
   passeio_hora: {
     ativo: true, nome: 'Só passeio', texto: 'Buscamos o seu cão em casa, passeamos e devolvemos. Você escolhe quantas saídas por dia e quantas vezes por semana.',
-    valor_hora: 75, valor_hora_festivo: 75, horas: [1, 2],
+    valor_hora: 75, valor_hora_festivo: 75, horas: [0.5, 1, 2],
+    valor_meia: 50, valor_meia_festivo: 50,   // (v5.8.3) 🦮 saída de 30 min por fora: R$ 50 (1 hora: R$ 75)
     periodos_dia: [{ id: 'manha', nome: 'Manhã', hora: '08:00' }, { id: 'meio', nome: 'Meio-dia', hora: '12:00' }, { id: 'tarde', nome: 'Tarde', hora: '16:00' }, { id: 'noite', nome: 'Noite', hora: '19:00' }],
     semanas: [1, 2, 4], max_caes: 3
   },
@@ -304,7 +305,8 @@ function calcularPasseioHora(C, pedido) {
   const agenda = []; let total = 0; const festivos = [];
   for (const d of datas) {
     const fest = festivoDe(C, d); if (fest) festivos.push({ data: d, nome: fest });
-    const v = horas * caes.length * Number(fest ? (PS.valor_hora_festivo ?? PS.valor_hora) : PS.valor_hora);
+    const vh = Number(fest ? (PS.valor_hora_festivo ?? PS.valor_hora) : PS.valor_hora); const vm = Number(fest ? (PS.valor_meia_festivo ?? PS.valor_meia) : PS.valor_meia);
+    const v = caes.length * (horas === 0.5 && vm > 0 ? vm : horas * vh);   // (v5.8.3) 30 min tem valor próprio
     for (const p of pers) { agenda.push({ data: d, hora: p.hora, minutos: horas * 60, periodo: p.id }); total += v; }
   }
   total = r2(total);
@@ -313,7 +315,7 @@ function calcularPasseioHora(C, pedido) {
     horario: { id: pers[0].hora, nome: pers.map((p) => p.nome).join(' + '), faixa: pers.map((p) => p.hora).join(', ') },
     datas, visitas: agenda.length, valor_visita: r2(total / agenda.length), bruto: total, desconto_recorrencia: 0, pets_extras: 0, valor_pets_extras: 0,
     segunda_visita: false, valor_segunda_visita: 0, total,
-    passeio: { horas, periodos: pers.map((p) => p.id), semanas, dias_semana: dows, caes: caes.length, saidas: agenda.length, valor_hora: Number(PS.valor_hora), dias_festivos: festivos, agenda }
+    passeio: { horas, periodos: pers.map((p) => p.id), semanas, dias_semana: dows, caes: caes.length, saidas: agenda.length, valor_hora: Number(PS.valor_hora), valor_meia: Number(PS.valor_meia) || null, dias_festivos: festivos, agenda }
   };
 }
 const calcularLegado = calcular;

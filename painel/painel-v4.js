@@ -138,7 +138,8 @@
       ${sec('passeio', '🦮', 'Só passeio (cães)', S.ativo ? `R$ ${S.valor_hora} por hora de saída` : 'desligado', `
         <label class="interruptor"><span><b>Mostrar a aba "Só passeio" no site</b></span><input type="checkbox" class="chave" id="s-on" ${S.ativo !== false ? 'checked' : ''}></label>
         <div class="grade g2"><label class="campo"><span>R$ por hora de saída (por cão)</span>${n('s-valor', S.valor_hora)}</label><label class="campo"><span>🎉 Em data festiva (R$/hora)</span>${n('s-festivo', S.valor_hora_festivo)}</label>
-          <label class="campo"><span>Duração de cada saída (horas)</span><input type="text" id="s-horas" value="${esc((S.horas || []).join(', '))}" placeholder="1, 2"></label><label class="campo"><span>Opções de semanas</span><input type="text" id="s-semanas" value="${esc((S.semanas || []).join(', '))}" placeholder="1, 2, 4"></label>
+          <label class="campo"><span>🕧 Saída de 30 min · R$ por cão</span>${n('s-meia', S.valor_meia ?? 50)}</label><label class="campo"><span>🎉 30 min em data festiva · R$</span>${n('s-meia-f', S.valor_meia_festivo ?? S.valor_meia ?? 50)}</label>
+          <label class="campo"><span>Durações que o cliente escolhe (0.5 = 30 min)</span><input type="text" id="s-horas" value="${esc((S.horas || []).join(' '))}" placeholder="0.5 1 2"></label><label class="campo"><span>Opções de semanas</span><input type="text" id="s-semanas" value="${esc((S.semanas || []).join(', '))}" placeholder="1, 2, 4"></label>
           <label class="campo"><span>Máximo de cães por passeio</span>${n('s-max', S.max_caes, 'max="6"')}</label></div>
         <h3 style="margin:14px 0 6px">Saídas do dia (o cliente escolhe de 1 a ${(S.periodos_dia || []).length})</h3><div id="s-per">${(S.periodos_dia || []).map(linhaSaida).join('')}</div><button type="button" class="bt peq claro" id="s-per-mais">+ Saída</button>
         <label class="campo" style="margin-top:10px"><span>Texto no site</span><textarea id="s-texto">${esc(S.texto || '')}</textarea></label>`)}
@@ -166,7 +167,7 @@
     $('#s-per-mais').onclick = () => $('#s-per').insertAdjacentHTML('beforeend', linhaSaida({ id: 's' + Date.now().toString(36), nome: 'Fim da tarde', hora: '18:00' }));
     $('#f-mais').onclick = () => $('#f-extras').insertAdjacentHTML('beforeend', linhaFest({ de: hoje, ate: hoje, nome: 'Temporada' }));
     el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-tirar-linha]'); if (b) { b.parentNode.remove(); previa(); }  });
-    const lista = (id) => $(id).value.split(/[,;\s]+/).map((x) => Number(x.replace(',', '.'))).filter((x) => x > 0);
+    const lista = (id) => $(id).value.split(/[;\s]+|,(?!\d)/).map((x) => Number(x.replace(',', '.'))).filter((x) => x > 0);
     const ler = () => {
       const c = JSON.parse(JSON.stringify(cfg));
       c.casa = { ...K, valor_dia: { cao: Number($('#k-cao').value), gato: Number($('#k-gato').value) }, valor_dia_festivo: { cao: Number($('#k-fcao').value), gato: Number($('#k-fgato').value) }, valor_hora_extra: { cao: Number($('#k-xcao').value), gato: Number($('#k-xgato').value) }, horas_incluidas: Number($('#k-hinc').value) || 2,
@@ -174,7 +175,7 @@
         visitas_dia: { ...(K.visitas_dia || {}), max: Math.max(1, Math.min(6, Number($('#k-maxv').value) || 3)), texto: $('#k-vtexto').value.trim() }, texto: $('#k-texto').value.trim(),
         periodos: $$('[data-per]', el).map((d, i) => ({ id: d.dataset.per || 'p' + i, nome: d.querySelector('[data-k=nome]').value.trim(), dias: Number(d.querySelector('[data-k=dias]').value) })).filter((p) => p.dias > 0),
         grupos: $$('[data-grupo]', el).map((d) => ({ pets: Number(d.dataset.grupo), id: d.querySelector('[data-k=id]').value, nome: d.querySelector('[data-k=nome]').value.trim(), profissionais: Number(d.querySelector('[data-k=profissionais]').value), texto: d.querySelector('[data-k=texto]').value.trim(), cor: d.querySelector('[data-k=cor]').value })) };
-      c.passeio_hora = { ...S, ativo: $('#s-on').checked, valor_hora: Number($('#s-valor').value), valor_hora_festivo: Number($('#s-festivo').value), horas: lista('#s-horas'), semanas: lista('#s-semanas'), max_caes: Number($('#s-max').value) || 3, texto: $('#s-texto').value.trim(),
+      c.passeio_hora = { ...S, ativo: $('#s-on').checked, valor_hora: Number($('#s-valor').value), valor_hora_festivo: Number($('#s-festivo').value), valor_meia: Number($('#s-meia').value), valor_meia_festivo: Number($('#s-meia-f').value), horas: lista('#s-horas'), semanas: lista('#s-semanas'), max_caes: Number($('#s-max').value) || 3, texto: $('#s-texto').value.trim(),
         periodos_dia: $$('[data-saida]', el).map((d, i) => ({ id: d.dataset.saida || 's' + i, nome: d.querySelector('[data-k=nome]').value.trim() || 'Saída', hora: d.querySelector('[data-k=hora]').value || '08:00' })) };
       c.extras = { itens_nossos: { ...X.itens_nossos, ativo: $('#x-itens-on').checked, valor_cao: Number($('#x-cao').value), valor_gato: Number($('#x-gato').value), texto: $('#x-itens-texto').value.trim() },
         banho: { ...X.banho, ativo: $('#x-banho-on').checked, valor: Number($('#x-banho').value) || 0 } };

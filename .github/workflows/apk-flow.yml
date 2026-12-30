@@ -53,7 +53,7 @@ jobs:
       - name: Copiar o app Flow mais recente para dentro do APK
         run: |
           rm -rf www && mkdir -p www && cp -r ../flow-site/. www/
-          rm -f www/_headers www/_redirects www/sw.js
+          rm -f www/_headers www/_redirects www/sw.js www/*.apk
           ls www
 
       - name: Instalar dependências

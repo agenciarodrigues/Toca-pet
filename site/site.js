@@ -81,7 +81,7 @@
         <p class="dia-aviso"><b>A hora extra é colada no seu horário</b>, com o cuidador de animais ainda na casa. Um horário separado no mesmo dia (ex.: de manhã e outro à noite) não é hora extra: é uma diária nova. Depende da nossa agenda: conferimos e confirmamos no app. Se não couber, você paga só a diária.</p>
       </div>` : ''}
     </div>
-    ${PS && PS.ativo !== false ? `<p class="dia-passeio"><span aria-hidden="true">🦮</span> <b>Só passeio</b> (à parte, sem o cuidado em casa): ${brl0(PS.valor_hora)} por hora de saída, por cão.</p>` : ''}`;
+    ${PS && PS.ativo !== false ? `<p class="dia-passeio"><span aria-hidden="true">🦮</span> <b>Passeio por fora</b> (além da saidinha inclusa): ${(PS.horas || []).map(Number).includes(0.5) && PS.valor_meia ? `30 min ${brl0(PS.valor_meia)} · ` : ''}1 hora ${brl0(PS.valor_hora)}, por cão.</p>` : ''}`;
   }
   const dataBR = (s) => s ? String(s).slice(0, 10).split('-').reverse().join('/') : '';
   const hojeISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
@@ -693,7 +693,7 @@
     const caes = () => S.pets.filter((p) => p.especie === 'cao');
     const E = S.ctE || { tipo: 'casa', pets: S.pets.slice(0, K.max_pets || 5).map((p) => p.id), periodo: ((K.periodos || [])[0] || {}).id || 'avulso', horas: Number((K.horas || [1])[0]) || 1,
       dias: [0, 1, 2, 3, 4, 5, 6], chegadas: [], inicio: null, mes: null, saida: false, itens_cao: 0, itens_gato: 0, banho: false,
-      ph: (PS.horas || [1])[0], pper: [], pdias: [1, 3, 5], psem: (PS.semanas || [1])[0] };
+      ph: (PS.horas || [1]).map(Number).includes(1) ? 1 : (PS.horas || [1])[0], pper: [], pdias: [1, 3, 5], psem: (PS.semanas || [1])[0] };
     if (S.ctRepetir) { Object.assign(E, S.ctRepetir); S.ctRepetir = null; }
     S.ctE = E; if (!Array.isArray(E.chegadas)) E.chegadas = [];
     E.horas = 1;   // (v5.3) cada horário é de 1 hora; mais tempo = mais um horário (hora extra)
@@ -819,8 +819,8 @@
       const pd = H && H.periodos_dia ? H.periodos_dia : (PS.periodos_dia || []).map((p) => ({ ...p, livre: true }));
       const passeio = `
         <div class="cartao passo-c"><h3>Quais cães vão passear?</h3><div class="opcoes">${caes().map((p) => `<label class="opcao"><input type="checkbox" data-pet="${p.id}" ${E.pets.includes(p.id) ? 'checked' : ''}><span>🐶 ${esc(p.nome)}</span></label>`).join('')}</div>
-          <small class="nota-preco">${brl0(PS.valor_hora)} por hora de saída, por cão. ${esc(PS.texto || '')}</small></div>
-        <div class="cartao passo-c"><h3>Cada saída dura</h3><div class="seg" role="group">${(PS.horas || [1]).map((h) => `<button type="button" data-ph="${h}" aria-pressed="${Number(E.ph) === Number(h)}">${String(h).replace('.', ',')}h</button>`).join('')}</div>
+          <small class="nota-preco">${(PS.horas || []).map(Number).includes(0.5) && PS.valor_meia ? `30 min ${brl0(PS.valor_meia)} · ` : ''}1 hora ${brl0(PS.valor_hora)} por saída, por cão. ${esc(PS.texto || '')}</small></div>
+        <div class="cartao passo-c"><h3>Cada saída dura</h3><div class="seg" role="group">${(PS.horas || [1]).map((h) => `<button type="button" data-ph="${h}" aria-pressed="${Number(E.ph) === Number(h)}">${Number(h) === 0.5 ? '30 min' : String(h).replace('.', ',') + 'h'}<small style="display:block;font-weight:400;opacity:.75">${brl0(Number(h) === 0.5 && PS.valor_meia ? PS.valor_meia : Number(h) * PS.valor_hora)}</small></button>`).join('')}</div>
           <h4 style="margin:14px 0 8px">Quantas vezes por semana? (escolha os dias)</h4><div class="opcoes">${DSEM.map((d, i) => `<label class="opcao"><input type="checkbox" data-pdow="${i}" ${E.pdias.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>
           <h4 style="margin:14px 0 8px">Por quantas semanas?</h4><div class="seg" role="group">${(PS.semanas || [1]).map((w) => `<button type="button" data-psem="${w}" aria-pressed="${Number(E.psem) === Number(w)}">${w} semana${w > 1 ? 's' : ''}</button>`).join('')}</div></div>
         <div class="cartao passo-c"><div class="h-vivo"><h3>Começa quando? Quais saídas do dia?</h3>${vivo}</div><p class="sub-c">De 1 a ${pd.length} saídas por dia. Só aparecem as que estão livres em todas as semanas.</p>
@@ -846,7 +846,7 @@
             ${C.valor_horas_extras ? `<dt>⏱️ Hora extra (+${C.horas_extras_dia}h por dia)</dt><dd>${brl(C.valor_horas_extras)}</dd>` : ''}` : `<dt>Cuidado</dt><dd>${brl(O.total - (C.valor_saida || 0) - (C.valor_itens || 0) - (C.valor_banho || 0))}</dd>`}
             ${C.valor_saida ? `<dt>Saída com o cão</dt><dd>${brl(C.valor_saida)}</dd>` : C.saida_inclusa ? `<dt>🦮 Saidinha ${C.saida_minutos || 30} min</dt><dd>inclusa</dd>` : ''}${C.valor_itens ? `<dt>Itens nossos</dt><dd>${brl(C.valor_itens)}</dd>` : ''}${C.valor_banho ? `<dt>Banho</dt><dd>${brl(C.valor_banho)}</dd>` : ''}
             ${(C.dias_festivos || []).length ? `<dt>🎉 Data festiva</dt><dd>${C.dias_festivos.map((x) => esc(x.nome)).join(', ')}</dd>` : ''}`
-          : `<dt>Saídas</dt><dd>${W.saidas} de ${String(W.horas).replace('.', ',')}h</dd><dt>Dias</dt><dd>${esc((W.dias_semana || []).map((d) => DSEM[d]).join(', '))} · ${W.semanas} sem.</dd><dt>Começa</dt><dd>${dataBR(dts[0])}</dd>
+          : `<dt>Saídas</dt><dd>${W.saidas} de ${Number(W.horas) === 0.5 ? '30 min' : String(W.horas).replace('.', ',') + 'h'}</dd><dt>Dias</dt><dd>${esc((W.dias_semana || []).map((d) => DSEM[d]).join(', '))} · ${W.semanas} sem.</dd><dt>Começa</dt><dd>${dataBR(dts[0])}</dd>
             ${(W.dias_festivos || []).length ? `<dt>🎉 Data festiva</dt><dd>${W.dias_festivos.length} dia(s)</dd>` : ''}`}</dl>
         <div class="total"><span>Total</span><b>${brl(O.total)}</b></div>
         ${C && C.valor_horas_extras ? `<p class="rs-extra">⏱️ A hora extra depende da nossa agenda: a confirmação chega pelo app. Se não couber, fica só a diária e o valor cai ${brl(C.valor_horas_extras)}.</p>` : ''}
