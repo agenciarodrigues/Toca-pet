@@ -230,6 +230,9 @@ CREATE INDEX IF NOT EXISTS termos_aceites_c ON termos_aceites (cliente_id);
 ALTER TABLE equipe ADD COLUMN IF NOT EXISTS slug TEXT;
 ALTER TABLE equipe ADD COLUMN IF NOT EXISTS pagina JSONB NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE equipe ADD COLUMN IF NOT EXISTS foto_origem TEXT;
+-- v5.8.6: Wi-Fi da casa (a senha fica cifrada)
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS wifi_rede TEXT;
+ALTER TABLE clientes ADD COLUMN IF NOT EXISTS wifi_senha TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS equipe_slug ON equipe (slug) WHERE slug IS NOT NULL;
 `;
 

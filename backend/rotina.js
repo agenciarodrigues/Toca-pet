@@ -113,7 +113,8 @@ module.exports = function ({ tutuId, app, db, cfg, salvarCfg, h, erro, txt, some
     if (!v) return res.json({ agora: null, ...(await antesEDepois(req.usuario.id, hoje)) });
     const M = await modelos(); const l = Array.isArray(v.rotina) ? v.rotina : [];
     const LEG = { manha: ['08:00', 60], tarde: ['13:00', 60], noite: ['18:00', 60] }; const [h0, d0] = LEG[v.horario] || [v.horario, 60];
-    const [a, b] = String(h0).split(':').map(Number); const fim = a * 60 + b + (Number(v.duracao_min) || d0);
+    const [a, b] = String(h0).split(':').map(Number); const durV = Number(v.duracao_min) || d0; let fim = a * 60 + b + durV;
+    if (v.checkin_em) { const ch = new Date(new Date(v.checkin_em).getTime() - 3 * 3600e3); const chMin = ch.getUTCHours() * 60 + ch.getUTCMinutes(); if (chMin + durV > fim) fim = chMin + durV; }   // (v5.8.7) conta a partir da chegada
     res.json({ agora: { id: v.id, cuidador: String(v.cuidador || '').split(' ')[0], cuidador_foto: v.cuidador_foto, entrada: v.checkin_em, termino: String(Math.floor(fim / 60)).padStart(2, '0') + ':' + String(fim % 60).padStart(2, '0'),
       rotina: M.cliente_ve !== false ? l.map((x) => ({ t: x.t, fase: x.fase, ok: !!x.ok, em: x.em || null })) : null, ...resumo(l) } });
   }));

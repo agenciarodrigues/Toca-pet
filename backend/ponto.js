@@ -49,7 +49,12 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
   const hh = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   const agoraSP = () => { const d = new Date(Date.now() - 3 * 3600e3); return { data: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes(), hora: d.toISOString().slice(11, 16) }; };
   const horaSP = (t) => new Date(new Date(t).getTime() - 3 * 3600e3).toISOString().slice(11, 16);
-  const janela = (v) => { const [h0, d0] = LEG[v.horario] || [v.horario, 60]; const a = mins(h0); const dur = Number(v.duracao_min) || d0; return { ini: a, fim: a + dur, inicio: hh(a), termino: hh(a + dur), dur }; };
+  // (v5.8.7) ⏱️ o tempo conta a partir da CHEGADA: chegou atrasado (trânsito, ônibus, outro cliente)? o cliente ganha o horário completo.
+  //  fim = o mais tarde entre (horário marcado + duração) e (chegada + duração). Chegou antes do horário: termina no horário marcado.
+  const janela = (v) => { const [h0, d0] = LEG[v.horario] || [v.horario, 60]; const a = mins(h0); const dur = Number(v.duracao_min) || d0;
+    const fimPrev = a == null ? null : a + dur; let fim = fimPrev, cheg = null;
+    if (v.checkin_em && a != null) { cheg = mins(horaSP(v.checkin_em)); if (cheg != null && cheg + dur > fimPrev) fim = cheg + dur; }
+    return { ini: a, fim, inicio: hh(a), termino: hh(fim), dur, fim_previsto: fimPrev, termino_previsto: hh(fimPrev), atraso_chegada_min: cheg != null && a != null ? Math.max(0, cheg - a) : 0 }; };
   const conf = async () => { const C = Object.assign({ antes_min: 15, saida_antes_min: 5, localizacao_antes_min: 120 }, (await cfg('ponto')) || {});
     C.localizacao_antes_min = Math.max(120, Math.min(360, Number(C.localizacao_antes_min) || 120)); return C; };
   // (v4.6) janela de localização: a partir de X min (mínimo 2h) antes da 1ª visita do dia, até a saída da última
@@ -94,7 +99,9 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
     const b0 = req.body || {}; const dEnt = distM(v, Number(b0.lat), Number(b0.lng));
     await db.run("UPDATE visitas SET status='em_andamento', checkin_em=NOW(), checkin_lat=?, checkin_lng=?, checkin_dist_m=?, cuidador_id=COALESCE(cuidador_id, ?) WHERE id=?", [okNum(b0.lat) ? Number(b0.lat) : null, okNum(b0.lng) ? Number(b0.lng) : null, dEnt, req.usuario.id, v.id]);
     const eu = await db.get('SELECT nome FROM equipe WHERE id=?', [req.usuario.id]); const nome = String((eu || {}).nome || 'A cuidadora').split(' ')[0];
-    await avisar(v.cliente_id, `🟢 ${nome} chegou`, `Ponto de entrada às ${ag.hora}. Fica até as ${v.termino}.`, '#/area');
+    const fimReal = Math.max(v.fim_previsto, ag.min + v.dur); v.fim = fimReal; v.termino = hh(fimReal);   // (v5.8.7) conta a partir da chegada
+    const atr = Math.max(0, ag.min - v.ini);
+    await avisar(v.cliente_id, `🟢 ${nome} chegou`, `Ponto de entrada às ${ag.hora}. Fica até as ${v.termino}${atr >= 5 ? ` (o tempo conta a partir da chegada: você tem o horário completo)` : ''}.`, '#/area');
     await auditar(req, 'Ponto de entrada', `Visita #${v.id} · ${ag.hora}${ondeTxt(dEnt)}`); res.json({ ok: true, hora: ag.hora, termino: v.termino, dist_m: dEnt });
   }));
   app.post('/api/admin/ponto/:id/saida', auth, h(async (req, res) => {
@@ -118,7 +125,7 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
     const l = (await db.all(SEL + ` WHERE to_char(v.data, 'YYYY-MM')=? AND v.status NOT IN ('cancelada')` + doPerfil(pf) + ' ORDER BY v.data, v.id', [mes, ...valsPerfil(pf)])).map(comJanela);
     const linhas = l.map((v) => { const en = v.checkin_em ? horaSP(v.checkin_em) : null, sa = v.checkout_em ? horaSP(v.checkout_em) : null;
       const atraso = en ? Math.max(0, mins(en) - v.ini) : null; const cedo = sa ? Math.max(0, v.fim - mins(sa)) : null; const dur = v.checkin_em && v.checkout_em ? Math.round((new Date(v.checkout_em) - new Date(v.checkin_em)) / 60000) : null;
-      return { id: v.id, data: v.data, cliente: v.cliente, cuidador: v.cuidador, previsto: `${v.inicio}–${v.termino}`, entrada: en, saida: sa, minutos: dur, atraso_min: atraso, saiu_cedo_min: cedo, status: v.status, obs: v.ponto_obs,
+      return { id: v.id, data: v.data, cliente: v.cliente, cuidador: v.cuidador, previsto: `${v.inicio}–${v.termino_previsto}`, termino_real: v.termino, entrada: en, saida: sa, minutos: dur, atraso_min: atraso, saiu_cedo_min: cedo, status: v.status, obs: v.ponto_obs,
         dist_entrada_m: v.checkin_dist_m, dist_saida_m: v.checkout_dist_m, rotina: v.rotina_total ? `${v.rotina_feitos}/${v.rotina_total}` : null }; });
     const tot = linhas.reduce((a, x) => a + (x.minutos || 0), 0);
     res.json({ mes, conf: await conf(), linhas, total_min: tot, visitas: linhas.length, sem_ponto: linhas.filter((x) => !x.entrada && x.data < agoraSP().data).length });

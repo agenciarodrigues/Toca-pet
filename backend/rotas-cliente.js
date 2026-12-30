@@ -2,10 +2,12 @@
 'use strict';
 module.exports = function (c) {
   const { app, db, h, erro, so, txt, validarCPF, telefoneBR, emailOk, assinar, autenticar, travaLogin, esquecerSessao, guardarArquivo,
-    localizarCliente, bairroAtendido, cobrancaPix, criarCiclo, cfg, Precos, bcrypt, auditar } = c;
+    localizarCliente, bairroAtendido, cobrancaPix, criarCiclo, cfg, Precos, bcrypt, auditar, cifrar, decifrar } = c;
+  // (v5.8.6) 📶 Wi-Fi da casa: a senha fica cifrada no banco; o cliente vê a dele aberta
+  const comWifi = (p) => { if (!p) return p; const x = { ...p }; x.wifi_senha = x.wifi_senha ? decifrar(x.wifi_senha) : null; return x; };
   const auth = autenticar('cliente');
 
-  const PERFIL = `id, nome, email, telefone, cpf, rg, cep, rua, numero, complemento, bairro, cidade, uf, como_entrar, observacoes, foto, emergencia_nome, emergencia_tel, codigo_indicacao, preferencias,
+  const PERFIL = `id, nome, email, telefone, cpf, rg, cep, rua, numero, complemento, bairro, cidade, uf, como_entrar, observacoes, foto, emergencia_nome, emergencia_tel, codigo_indicacao, preferencias, wifi_rede, wifi_senha,
     (senha_prov IS NOT NULL) AS senha_provisoria, aceite_termos_em, criado_em`;
   const PET_CAMPOS = ['nome', 'especie', 'raca', 'nascimento', 'aniversario', 'peso', 'sexo', 'porte', 'castrado', 'personalidade', 'mordeu', 'comportamento', 'racao',
     'refeicoes', 'vacinas', 'remedios', 'alergias', 'veterinario', 'limite_emergencia', 'rg_animal', 'microchip', 'foto', 'docs'];
@@ -49,7 +51,7 @@ module.exports = function (c) {
       [nome, email, tel, await bcrypt.hash(senha, 10), indicadoPor]);
     if (b.origem && c.Captacao) { const o = await c.Captacao.origemValida(b.origem).catch(() => null); if (o) await db.run('UPDATE clientes SET origem=? WHERE id=?', [o, r.id]); }   // (v5.2) veio de qual QR (condomínio, pet shop, flyer)
     await auditar({ usuario: { t: 'cliente', id: r.id, nome }, ip: req.ip }, 'Criou a conta no site', email || tel);
-    res.json({ token: assinar({ t: 'cliente', id: r.id, s: r.sessao, nome }), perfil: await db.get(`SELECT ${PERFIL} FROM clientes WHERE id=?`, [r.id]) });
+    res.json({ token: assinar({ t: 'cliente', id: r.id, s: r.sessao, nome }), perfil: comWifi(await db.get(`SELECT ${PERFIL} FROM clientes WHERE id=?`, [r.id])) });
   }));
 
   app.post('/api/cliente/entrar', h(async (req, res) => {
@@ -60,7 +62,7 @@ module.exports = function (c) {
     if (!cli || !(await bcrypt.compare(senha, cli.senha_hash))) { trava.falhou(); throw erro(401, 'WhatsApp/e-mail ou senha não conferem.'); }
     if (cli.status === 'bloqueado') throw erro(403, 'Esta conta está bloqueada. Fale conosco pelo WhatsApp.');
     trava.ok(); await db.run('UPDATE clientes SET ultimo_acesso=NOW() WHERE id=?', [cli.id]);
-    res.json({ token: assinar({ t: 'cliente', id: cli.id, s: cli.sessao, nome: cli.nome }), perfil: await db.get(`SELECT ${PERFIL} FROM clientes WHERE id=?`, [cli.id]) });
+    res.json({ token: assinar({ t: 'cliente', id: cli.id, s: cli.sessao, nome: cli.nome }), perfil: comWifi(await db.get(`SELECT ${PERFIL} FROM clientes WHERE id=?`, [cli.id])) });
   }));
 
   app.post('/api/cliente/esqueci', h(async (req, res) => {
@@ -73,7 +75,7 @@ module.exports = function (c) {
 
   app.get('/api/cliente/eu', auth, h(async (req, res) => {
     const id = req.usuario.id; await db.run('UPDATE clientes SET ultimo_acesso=NOW() WHERE id=?', [id]);
-    const perfil = await db.get(`SELECT ${PERFIL} FROM clientes WHERE id=?`, [id]);
+    const perfil = comWifi(await db.get(`SELECT ${PERFIL} FROM clientes WHERE id=?`, [id]));
     const pets = await db.all('SELECT * FROM pets WHERE cliente_id=? AND ativo ORDER BY id', [id]);
     const naoLidas = Number((await db.get("SELECT COUNT(*) AS n FROM mensagens WHERE cliente_id=? AND de='equipe' AND NOT lida", [id])).n);
     const avisos = Number((await db.get('SELECT COUNT(*) AS n FROM notificacoes WHERE cliente_id=? AND NOT lida', [id])).n);
@@ -98,6 +100,8 @@ module.exports = function (c) {
     if ('foto' in b) o.foto = await arquivoDoCliente(b.foto, id);
     if ('emergencia_nome' in b) o.emergencia_nome = txt(b.emergencia_nome, 80);
     if ('emergencia_tel' in b) { const t = b.emergencia_tel ? telefoneBR(b.emergencia_tel) : null; if (b.emergencia_tel && !t) throw erro(400, 'Telefone de emergência inválido.'); o.emergencia_tel = t; }
+    if ('wifi_rede' in b) o.wifi_rede = txt(b.wifi_rede, 64);
+    if ('wifi_senha' in b) { const w = txt(b.wifi_senha, 128); o.wifi_senha = w ? cifrar(w) : null; }
     if ('preferencias' in b && b.preferencias && typeof b.preferencias === 'object') o.preferencias = JSON.stringify({ tema: txt(b.preferencias.tema, 20), layout: b.preferencias.layout === 'lateral' ? 'lateral' : 'topo' });
     const ks = Object.keys(o);
     const emailFinal = 'email' in o ? o.email : atual.email, telFinal = 'telefone' in o ? o.telefone : atual.telefone;
@@ -105,7 +109,7 @@ module.exports = function (c) {
     if (ks.length) await db.run(`UPDATE clientes SET ${ks.map((k) => k + '=?').join(', ')} WHERE id=?`, [...ks.map((k) => o[k]), id]);
     const mudouEnd = ['rua', 'numero', 'bairro', 'cidade', 'cep'].some((k) => k in o && String(o[k] || '') !== String(atual[k] || ''));
     if (mudouEnd) { await db.run('UPDATE clientes SET lat=NULL, lng=NULL WHERE id=?', [id]); localizarCliente(id).catch(() => {}); }
-    const perfil = await db.get(`SELECT ${PERFIL} FROM clientes WHERE id=?`, [id]);
+    const perfil = comWifi(await db.get(`SELECT ${PERFIL} FROM clientes WHERE id=?`, [id]));
     const bb = perfil.bairro ? await bairroAtendido(perfil.bairro) : { distrito: null, atendido: null };
     res.json({ perfil: { ...perfil, distrito: bb.distrito, atendido: bb.atendido } });
   }));

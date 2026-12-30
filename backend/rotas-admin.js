@@ -186,7 +186,7 @@ module.exports = function (c) {
   }));
   app.get('/api/admin/clientes/:id', auth, h(async (req, res) => {
     const id = Number(req.params.id);
-    const cli = await db.get('SELECT id, nome, email, telefone, cpf, rg, cep, rua, numero, complemento, bairro, cidade, uf, lat, lng, como_entrar, observacoes, nota_interna, termos_versao, termos_aceito_em, autoriza_site, autoriza_redes, foto, status, emergencia_nome, emergencia_tel, codigo_indicacao, indicado_por, (SELECT nome FROM clientes x WHERE x.id=clientes.indicado_por) AS indicado_por_nome, aceite_termos_em, ultimo_acesso, criado_em, (senha_prov IS NOT NULL) AS senha_provisoria FROM clientes WHERE id=?', [id]);
+    const cli = await db.get('SELECT id, nome, email, telefone, cpf, rg, cep, rua, numero, complemento, bairro, cidade, uf, lat, lng, como_entrar, observacoes, nota_interna, termos_versao, termos_aceito_em, autoriza_site, autoriza_redes, foto, status, emergencia_nome, emergencia_tel, wifi_rede, wifi_senha, codigo_indicacao, indicado_por, (SELECT nome FROM clientes x WHERE x.id=clientes.indicado_por) AS indicado_por_nome, aceite_termos_em, ultimo_acesso, criado_em, (senha_prov IS NOT NULL) AS senha_provisoria FROM clientes WHERE id=?', [id]);
     if (!cli) throw erro(404, 'Cliente não encontrado.');
     const area = cli.bairro || cli.lat != null ? await bairroAtendido(cli.bairro, cli.lat, cli.lng) : { distrito: null, atendido: null };
     const [pets, contratos, visitas, pagamentos, avaliacoes] = await Promise.all([
@@ -196,6 +196,7 @@ module.exports = function (c) {
       db.all('SELECT * FROM pagamentos WHERE cliente_id=? ORDER BY id DESC', [id]),
       db.all('SELECT * FROM avaliacoes WHERE cliente_id=? ORDER BY id DESC', [id])
     ]);
+    cli.wifi_senha = cli.wifi_senha ? decifrar(cli.wifi_senha) : null;   // (v5.8.6)
     await auditar(req, 'Abriu a ficha do cliente', cli.nome);
     res.json({ cliente: { ...cli, distrito: area.distrito, atendido: area.atendido }, pets, contratos, visitas, pagamentos, avaliacoes });
   }));
@@ -222,6 +223,8 @@ module.exports = function (c) {
     for (const k of ['como_entrar', 'observacoes', 'nota_interna']) if (k in b) o[k] = txt(b[k], 1500);
     if ('emergencia_nome' in b) o.emergencia_nome = txt(b.emergencia_nome, 80);
     if ('emergencia_tel' in b) o.emergencia_tel = b.emergencia_tel ? telefoneBR(b.emergencia_tel) : null;
+    if ('wifi_rede' in b) o.wifi_rede = txt(b.wifi_rede, 64);
+    if ('wifi_senha' in b) { const w = txt(b.wifi_senha, 128); o.wifi_senha = w ? cifrar(w) : null; }   // (v5.8.6)
     if ('status' in b) o.status = b.status === 'bloqueado' ? 'bloqueado' : 'ativo';
     if ('foto' in b) o.foto = b.foto ? Number(b.foto) : null;
     if ('lat' in b && 'lng' in b) { o.lat = b.lat == null || b.lat === '' ? null : Number(b.lat); o.lng = b.lng == null || b.lng === '' ? null : Number(b.lng); }
@@ -424,9 +427,10 @@ module.exports = function (c) {
       WHERE v.data BETWEEN ? AND ? ${extra} ORDER BY v.data, CASE v.horario WHEN 'manha' THEN '08:00' WHEN 'tarde' THEN '13:00' WHEN 'noite' THEN '18:00' ELSE v.horario END, v.id`, p)));
   }));
   app.get('/api/admin/visitas/:id', auth, h(async (req, res) => {
-    const v = await db.get(`SELECT v.*, v.data::text AS data, c.nome AS cliente, c.foto AS cliente_foto, c.telefone, c.rua, c.numero, c.complemento, c.bairro, c.lat, c.lng, c.como_entrar, c.observacoes, e.nome AS cuidador
+    const v = await db.get(`SELECT v.*, v.data::text AS data, c.nome AS cliente, c.foto AS cliente_foto, c.telefone, c.rua, c.numero, c.complemento, c.bairro, c.lat, c.lng, c.como_entrar, c.observacoes, c.wifi_rede, c.wifi_senha, e.nome AS cuidador
       FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e ON e.id=v.cuidador_id WHERE v.id=?`, [Number(req.params.id)]);
     if (!v) throw erro(404, 'Visita não encontrada.');
+    v.wifi_senha = v.wifi_senha ? decifrar(v.wifi_senha) : null;   // (v5.8.6) 📶 para o cuidador conseguir se comunicar na casa
     const pets = await db.all('SELECT * FROM pets WHERE cliente_id=? AND ativo', [v.cliente_id]);
     res.json(semLocalEquipe(req, { ...v, pets }));
   }));
@@ -467,7 +471,9 @@ module.exports = function (c) {
     if (v.status !== 'feita') { const PC = Object.assign({ saida_antes_min: 5 }, (await cfg('ponto')) || {}); const LEG = { manha: ['08:00', 60], tarde: ['13:00', 60], noite: ['18:00', 60] };
       const [h0, d0] = LEG[v.horario] || [v.horario, 60]; const mm = /^(\d\d):(\d\d)$/.exec(h0 || ''); const sp = new Date(Date.now() - 3 * 3600e3);
       if (mm && String(v.data instanceof Date ? v.data.toISOString() : v.data).slice(0, 10) === sp.toISOString().slice(0, 10)) {
-        const falta = Number(mm[1]) * 60 + Number(mm[2]) + (Number(v.duracao_min) || d0) - (sp.getUTCHours() * 60 + sp.getUTCMinutes());
+        let fimV = Number(mm[1]) * 60 + Number(mm[2]) + (Number(v.duracao_min) || d0);
+        if (v.checkin_em) { const ch = new Date(new Date(v.checkin_em).getTime() - 3 * 3600e3); const cm = ch.getUTCHours() * 60 + ch.getUTCMinutes() + (Number(v.duracao_min) || d0); if (cm > fimV) fimV = cm; }   // (v5.8.7) conta a partir da chegada
+        const falta = fimV - (sp.getUTCHours() * 60 + sp.getUTCMinutes());
         if (falta > Number(PC.saida_antes_min) && !b.forcar) throw erro(409, `Ainda faltam ${falta} min para o fim do horário. Cumpra o horário ou informe o motivo da saída antecipada.`);
         if (falta > Number(PC.saida_antes_min)) await db.run('UPDATE visitas SET ponto_obs=? WHERE id=?', [`Saiu ${falta} min antes: ${txt(b.motivo, 200) || 'sem motivo'}`, id]); } }
     const fotos = (Array.isArray(b.fotos) ? b.fotos : []).map(Number).filter(Boolean).slice(0, 12);

@@ -1751,3 +1751,20 @@ body.modo-previa .topo, body.modo-previa .rodape, body.modo-previa .zap-flutua, 
   .topo-acoes{ gap:6px; } .topo-acoes .bt{ padding-left:14px; padding-right:14px; }
 }
 @media (max-width:1100px) and (min-width:961px){ .loja-bt{ padding:0 12px 0 8px; } .loja-bt .lb-txt{ display:none; } }
+
+/* (v5.8.6) 📶 Wi-Fi da casa em Meus dados */
+.wifi-caixa{ margin:4px 0 14px; padding:16px; border-radius:18px; background:linear-gradient(135deg, var(--ceu), var(--lilas)); border:1px solid var(--linha); display:grid; gap:12px; }
+.wifi-cab{ display:flex; gap:12px; align-items:flex-start; }
+.wifi-cab b{ display:block; font:700 18px var(--serif); color:var(--cacau); }
+.wifi-cab small{ color:var(--cacau2); font-size:14px; line-height:1.45; }
+.wifi-ic{ width:42px; height:42px; flex:none; display:grid; place-items:center; border-radius:14px; background:var(--papel); font-size:22px; box-shadow:0 4px 12px rgba(43,27,18,.1); }
+.wifi-senha{ position:relative; display:block; }
+.wifi-senha input{ width:100%; padding-right:48px; }
+.wifi-olho{ position:absolute; right:6px; top:50%; transform:translateY(-50%); width:38px; height:38px; border:0; border-radius:10px; background:transparent; cursor:pointer; font-size:18px; }
+.mascara{ -webkit-text-security:disc; }
+.wifi-seg{ color:var(--cacau2); font-size:13px; }
+
+/* (v5.8.7) ⏱️ o tempo conta a partir da chegada */
+.aviso-hora{ display:flex; gap:12px; align-items:flex-start; margin-top:14px; padding:14px 16px; border-radius:16px; background:var(--menta); color:var(--cacau); font-size:14.5px; line-height:1.5; border:1px solid var(--linha); }
+.aviso-hora b{ color:var(--cacau); }
+.ah-ic{ width:36px; height:36px; flex:none; display:grid; place-items:center; border-radius:12px; background:var(--papel); font-size:19px; }

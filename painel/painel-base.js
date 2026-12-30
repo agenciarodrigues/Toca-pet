@@ -11,6 +11,10 @@
   const cmpV = (a, b) => { const x = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0), y = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
   // (v5.8.4b) aberto como APK (Capacitor) ou pelo navegador (site do painel)?
   P.ehApp = () => !!(window.Capacitor && (typeof window.Capacitor.isNativePlatform === 'function' ? window.Capacitor.isNativePlatform() : window.Capacitor.platform && window.Capacitor.platform !== 'web'));
+  // (v5.8.6) 📶 Wi-Fi da casa do cliente (na visita e na ficha), com botão de copiar a senha
+  P.wifiHtml = (o) => { if (!o || (!o.wifi_rede && !o.wifi_senha)) return ''; const e = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    return `<p class="wifi-linha" style="margin:4px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center">📶 <span>Wi-Fi${o.wifi_rede ? ` <b>${e(o.wifi_rede)}</b>` : ''}${o.wifi_senha ? ` · senha <b style="font-family:ui-monospace,monospace">${e(o.wifi_senha)}</b>` : ''}</span>${o.wifi_senha ? `<button type="button" class="bt peq claro" data-copiar-wifi="${e(o.wifi_senha)}">Copiar senha</button>` : ''}</p>`; };
+  document.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-copiar-wifi]'); if (!b) return; try { await navigator.clipboard.writeText(b.dataset.copiarWifi); P.toast('Senha do Wi-Fi copiada 📶'); } catch (e) { P.toast('Segure a senha para copiar.'); } });
   P.telaAtualizar = (j) => {
     if (document.getElementById('atualizar-painel')) return;
     // (v5.8.4b) 🌐 painel aberto pelo SITE: não tem APK para baixar, é só recarregar a página (pega a versão nova sozinho)

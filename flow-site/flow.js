@@ -11,6 +11,11 @@
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
   const S = { token: ls.get('flow_token'), cfg: null, eu: null, pix: null };
   const nativo = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  // (v5.8.5) 📲 instalar o site como app (Android 1 toque / iPhone passo a passo) + opção do APK
+  if (!nativo && window.InstalarApp) {
+    window.InstalarApp.iniciar({ nome: 'Flow Connection', icone: 'icone-192.png', cor: '#B57BFF', cor2: '#6A3BFF', escuro: true, apk: 'flow-connection.apk', apkAjuda: '#/baixar', notificacoes: false });
+    document.addEventListener('click', (e) => { const b = e.target.closest('[data-instalar-app]'); if (!b) return; e.preventDefault(); window.InstalarApp.abrir(); });
+  }
   const SITE = String((window.FLOW_CFG && window.FLOW_CFG.SITE_URL) || (/^https?:$/.test(location.protocol) && !/localhost/.test(location.host) ? location.origin : 'https://flow-connection.pages.dev')).replace(/\/+$/, '');   // link de indicação
 
   // indicação por link (?ind=CODIGO) fica guardada até criar a conta
@@ -97,7 +102,7 @@
     app().innerHTML = `<div class="boas"><div class="logo-grande">${logo()}</div><div class="heroi">${mascote()}</div>${faixa()}
       <h1>Sua TV, seu vencimento e sua renovação <b>na palma da mão</b>.</h1><p class="sub">Veja quantos dias faltam, renove no Pix e receba o recibo e os dados de acesso aqui mesmo.</p>
       <a class="bt" href="#/criar">Criar minha conta</a><a class="bt sec" href="#/entrar">Já tenho conta: entrar</a>
-      ${nativo ? '' : '<a class="bt sec" href="#/baixar">📲 Baixar o app para Android</a>'}
+      ${nativo ? '' : '<button class="bt sec" type="button" data-instalar-app>📲 Instalar o app no celular</button>'}
       <div class="linha"><a class="bt sec peq" href="#/teste">🎁 Teste grátis de ${Number(S.cfg.teste_horas) || 4}h</a>${S.cfg.contato ? `<a class="bt sec peq" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Falar com a Flow</a>` : ''}</div>${faixaParceiros('entrada')}</div>`;
   };
   RT.criar = async () => {
@@ -289,7 +294,7 @@
       <a class="bt sec" href="#/ligar">📺 ${eu.usuario ? 'Trocar usuário do IPTV' : 'Ligar usuário do IPTV'}</a><a class="bt sec" href="#/esqueci">🔑 Esqueci usuário/senha</a><a class="bt sec" href="#/teste">🎁 Teste grátis</a>
       ${S.cfg.contato ? `<a class="bt sec" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Falar com a Flow</a>` : ''}
       <details class="cartao"><summary><b>Trocar a senha do app</b></summary><form id="fs" class="pilha" style="margin-top:12px"><label class="campo"><span>Senha atual</span><input type="password" name="atual" required></label><label class="campo"><span>Nova senha</span><input type="password" name="nova" minlength="6" required></label><p class="msg"></p><button class="bt" type="submit">Salvar nova senha</button></form></details>
-      ${nativo ? '' : `<a class="bt sec" href="#/baixar">📲 Baixar o app para Android</a><p class="sub">No iPhone: toque em Compartilhar → "Adicionar à Tela de Início" para usar como app.</p>`}<button class="bt sec" id="sair">Sair da conta</button></div>`;
+      ${nativo ? '' : `<button class="bt sec" type="button" data-instalar-app>📲 Instalar o app no celular</button><p class="sub">Android: 1 toque (ou baixe o APK). iPhone: passo a passo com desenho.</p>`}<button class="bt sec" id="sair">Sair da conta</button></div>`;
     const aps = $('#aps'); aps.onclick = async (e) => { const b = e.target.closest('.app'); if (!b) return; const on = b.getAttribute('aria-pressed') === 'true'; if (!on && aps.querySelectorAll('[aria-pressed=true]').length >= 2) return toast('Escolha no máximo 2.'); b.setAttribute('aria-pressed', !on);
       try { const r = await api('/flow/apps', { method: 'PUT', body: { apps: [...aps.querySelectorAll('[aria-pressed=true]')].map((x) => x.dataset.a) } }); eu.apps = r.apps; toast('Salvo.'); } catch (x) { toast(x.message); } };
     form($('#fs'), async (d) => { const r = await api('/flow/senha', { method: 'PUT', body: Object.fromEntries(d) }); entrarCom(r.token); toast('Senha trocada ✅'); $('#fs').reset(); });
@@ -309,9 +314,11 @@
       ['Pronto! Entre com a sua conta', 'Abra o <b>Flow Connection</b> e entre com o mesmo WhatsApp e senha do site. É a mesma conta: tudo aparece igual.', tela('Flow Connection', 'Entrar · WhatsApp e senha do app', ['Entrar'], 0)],
     ];
     app().innerHTML = `<div class="pilha">${topo('Baixar o app (Android)', true)}<div class="heroi" style="min-height:190px">${mascote()}</div>
+      <div class="cartao" style="display:grid;gap:10px"><b>⭐ Jeito mais fácil: instalar como app</b><p class="sub">Funciona no Android e no iPhone. 1 toque, sem arquivo e sem aviso de segurança.</p><button class="bt" type="button" data-instalar-app>📲 Instalar o app agora</button></div>
+      <h3 style="margin-bottom:0">Ou baixe o arquivo APK (só Android)</h3>
       <div id="apk-box"><div class="carregando" style="min-height:80px"><span class="ld"></span></div></div>
       <h3>Como instalar, passo a passo</h3><div class="passos-apk">${passos.map((p, i) => `<article class="pa"><div class="pa-n">${i + 1}</div><div class="pa-t"><b>${p[0]}</b><p>${p[1]}</p></div>${p[2]}</article>`).join('')}</div>
-      <div class="aviso am"><span>🍎</span><span><b>iPhone não instala APK.</b> Use pelo site: no Safari, toque em Compartilhar › "Adicionar à Tela de Início". Fica igual a um app.</span></div>
+      <div class="aviso am"><span>🍎</span><span><b>iPhone não instala APK.</b> Toque em <button class="link" type="button" data-instalar-app style="padding:0">Instalar o app</button> e siga o passo a passo com desenho: fica igual a um app.</span></div>
       ${S.cfg.contato ? `<a class="bt sec" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Precisa de ajuda? Fale com a Flow</a>` : ''}</div>`;
     let tem = false; try { const r = await fetch(APK, { method: 'HEAD', cache: 'no-store' }); tem = r.ok && !/text\/html/i.test(r.headers.get('content-type') || ''); } catch (e) {}
     $('#apk-box').innerHTML = tem ? `<a class="bt verde" href="${APK}" download="flow-connection.apk">⬇️ Baixar o app (Android)</a><p class="sub" style="text-align:center">Arquivo oficial da Flow Connection. Depois de baixar, siga os passos abaixo.</p>`

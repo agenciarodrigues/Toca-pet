@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 
 module.exports = function (c, extra) {
-  const { app, db, h, erro, txt, cfg, salvarCfg, auditar, avisar, autenticar, Precos, criarCiclo, guardarArquivo, Escala } = c;
+  const { app, db, h, erro, txt, cfg, salvarCfg, auditar, avisar, autenticar, Precos, criarCiclo, guardarArquivo, Escala, decifrar } = c;
   const { rotinaDe, Diario } = extra;
   const auth = autenticar('equipe');
   const DIA = /^\d{4}-\d{2}-\d{2}$/, HH = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -124,7 +124,8 @@ module.exports = function (c, extra) {
         e.nome AS cuidador, e2.nome AS cuidador2 FROM visitas v LEFT JOIN equipe e ON e.id=v.cuidador_id LEFT JOIN equipe e2 ON e2.id=v.cuidador2_id WHERE v.id=?`, [Number(req.params.id)]);
     if (!v) throw erro(404, 'Visita não encontrada.');
     if (!(await podeVer(req, v))) throw erro(403, 'Esta visita é de outra pessoa da equipe.');
-    const cli = await db.get('SELECT id, nome, foto, telefone, rua, numero, complemento, bairro, cidade, como_entrar, observacoes, emergencia_nome, emergencia_tel FROM clientes WHERE id=?', [v.cliente_id]);
+    const cli = await db.get('SELECT id, nome, foto, telefone, rua, numero, complemento, bairro, cidade, como_entrar, observacoes, emergencia_nome, emergencia_tel, wifi_rede, wifi_senha FROM clientes WHERE id=?', [v.cliente_id]);
+    if (cli) cli.wifi_senha = cli.wifi_senha && decifrar ? decifrar(cli.wifi_senha) : null;   // (v5.8.6) 📶
     const pets = await db.all('SELECT id, nome, especie, foto, raca, porte, comportamento, mordeu, racao, refeicoes, remedios, alergias FROM pets WHERE cliente_id=? AND ativo ORDER BY id', [v.cliente_id]);
     let rot = []; try { rot = (await rotinaDe(v.id)).rotina || []; } catch (e) { rot = []; }
     const d = await db.get("SELECT id, status, texto, publicado_em, expira_em FROM diario WHERE visita_id=? ORDER BY id DESC LIMIT 1", [v.id]);
