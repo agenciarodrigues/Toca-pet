@@ -1060,7 +1060,7 @@
   // (v5.8.5) 📲 instalar o site como app: Android 1 toque, iPhone passo a passo com desenho, e o APK se existir
   if (window.InstalarApp) {
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-    window.InstalarApp.iniciar({ nome: 'Pata & Lar', icone: 'icone-192.png', cor: '#FF8A3D', cor2: '#F2A93B', escuro: false, apk: 'pata-lar.apk', notificacoes: true, espera: 5000 });
+    window.InstalarApp.iniciar({ nome: 'Pata & Lar', icone: 'icone-192.png', cor: '#FF8A3D', cor2: '#F2A93B', escuro: false, apk: '', notificacoes: true, espera: 5000 });
     document.addEventListener('click', (e) => { const b = e.target.closest('[data-instalar-app]'); if (!b) return; e.preventDefault(); window.InstalarApp.abrir(); });
   }
   function cartaoInstalar() {

@@ -31,7 +31,7 @@ const mesesTxt = (n) => { n = Number(n); const a = Math.floor(n / 12), m = n % 1
 const diasAte = (iso) => (iso ? Math.round((Date.parse(String(iso).slice(0, 10) + 'T12:00:00Z') - Date.parse(hojeSP() + 'T12:00:00Z')) / 864e5) : null);
 
 module.exports = function (c) {
-  const { app, db, h, erro, txt, auditar, autenticar, cfg, salvarCfg, cifrar, decifrar, guardarArquivo, assinar } = c;
+  const { app, db, h, erro, txt, auditar, autenticar, cfg, salvarCfg, cifrar, decifrar, guardarArquivo, assinar, enviarPush } = c;
   const auth = autenticar('equipe');
   const adm = (req) => { if (!(req.usuario && req.usuario.papel === 'dono')) throw erro(403, 'O Flow IPTV fica só no perfil Administrador.'); };
   const conf = async () => { const v = (await cfg('flow')) || {}; return { ...PADRAO, ...v, pix: { ...PADRAO.pix, ...(v.pix || {}) } }; };
@@ -51,6 +51,7 @@ module.exports = function (c) {
       comprovante INTEGER, recibo INTEGER, dados JSONB NOT NULL DEFAULT '{}'::jsonb, obs_admin TEXT, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(), resolvido_em TIMESTAMPTZ, resolvido_por TEXT)`);
     await db.run(`CREATE TABLE IF NOT EXISTS flow_mensagens (id SERIAL PRIMARY KEY, cliente_id INTEGER NOT NULL, titulo TEXT NOT NULL, texto TEXT NOT NULL, pedido_id INTEGER, lida BOOLEAN NOT NULL DEFAULT FALSE, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
     await db.run('CREATE SEQUENCE IF NOT EXISTS flow_recibo_seq START 1');
+    await db.run('ALTER TABLE push_inscricoes ADD COLUMN IF NOT EXISTS flow_cliente_id INTEGER');   // (v5.8.12) 🔔 avisos no celular do cliente Flow (sem APK)
   })().catch((e) => console.error('flow:', e.message));
 
   // ---------------- login do cliente Flow (token próprio: não entra em nada da pet)
@@ -66,6 +67,31 @@ module.exports = function (c) {
 
   app.get('/api/flow/config', h(async (req, res) => { const F = await conf(); res.setHeader('Cache-Control', 'no-store');
     res.json({ marca: F.marca, preco_mes: precoMes(F), apps: F.apps, contato: F.contato_whatsapp ? 'https://wa.me/55' + so(F.contato_whatsapp) : null, logo: F.logo, personagem: F.personagem, descontos: F.descontos || [], indicacao_meses: Number(F.indicacao_meses) || 1, teste_horas: Number(F.teste_horas) || 4, parceiros: (F.parceiros || []).filter((x) => x && x.img), parc: { ...PADRAO.parc, ...(F.parc || {}) }, vitrine: (F.vitrine || PADRAO.vitrine).filter((x) => F.mostrar_adulto !== false || !/\+18|adult/i.test(x)) }); }));
+  // (v5.8.12) 🔔 o cliente liga os avisos neste aparelho (vencimento chegando, renovação confirmada, mensagens da Flow)
+  app.post('/api/flow/push', authFlow, h(async (req, res) => {
+    const s0 = (req.body || {}).inscricao || {}; const k = s0.keys || {};
+    if (!/^https:\/\/[^\s]{10,800}$/.test(String(s0.endpoint || '')) || !k.p256dh || !k.auth) throw erro(400, 'Inscrição inválida.');
+    await db.run(`INSERT INTO push_inscricoes (cliente_id, equipe_id, flow_cliente_id, endpoint, chaves, aparelho) VALUES (NULL, NULL, ?, ?, ?, ?)
+      ON CONFLICT (endpoint) DO UPDATE SET cliente_id=NULL, equipe_id=NULL, flow_cliente_id=EXCLUDED.flow_cliente_id, chaves=EXCLUDED.chaves, aparelho=EXCLUDED.aparelho`,
+    [req.flow.id, s0.endpoint, JSON.stringify({ p256dh: String(k.p256dh).slice(0, 200), auth: String(k.auth).slice(0, 100) }), txt(req.get('user-agent'), 160)]);
+    const n = enviarPush ? await enviarPush('flow_cliente_id=?', [req.flow.id], { titulo: '🔔 Avisos ligados!', texto: 'Vamos te avisar antes de vencer e quando a renovação for confirmada.', link: '#/', tag: 'flow-teste' }) : 0;
+    res.json({ ok: true, enviados: n });
+  }));
+  app.get('/api/flow/push', authFlow, h(async (req, res) => { res.json({ aparelhos: Number((await db.get('SELECT COUNT(*) AS n FROM push_inscricoes WHERE flow_cliente_id=?', [req.flow.id])).n) }); }));
+  // lembrete de vencimento: 1x por dia, depois das 10h (5, 3 e 1 dia antes e no dia). Sem ficar consultando o banco: confere a hora na memória.
+  let ultimoLembrete = null;
+  const rodarLembretes = async () => {
+    const d = new Date(Date.now() - 3 * 3600e3); const hoje = d.toISOString().slice(0, 10); if (d.getUTCHours() < 10 || ultimoLembrete === hoje) return;
+    ultimoLembrete = hoje; const marca = await cfg('flow_lembrete_push'); if (marca === hoje) return; await salvarCfg('flow_lembrete_push', hoje);
+    if (!enviarPush) return;
+    const l = await db.all(`SELECT DISTINCT k.id, k.nome, k.vencimento::text AS venc, (k.vencimento - ?::date) AS dias FROM flow_clientes k JOIN push_inscricoes p ON p.flow_cliente_id=k.id
+      WHERE k.ativo AND k.vencimento IS NOT NULL AND (k.vencimento - ?::date) IN (0,1,3,5)`, [hoje, hoje]);
+    for (const k of l) { const n = Number(k.dias); const pn = String(k.nome || '').split(' ')[0];
+      pushCli(k.id, n === 0 ? '⚠️ Seu plano vence hoje' : `⏰ Faltam ${n} dia${n > 1 ? 's' : ''} para vencer`, `${pn}, renove pelo app em 1 minuto no Pix e continue assistindo sem parar.`, '#/renovar'); }
+  };
+  setInterval(() => { rodarLembretes().catch((e) => console.warn('[flow] lembretes:', e.message)); }, 30 * 60000).unref();
+  setTimeout(() => { rodarLembretes().catch(() => {}); }, 90000).unref();
+
   app.post('/api/flow/cadastro', h(async (req, res) => {
     limite(req, 8, 'c'); const b = req.body || {}; const nome = txt(b.nome, 80); const w = fone(b.whatsapp); const s = String(b.senha || '');
     if (!nome || nome.length < 3) throw erro(400, 'Escreva o seu nome.'); if (!w) throw erro(400, 'WhatsApp: celular com DDD (ex.: 11 98888-7777).'); if (s.length < 6) throw erro(400, 'A senha do app precisa de pelo menos 6 letras ou números.');
@@ -165,6 +191,9 @@ module.exports = function (c) {
     res.json({ ...r, bonus_pendentes: bonus, indicacao_meses: Number(F.indicacao_meses) || 1, painel_iptv_url: F.painel_iptv_url || '', preco_mes: precoMes(F), pedidos: pend.map((p) => ({ ...pedidoCli(p), dados: p.dados || {}, comprovante_id: p.comprovante, cliente_id: p.cliente_id, nome: p.nome || (p.dados || {}).nome, whatsapp: p.whatsapp || (p.dados || {}).whatsapp,
       usuario: p.usuario, senha_iptv: p.senha_iptv ? decifrar(p.senha_iptv) : '', venc_atual: p.venc_atual ? (p.venc_atual instanceof Date ? p.venc_atual.toISOString() : String(p.venc_atual)).slice(0, 10) : null, apps: p.apps || [], reconhecido: p.reconhecido, indicado_por: p.indicado_por, preco_mes: Number(p.preco_mes || 0) })) });
   }));
+  // (v5.8.12) 🔔 notificação no celular do cliente Flow (site instalado / navegador), sem APK
+  const pushCli = (cid, titulo, texto, link) => { if (!enviarPush || !cid) return; enviarPush('flow_cliente_id=?', [Number(cid)], { titulo: String(titulo).slice(0, 120), texto: String(texto || '').replace(/\s+/g, ' ').slice(0, 220), link: link || '#/mensagens', tag: 'flow-' + cid + '-' + Date.now() }).catch(() => {}); };
+  const msgCli = async (cid, titulo, texto, pedido) => { await db.run('INSERT INTO flow_mensagens (cliente_id, titulo, texto, pedido_id) VALUES (?,?,?,?)', [cid, titulo, texto, pedido || null]); pushCli(cid, titulo, texto); };
   async function confirmar(req, p, b) {
     const m = Math.round(Number(b.meses != null && b.meses !== '' ? b.meses : p.meses_pedidos)); if (!(m >= 1 && m <= 60)) throw erro(400, 'Meses: de 1 a 60.');
     const F = await conf(); const v = b.valor != null && b.valor !== '' ? Math.round(Number(String(b.valor).replace(/\./g, '').replace(',', '.')) * 100) / 100 : (m === p.meses_pedidos ? Number(p.valor_pedido) : valorDe(F, m)); if (!(v >= 0)) throw erro(400, 'Valor inválido.');
@@ -177,7 +206,7 @@ module.exports = function (c) {
     await db.run('UPDATE flow_clientes SET vencimento=? WHERE id=?', [novo, k.id]);
     const texto = String(F.mensagem || PADRAO.mensagem).replace(/\{nome\}/g, String(k.nome).split(' ')[0]).replace(/\{marca\}/g, F.marca).replace(/\{meses_txt\}/g, mesesTxt(m)).replace(/\{valor\}/g, brl(v))
       .replace(/\{vencimento\}/g, dataBR(novo)).replace(/\{usuario\}/g, k.usuario || '—').replace(/\{senha\}/g, k.senha_iptv ? decifrar(k.senha_iptv) : '—').replace(/\{obs\}/g, obs ? `📝 ${obs}\n\n` : '').replace(/\{recibo\}/g, String(rec).padStart(6, '0'));
-    await db.run('INSERT INTO flow_mensagens (cliente_id, titulo, texto, pedido_id) VALUES (?,?,?,?)', [k.id, `✅ Renovado: ${mesesTxt(m)}`, texto, p.id]);
+    await msgCli(k.id, `✅ Renovado: ${mesesTxt(m)}`, texto, p.id);
     await auditar(req, 'Flow: renovação confirmada', `${k.nome} · ${k.usuario || ''} · pediu ${p.meses_pedidos} · deu ${m} · ${brl(v)} · até ${dataBR(novo)}${(p.dados || {}).por_fora ? ' · pagou por fora' : ''}`);
     return { ok: true, vencimento: novo, recibo: rec, mensagem: texto };
   }
@@ -230,10 +259,10 @@ module.exports = function (c) {
   }));
   app.post('/api/admin/flow/pedidos/:id/recusar', auth, h(async (req, res) => { adm(req); const p = await db.get("SELECT * FROM flow_pedidos WHERE id=? AND status='pendente'", [Number(req.params.id)]); if (!p) throw erro(404, 'Pedido não encontrado.');
     const mot = txt((req.body || {}).motivo, 400); await db.run("UPDATE flow_pedidos SET status='recusado', obs_admin=?, resolvido_em=NOW(), resolvido_por=? WHERE id=?", [mot || null, req.usuario.nome || 'Administrador', p.id]);
-    if (p.cliente_id && p.tipo === 'renovacao') await db.run('INSERT INTO flow_mensagens (cliente_id, titulo, texto, pedido_id) VALUES (?,?,?,?)', [p.cliente_id, 'Pedido de renovação não confirmado', mot || 'Não encontramos o pagamento. Fale com a gente no WhatsApp.', p.id]); res.json({ ok: true }); }));
+    if (p.cliente_id && p.tipo === 'renovacao') await msgCli(p.cliente_id, 'Pedido de renovação não confirmado', mot || 'Não encontramos o pagamento. Fale com a gente no WhatsApp.', p.id); res.json({ ok: true }); }));
   app.post('/api/admin/flow/pedidos/:id/responder', auth, h(async (req, res) => { adm(req); const p = await db.get('SELECT * FROM flow_pedidos WHERE id=?', [Number(req.params.id)]); if (!p) throw erro(404, 'Pedido não encontrado.');
     const t = String((req.body || {}).texto || '').trim().slice(0, 2000); await db.run("UPDATE flow_pedidos SET status='respondido', obs_admin=?, resolvido_em=NOW(), resolvido_por=? WHERE id=?", [t || null, req.usuario.nome || 'Administrador', p.id]);
-    if (p.cliente_id && t) await db.run('INSERT INTO flow_mensagens (cliente_id, titulo, texto, pedido_id) VALUES (?,?,?,?)', [p.cliente_id, p.tipo === 'teste' ? '🎁 Seu teste grátis' : '🔐 Seus dados', t, p.id]); res.json({ ok: true }); }));
+    if (p.cliente_id && t) await msgCli(p.cliente_id, p.tipo === 'teste' ? '🎁 Seu teste grátis' : '🔐 Seus dados', t, p.id); res.json({ ok: true }); }));
   app.get('/api/admin/flow/clientes', auth, h(async (req, res) => {
     adm(req); const q = String(req.query.busca || '').trim().toLowerCase(); const f = String(req.query.filtro || ''); const hj = hojeSP(); const p = []; let w = 'ativo';
     if (q) { w += ' AND (lower(nome) LIKE ? OR lower(coalesce(usuario,\'\')) LIKE ? OR whatsapp LIKE ? OR codigo=?)'; p.push(`%${q}%`, `%${q}%`, `%${so(q) || q}%`, q.toUpperCase()); }
@@ -253,7 +282,7 @@ module.exports = function (c) {
     await auditar(req, 'Flow: cliente editado', `${k.nome}${nova ? ' · senha do app nova' : ''}`); res.json({ cliente: cliPainel(await db.get('SELECT * FROM flow_clientes WHERE id=?', [k.id])), nova_senha_app: nova });
   }));
   app.post('/api/admin/flow/mensagem', auth, h(async (req, res) => { adm(req); const b = req.body || {}; const t = String(b.texto || '').trim().slice(0, 2000); if (!t) throw erro(400, 'Escreva a mensagem.'); if (!(await db.get('SELECT 1 AS x FROM flow_clientes WHERE id=?', [Number(b.cliente_id) || 0]))) throw erro(404, 'Cliente não encontrado.');
-    await db.run('INSERT INTO flow_mensagens (cliente_id, titulo, texto) VALUES (?,?,?)', [Number(b.cliente_id), txt(b.titulo, 80) || '💬 Mensagem da Flow', t]); res.json({ ok: true }); }));
+    await msgCli(Number(b.cliente_id), txt(b.titulo, 80) || '💬 Mensagem da Flow', t); res.json({ ok: true }); }));
   app.get('/api/admin/flow/historico', auth, h(async (req, res) => {
     adm(req); const de = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.de || '')) ? req.query.de : hojeSP().slice(0, 7) + '-01'; const ate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.ate || '')) ? req.query.ate : hojeSP();
     const l = await db.all(`SELECT p.*, k.nome, k.usuario, k.whatsapp FROM flow_pedidos p LEFT JOIN flow_clientes k ON k.id=p.cliente_id WHERE p.tipo='renovacao' AND p.status IN ('confirmado','recusado') AND (p.resolvido_em AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN ?::date AND ?::date ORDER BY p.resolvido_em DESC`, [de, ate]);

@@ -11,9 +11,9 @@
   const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
   const S = { token: ls.get('flow_token'), cfg: null, eu: null, pix: null };
   const nativo = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-  // (v5.8.5) 📲 instalar o site como app (Android 1 toque / iPhone passo a passo) + opção do APK
+  // (v5.8.12) 📲 instalar o site como app (Android 1 toque / iPhone passo a passo). Sem APK.
   if (!nativo && window.InstalarApp) {
-    window.InstalarApp.iniciar({ nome: 'Flow Connection', icone: 'icone-192.png', cor: '#B57BFF', cor2: '#6A3BFF', escuro: true, apk: 'flow-connection.apk', apkAjuda: '#/baixar', notificacoes: false });
+    window.InstalarApp.iniciar({ nome: 'Flow Connection', icone: 'icone-192.png', cor: '#B57BFF', cor2: '#6A3BFF', escuro: true, apk: '', notificacoes: true });
     document.addEventListener('click', (e) => { const b = e.target.closest('[data-instalar-app]'); if (!b) return; e.preventDefault(); window.InstalarApp.abrir(); });
   }
   const SITE = String((window.FLOW_CFG && window.FLOW_CFG.SITE_URL) || (/^https?:$/.test(location.protocol) && !/localhost/.test(location.host) ? location.origin : 'https://flow-connection.pages.dev')).replace(/\/+$/, '');   // link de indicação
@@ -173,6 +173,7 @@
         <div class="c"><b>${d == null ? '—' : Math.max(0, d)}</b><span>${d == null ? 'sem vencimento' : d < 0 ? `venceu há ${-d} dia${d === -1 ? '' : 's'}` : d === 1 ? 'dia restante' : 'dias restantes'}</span></div></div>
       <span class="estado ${cl}">${tx}${eu.vencimento ? ' · vence ' + dataBR(eu.vencimento) : ''}</span>
       <div class="linha"><a class="bt" href="#/renovar">🔄 Renovar agora</a>${pend ? '' : '<a class="bt sec" href="#/paguei" style="flex:.7">✅ Já paguei</a>'}</div>
+      ${cartaoAvisos()}
       <button class="brilho" onclick="location.hash='#/indique'"><b>🎁 Indique e ganhe 1 mês</b><span>Seu amigo assina e você ganha ${S.cfg.indicacao_meses > 1 ? S.cfg.indicacao_meses + ' meses' : '1 mês'} grátis. Sem limite!</span><em>Ver meu código</em></button>
       ${eu.usuario ? `<div class="grade2"><div class="dado"><small>Usuário</small><b>${esc(eu.usuario)}</b><button data-c="${esc(eu.usuario)}">copiar</button></div><div class="dado"><small>Senha</small><b id="sv">••••••</b><button id="vs">ver</button></div></div>
       <div class="dado"><small>Onde você assiste</small><b>${esc((eu.apps || []).join(' e ') || '—')}</b> <button onclick="location.hash='#/conta'">mudar</button></div>` : ''}
@@ -294,35 +295,38 @@
       <a class="bt sec" href="#/ligar">📺 ${eu.usuario ? 'Trocar usuário do IPTV' : 'Ligar usuário do IPTV'}</a><a class="bt sec" href="#/esqueci">🔑 Esqueci usuário/senha</a><a class="bt sec" href="#/teste">🎁 Teste grátis</a>
       ${S.cfg.contato ? `<a class="bt sec" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Falar com a Flow</a>` : ''}
       <details class="cartao"><summary><b>Trocar a senha do app</b></summary><form id="fs" class="pilha" style="margin-top:12px"><label class="campo"><span>Senha atual</span><input type="password" name="atual" required></label><label class="campo"><span>Nova senha</span><input type="password" name="nova" minlength="6" required></label><p class="msg"></p><button class="bt" type="submit">Salvar nova senha</button></form></details>
-      ${nativo ? '' : `<button class="bt sec" type="button" data-instalar-app>📲 Instalar o app no celular</button><p class="sub">Android: 1 toque (ou baixe o APK). iPhone: passo a passo com desenho.</p>`}<button class="bt sec" id="sair">Sair da conta</button></div>`;
+      ${nativo ? '' : `<button class="bt sec" type="button" data-instalar-app>📲 Instalar o app no celular</button><p class="sub">Android: 1 toque. iPhone: passo a passo com desenho.</p>`}<button class="bt sec" id="sair">Sair da conta</button></div>`;
     const aps = $('#aps'); aps.onclick = async (e) => { const b = e.target.closest('.app'); if (!b) return; const on = b.getAttribute('aria-pressed') === 'true'; if (!on && aps.querySelectorAll('[aria-pressed=true]').length >= 2) return toast('Escolha no máximo 2.'); b.setAttribute('aria-pressed', !on);
       try { const r = await api('/flow/apps', { method: 'PUT', body: { apps: [...aps.querySelectorAll('[aria-pressed=true]')].map((x) => x.dataset.a) } }); eu.apps = r.apps; toast('Salvo.'); } catch (x) { toast(x.message); } };
     form($('#fs'), async (d) => { const r = await api('/flow/senha', { method: 'PUT', body: Object.fromEntries(d) }); entrarCom(r.token); toast('Senha trocada ✅'); $('#fs').reset(); });
     $('#sair').onclick = () => sair();
   };
 
-  // ---------------- 📲 baixar o APK (Android) com o passo a passo ilustrado
-  const tela = (t, x, bts, foco) => `<div class="mk-cel" aria-hidden="true"><div class="mk-top"></div><div class="mk-fundo"><div class="mk-dlg"><b>${t}</b><p>${x}</p><div class="mk-bts">${bts.map((b, i) => `<span class="${i === foco ? 'foco' : ''}">${b}</span>`).join('')}</div></div></div></div>`;
+  // ---------------- (v5.8.12) 🔔 avisos no celular do cliente (sem APK): vencimento chegando, renovação confirmada, mensagens
+  const pushPossivel = () => { try { return !nativo && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && (location.protocol === 'https:' || location.hostname === 'localhost'); } catch (e) { return false; } };
+  const b64bytes = (b64) => { const p = '='.repeat((4 - (b64.length % 4)) % 4); const t = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...t].map((c) => c.charCodeAt(0))); };
+  async function avisosLigados() { try { if (!pushPossivel() || Notification.permission !== 'granted') return false; const r = await navigator.serviceWorker.getRegistration(); return !!(r && await r.pushManager.getSubscription()); } catch (e) { return false; } }
+  async function ligarAvisos() {
+    const ios = window.InstalarApp && window.InstalarApp.ios, inst = window.InstalarApp && window.InstalarApp.instalado();
+    if (ios && !inst) { toast('No iPhone, primeiro coloque o app na tela de início.'); if (window.InstalarApp) window.InstalarApp.abrir(); return false; }
+    if (!pushPossivel()) { toast('Este navegador não aceita avisos. Use o Chrome ou instale o app pelo site.'); return false; }
+    const perm = await Notification.requestPermission(); if (perm !== 'granted') { toast('Os avisos ficaram bloqueados. Libere as notificações deste site nas configurações do navegador.'); return false; }
+    const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+    const { chave } = await fetch(API.replace(/\/$/, '') + '/publico/push-chave').then((r) => r.json());
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) { try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64bytes(chave) }); } catch (e) { toast('Não consegui ligar os avisos neste navegador. Tente pelo Chrome.'); return false; } }
+    await api('/flow/push', { method: 'POST', body: { inscricao: sub.toJSON() } }); toast('🔔 Avisos ligados!'); return true;
+  }
+  const cartaoAvisos = () => (pushPossivel() || (window.InstalarApp && window.InstalarApp.ios)) && !nativo ? `<div class="cartao avisos-cel" id="avisos-cel"><span class="ac-ic" aria-hidden="true">🔔</span><div><b>Avisar antes de vencer</b><small>No celular: 5, 3 e 1 dia antes, e quando a renovação for confirmada.</small></div><button class="bt peq" id="ac-lig" type="button">Ligar</button></div>` : '';
+  { const _ini = RT.inicio; RT.inicio = async (...a) => { await _ini(...a); prepararAvisos().catch(() => {}); }; }
+  async function prepararAvisos() { const c = $('#avisos-cel'); if (!c) return; if (await avisosLigados()) { c.remove(); return; } $('#ac-lig').onclick = async (e) => { e.currentTarget.disabled = true; try { if (await ligarAvisos()) c.remove(); } catch (x) { toast(x.message); } const b = $('#ac-lig'); if (b) b.disabled = false; }; }
+
+  // ---------------- 📲 instalar o app pelo site (sem APK): Android 1 toque, iPhone passo a passo
   RT.baixar = async () => {
-    const APK = 'flow-connection.apk';
-    const passos = [
-      ['Toque em "Baixar o app"', 'O Chrome pode avisar que o arquivo pode ser perigoso. É o aviso padrão para apps fora da Play Store. Toque em <b>Baixar mesmo assim</b>.', tela('Chrome', 'Este tipo de arquivo pode prejudicar o dispositivo. Quer manter o flow-connection.apk mesmo assim?', ['Cancelar', 'Baixar mesmo assim'], 1)],
-      ['Abra o arquivo', 'Quando terminar, toque em <b>Abrir</b> no aviso de download (ou abra o app <b>Arquivos › Downloads</b> e toque em flow-connection.apk).', tela('Download concluído', 'flow-connection.apk', ['Abrir'], 0)],
-      ['Permita instalar', 'Na primeira vez o Android pede permissão. Toque em <b>Configurações</b>, ligue <b>Permitir desta fonte</b> e volte.', tela('Por segurança', 'Seu telefone não pode instalar apps desconhecidos desta fonte.', ['Cancelar', 'Configurações'], 1)],
-      ['Toque em Instalar', 'Confirme a instalação do Flow Connection.', tela('Flow Connection', 'Quer instalar este app?', ['Cancelar', 'Instalar'], 1)],
-      ['Se o Play Protect avisar', 'O Google pode mostrar "App não verificado" porque o app não está na Play Store. Toque em <b>Mais detalhes</b> (ou <b>Saiba mais</b>) e depois em <b>Instalar mesmo assim</b>.', tela('Google Play Protect', 'App bloqueado para proteger seu dispositivo.<br><u>Mais detalhes</u>', ['OK', 'Instalar mesmo assim'], 1)],
-      ['Pronto! Entre com a sua conta', 'Abra o <b>Flow Connection</b> e entre com o mesmo WhatsApp e senha do site. É a mesma conta: tudo aparece igual.', tela('Flow Connection', 'Entrar · WhatsApp e senha do app', ['Entrar'], 0)],
-    ];
-    app().innerHTML = `<div class="pilha">${topo('Baixar o app (Android)', true)}<div class="heroi" style="min-height:190px">${mascote()}</div>
-      <div class="cartao" style="display:grid;gap:10px"><b>⭐ Jeito mais fácil: instalar como app</b><p class="sub">Funciona no Android e no iPhone. 1 toque, sem arquivo e sem aviso de segurança.</p><button class="bt" type="button" data-instalar-app>📲 Instalar o app agora</button></div>
-      <h3 style="margin-bottom:0">Ou baixe o arquivo APK (só Android)</h3>
-      <div id="apk-box"><div class="carregando" style="min-height:80px"><span class="ld"></span></div></div>
-      <h3>Como instalar, passo a passo</h3><div class="passos-apk">${passos.map((p, i) => `<article class="pa"><div class="pa-n">${i + 1}</div><div class="pa-t"><b>${p[0]}</b><p>${p[1]}</p></div>${p[2]}</article>`).join('')}</div>
-      <div class="aviso am"><span>🍎</span><span><b>iPhone não instala APK.</b> Toque em <button class="link" type="button" data-instalar-app style="padding:0">Instalar o app</button> e siga o passo a passo com desenho: fica igual a um app.</span></div>
-      ${S.cfg.contato ? `<a class="bt sec" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Precisa de ajuda? Fale com a Flow</a>` : ''}</div>`;
-    let tem = false; try { const r = await fetch(APK, { method: 'HEAD', cache: 'no-store' }); tem = r.ok && !/text\/html/i.test(r.headers.get('content-type') || ''); } catch (e) {}
-    $('#apk-box').innerHTML = tem ? `<a class="bt verde" href="${APK}" download="flow-connection.apk">⬇️ Baixar o app (Android)</a><p class="sub" style="text-align:center">Arquivo oficial da Flow Connection. Depois de baixar, siga os passos abaixo.</p>`
-      : `<div class="aviso am"><span>⏳</span><span><b>O app para Android está chegando.</b> Enquanto isso, use por aqui mesmo ou peça o arquivo para a Flow no WhatsApp.</span></div>`;
+    app().innerHTML = `<div class="pilha">${topo('Instalar o app', true)}
+      <div class="apk-hero"><div class="apk-hero-et">${mascote()}</div><div><h2>Flow no seu celular</h2><div class="apk-chips"><span>⚡ Abre em 1 toque</span><span>🔄 Sempre atualizado</span><span>🔔 Avisa do vencimento</span></div></div></div>
+      <div class="cartao alt-app"><b>Sem baixar arquivo, sem aviso de segurança</b><p class="sub">Funciona no Android e no iPhone. O ícone vai para a tela do celular e o app se atualiza sozinho.</p><button class="bt" type="button" data-instalar-app>📲 Instalar o app agora</button></div>
+      ${S.cfg.contato ? `<a class="bt sec" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Ajuda no WhatsApp</a>` : ''}</div>`;
   };
 
   // ---------------- avisos de vencimento (APK: notificação 5, 3 e 1 dia antes, às 10h)

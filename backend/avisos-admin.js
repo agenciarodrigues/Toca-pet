@@ -23,7 +23,7 @@ const nome1 = (t) => String(t || '').trim().split(/\s+/)[0].slice(0, 30);
 const corta = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const MESES = (n) => { n = Number(n) || 0; const a = Math.floor(n / 12), m = n % 12; return [a ? `${a} ${a > 1 ? 'anos' : 'ano'}` : '', m ? `${m} ${m > 1 ? 'meses' : 'mês'}` : ''].filter(Boolean).join(' e '); };
 
-module.exports = function ({ app, db, h, erro, txt, cfg, salvarCfg, cifrar, decifrar, autenticar, AvisosFim }) {
+module.exports = function ({ app, db, h, erro, txt, cfg, salvarCfg, cifrar, decifrar, autenticar, AvisosFim, enviarPush }) {
   const auth = autenticar('equipe');
   const adm = (req) => { if (!(req.usuario && req.usuario.papel === 'dono')) throw erro(403, 'Só o perfil Administrador mexe nos avisos.'); };
   const conf = async () => { const v = (await cfg('avisos_admin')) || {}; return { ligado: true, servidor: 'https://ntfy.sh', cats: {}, ...v, cats: { ...Object.fromEntries(Object.keys(CATS).map((k) => [k, true])), ...(v.cats || {}) } }; };
@@ -31,15 +31,33 @@ module.exports = function ({ app, db, h, erro, txt, cfg, salvarCfg, cifrar, deci
   const freio = new Map();
 
   // envia (nunca derruba o pedido do cliente se o aviso falhar)
-  async function avisarAdmin(cat, titulo, texto, opc) {
+  let ULT = { ntfy: null };   // (v5.8.9) último resultado do ntfy (para o teste explicar o erro)
+  async function viaNtfy(C, t, cat, titulo, texto) {
+    if (!t) return { ok: false, motivo: 'sem canal' };
+    const base = String(process.env.NTFY_URL || C.servidor || 'https://ntfy.sh').replace(/\/+$/, '');
     try {
-      const C = await conf(); const t = topicoDe(C); if (!C.ligado || !t || C.cats[cat] === false) return false;
-      const k = (opc && opc.freio) || ''; if (k) { const ult = freio.get(k) || 0; if (Date.now() - ult < 120e3) return false; freio.set(k, Date.now()); if (freio.size > 2000) freio.clear(); }
-      const base = String(process.env.NTFY_URL || C.servidor || 'https://ntfy.sh').replace(/\/+$/, '');
       const r = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
         body: JSON.stringify({ topic: t, title: corta(titulo, 120), message: corta(texto || '', 400), priority: cat === 'flow' ? 5 : 4, tags: [cat === 'flow' ? 'tv' : 'dog'] }) });
-      return r.ok;
-    } catch (e) { return false; }
+      if (r.ok) return { ok: true };
+      let corpo = ''; try { corpo = (await r.text()).slice(0, 160); } catch (e) { /* ok */ }
+      return { ok: false, status: r.status, motivo: r.status === 429 ? 'limite do servidor gratuito do ntfy' : `o ntfy respondeu ${r.status}`, corpo };
+    } catch (e) { return { ok: false, motivo: e && e.name === 'TimeoutError' ? 'o ntfy demorou para responder' : 'sem conexão com o ntfy' }; }
+  }
+  // 📲 também manda direto para o painel (site instalado / navegador) de quem ligou "avisos neste aparelho"
+  async function viaAparelho(cat, titulo, texto) {
+    if (!enviarPush) return 0;
+    try { return await enviarPush("equipe_id IN (SELECT id FROM equipe WHERE papel='dono')", [], { titulo: corta(titulo, 120), texto: corta(texto || '', 300), link: cat === 'flow' ? '#/flow' : '#/', tag: 'adm-' + cat + '-' + Date.now() }); } catch (e) { return 0; }
+  }
+  // envia (nunca derruba o pedido do cliente se o aviso falhar)
+  async function avisarAdmin(cat, titulo, texto, opc, detalhe) {
+    try {
+      const C = await conf(); const t = topicoDe(C); if (!C.ligado || C.cats[cat] === false) return detalhe ? { ok: false, motivo: 'avisos desligados' } : false;
+      const k = (opc && opc.freio) || ''; if (k) { const ult = freio.get(k) || 0; if (Date.now() - ult < 120e3) return false; freio.set(k, Date.now()); if (freio.size > 2000) freio.clear(); }
+      const [n, a] = await Promise.all([t ? viaNtfy(C, t, cat, titulo, texto) : Promise.resolve({ ok: false, motivo: 'sem canal' }), viaAparelho(cat, titulo, texto)]);
+      ULT.ntfy = { ...n, em: new Date().toISOString() };
+      const r = { ok: n.ok || a > 0, ntfy: n, aparelhos: a };
+      return detalhe ? r : r.ok;
+    } catch (e) { return detalhe ? { ok: false, motivo: 'erro interno' } : false; }
   }
 
   // gancho: depois que a resposta sai com sucesso, avisa (não atrasa nada para o cliente)
@@ -85,9 +103,15 @@ module.exports = function ({ app, db, h, erro, txt, cfg, salvarCfg, cifrar, deci
     await salvarCfg('avisos_admin', C); res.json({ ok: true });
   }));
   app.post('/api/admin/avisos-celular/teste', auth, h(async (req, res) => {
-    adm(req); const C = await conf(); if (!topicoDe(C)) throw erro(400, 'Primeiro gere o seu canal.');
-    const ok = await avisarAdmin('flow', '🔔 Avisos ligados!', 'É assim que chegam os avisos da Flow e da Pata & Lar no seu celular.');
-    if (!ok) throw erro(502, 'Não consegui enviar agora. Confira se os avisos estão ligados e tente de novo.'); res.json({ ok: true });
+    adm(req); const C = await conf(); const qts = Number((await db.get("SELECT COUNT(*) AS n FROM push_inscricoes WHERE equipe_id IN (SELECT id FROM equipe WHERE papel='dono')")).n);
+    if (!topicoDe(C) && !qts) throw erro(400, 'Primeiro gere o seu canal (ntfy) ou ligue "Avisos neste aparelho".');
+    if (!C.ligado) throw erro(400, 'Os avisos estão desligados. Ligue a chave "Avisos ligados" abaixo.');
+    const r = await avisarAdmin('flow', '🔔 Avisos ligados!', 'É assim que chegam os avisos da Flow e da Pata & Lar no seu celular.', null, true);
+    const partes = [];
+    if (topicoDe(C)) partes.push(r.ntfy && r.ntfy.ok ? '✅ ntfy: enviado' : `❌ ntfy: ${(r.ntfy && r.ntfy.motivo) || 'falhou'}`);
+    if (qts) partes.push(r.aparelhos > 0 ? `✅ neste(s) aparelho(s): ${r.aparelhos}` : '❌ aparelho: não entregou (ligue de novo os avisos neste aparelho)');
+    if (!r.ok) throw erro(422, 'Não chegou. ' + partes.join(' · ') + (topicoDe(C) && !qts ? ' · Dica: toque em "Ligar avisos neste aparelho" (funciona sem o ntfy).' : ''));
+    res.json({ ok: true, detalhe: partes.join(' · ') });
   }));
   return { avisarAdmin };
 };

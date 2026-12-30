@@ -15,6 +15,19 @@
   P.wifiHtml = (o) => { if (!o || (!o.wifi_rede && !o.wifi_senha)) return ''; const e = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     return `<p class="wifi-linha" style="margin:4px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center">📶 <span>Wi-Fi${o.wifi_rede ? ` <b>${e(o.wifi_rede)}</b>` : ''}${o.wifi_senha ? ` · senha <b style="font-family:ui-monospace,monospace">${e(o.wifi_senha)}</b>` : ''}</span>${o.wifi_senha ? `<button type="button" class="bt peq claro" data-copiar-wifi="${e(o.wifi_senha)}">Copiar senha</button>` : ''}</p>`; };
   document.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-copiar-wifi]'); if (!b) return; try { await navigator.clipboard.writeText(b.dataset.copiarWifi); P.toast('Senha do Wi-Fi copiada 📶'); } catch (e) { P.toast('Segure a senha para copiar.'); } });
+  // (v5.8.9) 📲 avisos direto neste aparelho (Web Push), sem o app ntfy — só no site do painel (no APK o Android não deixa)
+  P.pushPossivel = () => { try { return !P.ehApp() && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && (location.protocol === 'https:' || location.hostname === 'localhost'); } catch (e) { return false; } };
+  const b64bytes = (b64) => { const p = '='.repeat((4 - (b64.length % 4)) % 4); const s = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...s].map((c) => c.charCodeAt(0))); };
+  P.pushEstado = async () => { try { if (!P.pushPossivel() || Notification.permission !== 'granted') return false; const r = await navigator.serviceWorker.getRegistration(); return !!(r && await r.pushManager.getSubscription()); } catch (e) { return false; } };
+  P.ligarPushAparelho = async () => {
+    if (!P.pushPossivel()) throw new Error('Este aparelho não aceita avisos pelo navegador. Use o app ntfy.');
+    const perm = await Notification.requestPermission(); if (perm !== 'granted') throw new Error('As notificações ficaram bloqueadas. Libere nas configurações do navegador (cadeado ao lado do endereço › Notificações › Permitir).');
+    const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+    const { chave } = await P.api('GET', '/publico/push-chave');
+    let sub = await reg.pushManager.getSubscription(); if (!sub) { try { sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64bytes(chave) }); } catch (e) { throw new Error('Este navegador não deixou ligar os avisos. Use o Chrome atualizado (ou o painel instalado na tela inicial) e confira se as notificações do Chrome estão permitidas no Android.'); } }
+    await P.api('POST', '/admin/push', { inscricao: sub.toJSON() }); return true;
+  };
+  try { if (P.pushPossivel() && Notification.permission === 'granted') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* ok */ }
   P.telaAtualizar = (j) => {
     if (document.getElementById('atualizar-painel')) return;
     // (v5.8.4b) 🌐 painel aberto pelo SITE: não tem APK para baixar, é só recarregar a página (pega a versão nova sozinho)

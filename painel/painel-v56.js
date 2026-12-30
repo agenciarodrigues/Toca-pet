@@ -13,7 +13,7 @@
     ['Site', ['site', 'vitrine', 'galeria', 'prints', 'bairros', 'letreiro', 'qrcode']],
     ['Equipe', ['equipe', 'meuperfil', 'rotinas', 'rodrigues']],
     ['Flow IPTV', ['flow']],   // (v5.8) o negócio do IPTV: separado da pet, só no Administrador
-    ['Sistema', ['avisoscel', 'config', 'senhas', 'auditoria']]
+    ['Sistema', ['instalar', 'avisoscel', 'config', 'senhas', 'auditoria']]
   ];
   const MAX_BARRA = 5;
   const chave = () => { const e = P.eu || {}; if (e.papel === 'freelancer') return 'freela:' + e.id; if (e.perfil_restrito) return 'perfil:' + e.id;

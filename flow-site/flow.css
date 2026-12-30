@@ -157,3 +157,34 @@ h1,h2,h3{margin:0;letter-spacing:-.02em;line-height:1.15} h1{font-size:28px} h2{
 .mk-bts span.foco{background:#5B3FD6;color:#fff;box-shadow:0 0 0 3px rgba(91,63,214,.35);animation:mk-pulsa 1.6s infinite}
 @keyframes mk-pulsa{50%{box-shadow:0 0 0 7px rgba(91,63,214,.12)}}
 @media (prefers-reduced-motion:reduce){.mk-bts span.foco{animation:none}}
+
+/* (v5.8.8) 🛡️ selo de confiança do APK */
+.selo-apk{display:grid;gap:12px;padding:18px;border-radius:22px;background:linear-gradient(160deg,rgba(51,214,159,.12),rgba(181,123,255,.10));border:1px solid rgba(51,214,159,.3)}
+.sa-cab{display:flex;gap:12px;align-items:center}.sa-cab b{display:block;font-size:17px}.sa-cab small{color:var(--tx2);font-size:13px}
+.sa-escudo{width:50px;height:50px;flex:none;display:grid;place-items:center;border-radius:15px;color:#fff;background:linear-gradient(135deg,#1FA855,#33D69F);box-shadow:0 8px 22px rgba(31,168,85,.35)}
+.selo-apk ul{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:14.5px}.selo-apk li{line-height:1.4}
+.selo-apk .sub{text-align:center;font-size:13.5px}
+
+/* (v5.8.8) página do APK: poucas palavras, alto padrão */
+.apk-hero{display:flex;gap:14px;align-items:center;padding:16px;border-radius:24px;background:linear-gradient(135deg,rgba(181,123,255,.18),rgba(106,59,255,.10));border:1px solid var(--ln)}
+.apk-hero-et{width:92px;height:92px;flex:none;display:grid;place-items:center;overflow:hidden}.apk-hero-et img,.apk-hero-et svg{max-width:100%;max-height:100%}
+.apk-hero h2{margin:0 0 8px;font-size:21px}
+.apk-chips{display:flex;flex-wrap:wrap;gap:6px}.apk-chips span{font-size:12.5px;font-weight:700;padding:6px 10px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid var(--ln)}
+.apk-h3{margin:6px 0 0;font-size:19px}
+ol.passos-apk{list-style:none;margin:0;padding:0}
+.pa.pp{border-color:rgba(51,214,159,.35);background:linear-gradient(160deg,rgba(51,214,159,.08),var(--sf))}
+.pp-foto{grid-column:1/-1;justify-self:center;position:relative;width:min(300px,100%)}
+.pp-foto img{display:block;width:100%;height:auto;border-radius:22px;box-shadow:0 16px 40px rgba(0,0,0,.45)}
+.pp-toque{position:absolute;left:23.5%;top:71.8%;width:0;height:0;pointer-events:none}
+.pp-toque i{position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;border:3px solid #33D69F;opacity:0;animation:pp-onda 1.8s ease-out infinite}
+.pp-toque i+i{animation-delay:.6s}
+.pp-toque b{position:absolute;left:-4px;top:2px;font-size:30px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5));animation:pp-dedo 1.8s ease-in-out infinite}
+@keyframes pp-onda{0%{transform:scale(.4);opacity:.95}100%{transform:scale(1.9);opacity:0}}
+@keyframes pp-dedo{0%,100%{transform:translate(10px,14px)}45%,55%{transform:translate(0,0) scale(.92)}}
+.alt-app{display:grid;gap:8px}
+.aviso.ok{background:rgba(51,214,159,.12);border:1px solid rgba(51,214,159,.35)}
+@media (prefers-reduced-motion:reduce){.pp-toque i,.pp-toque b{animation:none}.pp-toque i{opacity:.8}}
+/* (v5.8.12) 🔔 avisos no celular */
+.avisos-cel{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,rgba(181,123,255,.16),rgba(106,59,255,.08));border-color:rgba(181,123,255,.35)}
+.avisos-cel>div{flex:1;min-width:0;display:grid;gap:2px}.avisos-cel b{font-size:15.5px}.avisos-cel small{color:var(--tx2);font-size:13px;line-height:1.4}
+.ac-ic{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:14px;background:rgba(181,123,255,.2);font-size:20px}

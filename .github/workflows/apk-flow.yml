@@ -8,11 +8,10 @@ name: Gerar o APK dos clientes (Flow Connection)
 #   Settings › Secrets and variables › Actions › New repository secret
 #   Nome: FLOW_APK_SEGREDO   Valor: um texto longo qualquer (12+ letras), DIFERENTE do da pet, que você não conta para ninguém.
 #   Sem esse Secret o APK sai assinado com uma chave do próprio repositório (funciona igual; troque assim que puder).
+# (v5.8.12) DESLIGADO o automático: os clientes do Flow agora instalam pelo site (1 toque, sempre atualizado).
+#   Só roda se você mandar: Actions › este workflow › Run workflow.
 on:
   workflow_dispatch:
-  push:
-    branches: [ main, master ]
-    paths: [ 'flow-site/**', 'capacitor-flow/**', 'ferramentas/chave-apk.py', '.github/workflows/apk-flow.yml' ]
 
 permissions:
   contents: write

@@ -1025,7 +1025,7 @@ html[data-tema=escuro] .fl-lk{ color:#C9A6FF; }
 .fl-guia summary{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;list-style:none}.fl-guia summary::-webkit-details-marker{display:none}
 .fl-passos{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
 .fl-passos li{display:flex;gap:12px;align-items:flex-start}.fl-passos li>i{font-style:normal;flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#2A1458,#4B1BB8);font-weight:700;color:#fff}
-.fl-passos b{display:block;font-size:14.5px}.fl-passos span{color:var(--fz-tx2);font-size:13.5px;line-height:1.45}
+.fl-passos li>div>b{display:block;font-size:14.5px}.fl-passos span b{color:var(--fz-tx,inherit)}.fl-passos span{color:var(--fz-tx2);font-size:13.5px;line-height:1.45}
 .fl-dicas{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:12px}
 .fl-dicas>div{background:var(--fz-cart2);border-radius:14px;padding:11px 13px;display:grid;gap:4px}.fl-dicas span{color:var(--fz-tx2);font-size:13px;line-height:1.45}
 [data-zona="flow"] .fl-alerta{background:rgba(255,181,71,.12);color:#FFD98A;border:1px solid rgba(255,181,71,.4)}[data-zona="flow"] .fl-alerta.roxo{background:rgba(181,123,255,.12);color:#E3D2FF;border-color:rgba(181,123,255,.4)}
@@ -1070,3 +1070,12 @@ html[data-tema=escuro] .fl-lk{ color:#C9A6FF; }
 [data-zona="flow"] .fl-alerta.ouro{background:rgba(255,224,138,.12);color:#FFE08A;border-color:rgba(255,224,138,.45)}
 [data-zona="flow"] .item .fl-av{width:36px;height:36px;border-radius:12px;font-size:13px}
 [data-zona="flow"] .fl-anos input{background:#0B0618;color:var(--fz-tx);border-color:var(--fz-ln)}
+
+/* (v5.8.9) avisos neste aparelho (sem app) */
+.fl-aparelho{display:grid;gap:8px;margin-top:12px;padding:14px;border-radius:16px;background:rgba(51,214,159,.10);border:1px solid rgba(51,214,159,.3)}
+.fl-aparelho b{font-size:15px}
+/* (v5.8.11) 📲 instalar o painel */
+.inst-painel{display:grid;gap:14px;max-width:620px}
+.inst-topo{display:flex;gap:14px;align-items:center}.inst-topo img{border-radius:18px;box-shadow:0 8px 22px rgba(0,0,0,.3)}.inst-topo>div>b{display:block;font:700 20px var(--serif,inherit)}
+.inst-vant{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.inst-vant li{font-size:13px;font-weight:700;padding:6px 10px;border-radius:99px;background:rgba(255,138,61,.12);border:1px solid rgba(255,138,61,.3)}
+.inst-dica{display:grid;gap:4px;padding:12px 14px;border-radius:14px;background:rgba(51,214,159,.08);border:1px solid rgba(51,214,159,.25)}

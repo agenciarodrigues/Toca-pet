@@ -22,6 +22,7 @@
   addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); pedido = ev; ouvintes.forEach((f) => { try { f(); } catch (e) { /* ok */ } }); });
   addEventListener('appinstalled', () => { pedido = null; fechar(); tirarFaixa(); guardar('ia_instalado', '1'); });
   const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ok */ } };
+  const guardarS = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* ok */ } };
   const ler = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -68,6 +69,13 @@
 .ia-dlg .ia-dlg-bts{display:flex;justify-content:flex-end;gap:14px;font-weight:700;color:#1A73E8}
 .ia-ios-cab{display:flex;justify-content:space-between;padding:10px 12px;font-weight:700;background:#F2F2F7;border-bottom:1px solid rgba(0,0,0,.06)}
 .ia-ios-cab span{color:#0A84FF}
+.ia-ou{display:flex;align-items:center;gap:10px;margin:6px 0 12px;opacity:.65;font-size:13px}.ia-ou i{flex:1;height:1px;background:currentColor;opacity:.35}
+.ia-selo{border-radius:20px;padding:16px;background:${C.escuro ? 'linear-gradient(160deg,rgba(51,214,159,.10),rgba(181,123,255,.08))' : 'linear-gradient(160deg,#EAF7EF,#FFF6EA)'};border:1px solid ${C.escuro ? 'rgba(51,214,159,.28)' : 'rgba(46,125,79,.22)'};display:grid;gap:12px}
+.ia-selo-cab{display:flex;gap:12px;align-items:center}.ia-selo-cab b{display:block;font-size:16px}.ia-selo-cab small{font-size:13px;opacity:.72}
+.ia-escudo{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:14px;color:#fff;background:linear-gradient(135deg,#1FA855,#33D69F);box-shadow:0 8px 20px rgba(31,168,85,.3)}
+.ia-selo-l{list-style:none;margin:0;padding:0;display:grid;gap:7px}.ia-selo-l li{display:flex;gap:9px;font-size:14px;line-height:1.4}.ia-selo-l li span{color:#1FA855;font-weight:900;flex:none}
+.ia-porque{font-size:13.5px;line-height:1.5}.ia-porque summary{cursor:pointer;font-weight:700;opacity:.85}.ia-porque p{margin:8px 0 0;opacity:.85}
+.ia-bt-apk{margin-top:0;font-weight:800}.ia-link{display:block;text-align:center;font-size:13.5px;font-weight:700;color:inherit;opacity:.8}
 .ia-aviso{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:14px;font-size:14px;line-height:1.45;background:${C.escuro ? 'rgba(255,181,71,.12)' : '#FFF3D6'};margin:0 0 12px}
 .ia-faixa{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translate(-50%,-140%);z-index:2147482000;width:min(520px,calc(100% - 20px));display:flex;align-items:center;gap:12px;padding:10px 10px 10px 12px;border-radius:18px;background:${C.escuro ? 'rgba(23,16,41,.96)' : 'rgba(255,252,247,.97)'};color:${C.escuro ? '#F1ECFF' : '#2B1B12'};border:1px solid ${C.escuro ? 'rgba(255,255,255,.1)' : 'rgba(43,27,18,.1)'};box-shadow:0 14px 40px rgba(0,0,0,.28);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:transform .45s cubic-bezier(.2,.9,.3,1.2);font-family:inherit}
 .ia-faixa.on{transform:translate(-50%,0)}
@@ -128,6 +136,19 @@
       ${C.notificacoes ? passo(pedido ? 2 : 3, 'Abra pelo ícone e ligue os avisos', `Abra o <b>${esc(C.nome)}</b> pelo ícone e toque em <b>Permitir</b> quando pedir para enviar notificações.`) : ''}</ol>
       <div data-ia-apk></div>`;
   }
+  // (v5.8.8) 🛡️ APK com selo de confiança (muita gente tem medo do aviso do Android)
+  function blocoApk() {
+    const A = C.apkInfo || {};
+    const itens = (A.itens && A.itens.length ? A.itens : ['Arquivo oficial, assinado digitalmente', 'Atualiza por cima, sem perder nada']).map((t) => `<li><span aria-hidden="true">✓</span>${esc(t)}</li>`).join('');
+    const meta = [A.versao, A.tamanho].filter(Boolean).map(esc).join(' · ');
+    return `<div class="ia-ou"><i></i>ou<i></i></div>
+      <div class="ia-selo"><div class="ia-selo-cab"><span class="ia-escudo" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></span>
+        <div><b>APK oficial ${esc(C.nome)}</b><small>${meta ? meta + ' · ' : ''}para Android</small></div></div>
+        <ul class="ia-selo-l">${itens}</ul>
+        <details class="ia-porque"><summary>Por que o Android mostra um aviso?</summary><p>${A.porque ? esc(A.porque) : 'O aviso aparece para qualquer app instalado fora da Play Store, inclusive os oficiais. É um aviso padrão do Google e não quer dizer que o app tem problema. Basta tocar em "Baixar mesmo assim" e depois em "Instalar".'}</p></details>
+        <a class="ia-bt sec ia-bt-apk" href="${esc(C.apk)}" download data-ia-baixar>⬇️ Baixar o APK oficial</a>
+        ${C.apkAjuda ? `<a class="ia-link" href="${esc(C.apkAjuda)}" data-ia-fechar>Ver o passo a passo</a>` : ''}</div>`;
+  }
   function abrir() {
     estilo(); fechar();
     const f = document.createElement('div'); f.className = 'ia-fundo'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true'); f.setAttribute('aria-label', 'Instalar o app');
@@ -140,12 +161,12 @@
     f.addEventListener('click', async (e) => {
       if (e.target === f || e.target.closest('[data-ia-fechar]')) { fechar(); return; }
       if (e.target.closest('[data-ia-instalar]')) { await instalarAgora(); return; }
+      if (e.target.closest('[data-ia-baixar]') && C.apkAjuda) { guardarS('ia_baixando', '1'); setTimeout(() => { fechar(); location.hash = C.apkAjuda; }, 700); return; }   // (v5.8.8) baixou: já mostra o passo a passo
       if (e.target.closest('[data-ia-copiar]')) { try { await navigator.clipboard.writeText(location.href); e.target.textContent = '✅ Link copiado! Cole no Safari'; } catch (x) { prompt('Copie o link:', location.href); } }
     });
     document.body.appendChild(f); aberto = f; document.documentElement.style.overflow = 'hidden';
     const bx = f.querySelector('[data-ia-apk]');
-    if (bx) temApk().then((ok) => { if (ok && aberto === f) bx.innerHTML = `<div style="display:flex;align-items:center;gap:10px;margin:4px 0 2px;opacity:.7;font-size:13px"><i style="flex:1;height:1px;background:currentColor;opacity:.3"></i>ou<i style="flex:1;height:1px;background:currentColor;opacity:.3"></i></div>
-      <a class="ia-bt sec" href="${esc(C.apk)}" download>⬇️ Baixar o APK (arquivo para Android)</a><p style="text-align:center;font-size:13px;opacity:.7;margin:6px 0 0">O Android pode avisar que o arquivo é de fora da Play Store: toque em <b>Baixar mesmo assim</b>, abra o arquivo e toque em <b>Instalar</b>.${C.apkAjuda ? ` <a href="${esc(C.apkAjuda)}" data-ia-fechar style="color:inherit;font-weight:700">Ver passo a passo com fotos</a>` : ''}</p>`; });
+    if (bx) temApk().then((ok) => { if (ok && aberto === f) bx.innerHTML = blocoApk(); });
     const foco = f.querySelector('[data-ia-instalar]') || f.querySelector('.ia-x'); if (foco) foco.focus();
   }
   async function instalarAgora() {
