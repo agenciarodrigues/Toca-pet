@@ -53,6 +53,7 @@ module.exports = function ({ app, db, h, erro, txt, cfg, salvarCfg, cifrar, deci
     [/^\/api\/flow\/ligar$/, (q, j) => (j && j.reconhecido === false ? ['flow', '⚠️ Flow: conta para conferir', `${nome1(q.flow && q.flow.nome)} ligou o usuário ${corta(q.body.usuario, 30)}. Confira no seu painel IPTV.`] : null)],
     [/^\/api\/cliente\/cadastro$/, (q) => ['cadastro', '🐾 Cliente novo na Pata & Lar', `${nome1(q.body.nome)} criou a conta no site.`]],
     [/^\/api\/cliente\/contratar$/, (q) => ['pedido', '📅 Pedido de cuidado novo', `${nome1(q.usuario && q.usuario.nome)} pediu um cuidado. Abra Pedidos no painel.`]],
+    [/^\/api\/cliente\/contratos\/\d+\/cancelar$/, (q) => ['pedido', '❌ Cliente cancelou um cuidado', `${nome1(q.usuario && q.usuario.nome)} cancelou um cuidado. Veja em Pedidos/Agenda no painel.`]],   // (v5.8.4c)
     [/^\/api\/cliente\/pagamentos\/\d+\/comprovante$/, (q) => ['pagamento', '🧾 Comprovante de pagamento', `${nome1(q.usuario && q.usuario.nome)} enviou o comprovante.`]],
     [/^\/api\/cliente\/mensagens$/, (q) => ['mensagem', `💬 Mensagem de ${nome1(q.usuario && q.usuario.nome)}`, corta(q.body.texto || '📷 Foto', 140), { freio: 'msg:' + (q.usuario && q.usuario.id) }]],
     [/^\/api\/cliente\/esqueci$/, () => ['mensagem', '🔑 Pata & Lar: cliente esqueceu a senha', 'Veja em Conversas no painel.']],

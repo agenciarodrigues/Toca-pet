@@ -101,7 +101,7 @@
       <div class="mapa" id="av-mapa"></div><div id="av-lista"></div>
       <p class="sub" style="text-align:center">A localização da equipe e dos freelancers é obrigatória a partir de 2h antes da 1ª visita do dia (muda em Folha de ponto › Regras) e desliga depois da última visita. Funciona com o app minimizado ou a tela apagada: no celular da pessoa aparece a notificação fixa "Em serviço". Só você, administrador, vê este mapa.</p>`;
     let mapa = null, camada = null, primeira = true;
-    if (window.L) { mapa = L.map($('#av-mapa'), { zoomControl: true }).setView([-23.62, -46.68], 12); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa); camada = L.layerGroup().addTo(mapa); }
+    if (window.L) { mapa = L.map($('#av-mapa'), { zoomControl: true }).setView([-23.62, -46.68], 12); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '© OpenStreetMap' }).addTo(mapa); camada = L.layerGroup().addTo(mapa); }
     else $('#av-mapa').innerHTML = P.vazio('O mapa não carregou. Confira a internet.');
     const desenhar = async () => {
       let d; try { d = await P.api('GET', '/admin/ao-vivo'); } catch (e) { $('#av-lista').innerHTML = `<p class="msg erro">${esc(e.message)}</p>`; return; }

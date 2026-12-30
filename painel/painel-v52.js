@@ -18,7 +18,7 @@
   let aba = 'buscar'; let ultimaBusca = null; const sel = { bairros: [], tipos: ['petshop', 'veterinario', 'banho_tosa', 'parque_caes'] };
   function mapa(alvo, pontos, clientes) {
     if (!window.L || !alvo) return null;
-    const m = L.map(alvo, { zoomControl: true }).setView([-23.6, -46.67], 12); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+    const m = L.map(alvo, { zoomControl: true }).setView([-23.6, -46.67], 12); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '© OpenStreetMap' }).addTo(m);
     (clientes || []).forEach((c) => L.circleMarker([c.lat, c.lng], { radius: 4, color: '#FF8A3D', weight: 1, fillOpacity: .5 }).addTo(m));
     const bs = []; pontos.filter((p) => p.lat != null).forEach((p) => { const k = L.circleMarker([p.lat, p.lng], { radius: 8, color: '#fff', weight: 2, fillColor: p.cor || '#9B7BD8', fillOpacity: 1 }).addTo(m); k.bindPopup(`<b>${esc(p.nome)}</b><br>${esc(p.sub || '')}`); bs.push([p.lat, p.lng]); });
     if (bs.length) m.fitBounds(bs, { padding: [24, 24], maxZoom: 15 }); setTimeout(() => m.invalidateSize(), 200); return m;

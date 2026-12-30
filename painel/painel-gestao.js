@@ -10,7 +10,7 @@
       <div class="mapa" id="mapa"></div><div class="legenda"><span><i style="background:#2E7D4F"></i>Cuidado ativo</span><span><i style="background:#FF8A3D"></i>Visita hoje</span><span><i style="background:#FFC94A"></i>Cliente</span><span><i style="background:#7E57C2"></i>Equipe ao vivo</span><span id="sem-ponto"></span></div>`;
     if (!window.L) { $('#mapa').innerHTML = P.vazio('O mapa não carregou. Confira a internet.'); return; }
     const mapa = L.map('mapa', { zoomControl: true, attributionControl: true }).setView([-23.62, -46.68], 12);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '© OpenStreetMap' }).addTo(mapa);
     const camada = L.layerGroup().addTo(mapa); let limites = null;
     async function desenhar(primeira) {
       const d = await P.api('GET', '/admin/mapa'); camada.clearLayers(); const pts = [];
@@ -89,7 +89,7 @@
   // ------------------------------------------------ bairros (v4.5: acrescentar e marcar no mapa)
   const CENTRO_SP = [-23.6, -46.66];
   const raioTxt = (m) => (m >= 1000 ? (m / 1000).toString().replace('.', ',') + ' km' : m + ' m');
-  const novoMapa = (alvo, centro, zoom) => { const m = L.map(alvo, { zoomControl: true }).setView(centro || CENTRO_SP, zoom || 11); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m); return m; };
+  const novoMapa = (alvo, centro, zoom) => { const m = L.map(alvo, { zoomControl: true }).setView(centro || CENTRO_SP, zoom || 11); L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '© OpenStreetMap' }).addTo(m); return m; };
   P.telas.bairros = async (el) => {
     const l = await P.api('GET', '/admin/bairros'); if (!el.isConnected) return;
     const zonas = {}; l.forEach((b) => (zonas[b.zona] = zonas[b.zona] || []).push(b));
