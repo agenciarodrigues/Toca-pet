@@ -397,7 +397,13 @@ async function limiteFreela(req) {
   if (/^\/api\/admin\/ponto\/(hoje|folha)$/.test(u)) { req.query.perfil = String(id); return null; }
   if ((x = /^\/api\/admin\/ponto\/(\d+)\/(entrada|saida)$/.exec(u))) return (await minha(x[1])) ? null : nao();
   if (u === '/api/admin/visitas' && m === 'GET') { req.query.cuidador = String(id); return null; }
-  if (/^\/api\/admin\/contratos\/\d+\/agenda$/.test(u) && m === 'GET') return null;   // (v5.8.20) 📅 agenda completa (a rota mostra só os horários dele)
+  if (/^\/api\/admin\/contratos\/\d+\/agenda$/.test(u) && m === 'GET') return null;
+  if (u === '/api/admin/equipe/mes' && m === 'GET' && ePerfil) return null;
+  // (v5.8.21) 🗓️ minha disponibilidade: TuTu e CARINA fecham e abrem os PRÓPRIOS dias e horários (folga, compromisso)
+  if (ePerfil && /^\/api\/admin\/escala\/(dia|mes)$/.test(u) && m === 'GET') { req.query.perfil = String(id); return null; }
+  if (ePerfil && /^\/api\/admin\/escala\/(fechar|abrir)$/.test(u) && m === 'POST') { req.body = req.body || {}; req.body.perfil = String(id);
+    if (req.body.bloqueio_id) { const bl = await db.get('SELECT cuidador_id FROM escala_bloqueios WHERE id=?', [Number(req.body.bloqueio_id)]); if (!bl || Number(bl.cuidador_id) !== id) return nao(); }
+    return null; }   // (v5.8.21) 👥 o meu mês (só as minhas escalas)   // (v5.8.20) 📅 agenda completa (a rota mostra só os horários dele)
   if (u === '/api/admin/escala/feitas' && m === 'GET') { req.query.quem = String(id); return null; }   // (v5.8.18) 📚 Escalas feitas: só as dele
   if ((x = /^\/api\/admin\/escala\/visitas\/(\d+)\/ponto$/.exec(u)) && m === 'PUT' && ePerfil) return (await minha(x[1])) ? null : nao();   // (v5.8.20) ⏱️ TuTu e CARINA corrigem o próprio ponto
   if ((x = /^\/api\/admin\/escala\/visitas\/(\d+)\/dispensar$/.exec(u)) && m === 'POST') return (await minha(x[1])) ? null : nao();   // (v5.8.18) 🙅 cliente dispensou
@@ -595,6 +601,7 @@ require('./v52')(ctx);   // (v5.2) 📣 captação: busca de parceiros no mapa a
 require('./vitrine')(ctx);   // (v5.7) 🏆 pet shops parceiros no site (páginas estilo capa de revista)
 require('./flow')({ ...ctx, enviarPush: Ponto.enviarPush });   // (v5.8) 📺 Flow Connection: clientes do IPTV (separado da pet)
 ctx.avisarAdmin = require('./avisos-admin')({ ...ctx, AvisosFim, enviarPush: Ponto.enviarPush }).avisarAdmin;
+require('./financeiro-clientes')(ctx);   // (v5.8.21) 💰 financeiro por cliente, painel geral e equipe no mês
 require('./cuidado-manual')({ ...ctx, enviarPush: Ponto.enviarPush });   // (v5.8.16) 🗓️ montar o cuidado pelo perfil do cliente   // (v5.8.2) 🔔 avisos no celular do administrador (ntfy)
 async function lembrarRestantes() {
   const hojeSP = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);

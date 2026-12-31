@@ -37,7 +37,7 @@
   }
 
   // ------------------------------------------------ ficha
-  const ABAS = [['pets', 'Pets'], ['dados', 'Dados'], ['cuidados', 'Cuidados'], ['visitas', 'Visitas'], ['pagamentos', 'Pagamentos'], ['patinhas', '🐾 Patinhas'], ['acesso', 'Acesso e senha']];
+  const ABAS = [['pets', 'Pets'], ['dados', 'Dados'], ['cuidados', 'Cuidados'], ['visitas', 'Visitas'], ['pagamentos', '💰 Financeiro'], ['patinhas', '🐾 Patinhas'], ['acesso', 'Acesso e senha']];
   async function ficha(el, id, aba) {
     const d = await P.api('GET', '/admin/clientes/' + id); const c = d.cliente; aba = aba || 'pets';
     $('#titulo').textContent = c.nome;
@@ -133,6 +133,7 @@
     el.onclick = (ev) => { const b = ev.target.closest('[data-visita]'); if (b) P.abrirVisita(b.dataset.visita); };
   }
   function abaPagamentos(el, d, recarregar) {
+    if (P.montarFinCliente) return P.montarFinCliente(el, d.cliente.id, recarregar);   // (v5.8.21) 💰 financeiro completo do cliente
     const l = d.pagamentos; const total = (st) => l.filter((p) => st.includes(p.status)).reduce((s, p) => s + Number(p.valor), 0);
     el.innerHTML = `<div class="kpis" style="margin-bottom:12px"><div class="kpi menta"><b>${P.brl0(total(['pago']))}</b><span>Já pagou</span></div><div class="kpi rosa"><b>${P.brl0(total(['pendente', 'em_analise']))}</b><span>Em aberto</span></div></div>`
       + (l.length ? `<div class="cartao lista" style="padding:4px 12px">${l.map(P.itemPagamento).join('')}</div>` : P.vazio('Nenhum pagamento.')) + `<button class="bt borda cheio" style="margin-top:12px" id="nova-cob">+ Nova cobrança ou recebimento</button>`;

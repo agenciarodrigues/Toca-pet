@@ -186,10 +186,11 @@
     const lista = el.querySelector('#hf-lista'); let itens = []; let proximo = null;
     const card = (v) => { const [st, stN] = ROT_ST[v.status] || [v.status, v.status]; const a = mins(v.horario), z = a + (Number(v.duracao_min) || 60);
       const pets = (v.pets || []).map((p) => (p.especie === 'gato' ? '🐱 ' : '🐶 ') + esc(p.nome)).join(' · ');
-      return `<button class="hf-item st-${st}" data-hf="${v.id}"><span class="hf-capa">${v.capa ? `<img src="${P.img(v.capa)}" alt="" loading="lazy">` : `<i>${((v.pets || [])[0] || {}).especie === 'gato' ? '🐱' : '🐶'}</i>`}${v.midias ? `<em>📷 ${v.midias}</em>` : ''}</span>
+      const podeEd = v.status === 'feita' && !(P.eu && P.eu.papel === 'freelancer');   // (v5.8.21) ✏️ corrigir direto da lista
+      return `<div class="hf-linha">${podeEd ? `<button type="button" class="hf-ed" data-hf-ed="${v.id}" aria-label="Corrigir a entrada e a saída de ${esc(v.cliente)}">✏️ Horário</button>` : ''}<button class="hf-item st-${st}" data-hf="${v.id}"><span class="hf-capa">${v.capa ? `<img src="${P.img(v.capa)}" alt="" loading="lazy">` : `<i>${((v.pets || [])[0] || {}).especie === 'gato' ? '🐱' : '🐶'}</i>`}${v.midias ? `<em>📷 ${v.midias}</em>` : ''}</span>
         <span class="hf-meio"><b>${esc(v.cliente)}</b>${pets ? `<small>${pets}</small>` : ''}<small>${hh(a)}–${hh(z)}${adm && v.cuidador ? ' · ' + esc(nome1(v.cuidador)) + (v.cuidador2 ? ' + ' + esc(nome1(v.cuidador2)) : '') : ''}</small>
           ${v.entrada || v.saida ? `<small>🟢 ${v.entrada || '—'} · 🔴 ${v.saida || '—'}${v.ponto_ajustado ? ' · <em>acertado</em>' : ''}</small>` : ''}${v.recado ? `<small class="hf-rec">“${esc(String(v.recado).slice(0, 90))}${String(v.recado).length > 90 ? '…' : ''}”</small>` : ''}</span>
-        <span class="me-st">${stN}</span></button>`; };
+        <span class="me-st">${stN}</span></button></div>`; };
     const desenhar = () => { if (!itens.length) { lista.innerHTML = `<div class="me-vazio"><b>${hBusca ? 'Nada encontrado.' : 'Nenhuma escala concluída ainda.'}</b><p>${hBusca ? 'Tente outro nome.' : 'Quando uma visita termina (ponto de saída), ela vem para cá.'}</p></div>`; return; }
       const g = {}; itens.forEach((v) => (g[v.data] = g[v.data] || []).push(v));
       lista.innerHTML = Object.keys(g).sort().reverse().map((d) => `<section class="hf-dia"><h3>${diaTitulo(d)} <small>${g[d].length}</small></h3>${g[d].map(card).join('')}</section>`).join('') + (proximo ? '<button class="bt claro cheio" id="hf-mais">Ver mais antigas</button>' : ''); };
@@ -200,6 +201,7 @@
     el.onclick = (ev) => { const t = ev.target.closest('button'); if (!t) return;
       if (t.dataset.hq !== undefined) { hQuem = t.dataset.hq; return P.telas.feitas(el); }
       if (t.id === 'hf-mais') return carregar(proximo).catch((x) => P.toast(x.message));
+      if (t.dataset.hfEd) { const v = itens.find((x) => String(x.id) === t.dataset.hfEd); if (v) P.corrigirPonto(v, () => { if (el.isConnected) carregar().catch(() => {}); }); return; }
       if (t.dataset.hf) abrirFeita(Number(t.dataset.hf)).catch((x) => P.toast(x.message)); };
   };
   P.telas.feitas.titulo = 'Escalas feitas';
@@ -226,17 +228,19 @@
   // (v5.8.20) ⏱️ CORRIGIR O PONTO (chegada e saída) — Administrador, TuTu e CARINA
   // ====================================================================
   P.corrigirPonto = function (v, depois) {
-    const en = horaSP(v.checkin_em), sa = horaSP(v.checkout_em);
-    const f = P.folha('⏱️ Corrigir o horário', `<form class="grade" id="cp-f">
+    const en = horaSP(v.checkin_em) || v.entrada || '', sa = horaSP(v.checkout_em) || v.saida || '';
+    const f = P.folha('⏱️ Corrigir o horário', `<form class="grade cp-form" id="cp-f">
       <p class="sub" style="margin:0">${esc(v.cliente || '')} · ${P.dataBR(v.data)} · marcado às ${esc(hm(v.horario))}</p>
-      <div class="grade g2"><label class="campo"><span>Chegou às</span><input type="time" id="cp-en" value="${en}" required></label><label class="campo"><span>Saiu às</span><input type="time" id="cp-sa" value="${sa}"></label></div>
-      <label class="campo"><span>Por que está corrigindo?</span><select id="cp-mot"><option>bateu o ponto na hora errada</option><option>sem internet no local</option><option>celular sem bateria</option><option>esqueceu de bater o ponto</option><option>o app não abriu</option><option>outro motivo</option></select></label>
-      <small class="sub">Deixe "Saiu às" vazio se ainda está na casa. Fica marcado como "corrigido" na folha de ponto${ehAdmin() ? '' : ' e o Administrador recebe o aviso'}.</small>
-      <div class="msg" id="cp-msg"></div><button class="bt laranja cheio">Salvar o horário</button></form>`, { aoFechar: depois });
+      <div class="grade g2"><label class="campo"><span>🟢 Chegou às</span><input type="time" id="cp-en" value="${en}" required></label><label class="campo"><span>🔴 Saiu às</span><input type="time" id="cp-sa" value="${sa}"></label></div>
+      <label class="campo"><span>Anotação <small>(opcional · só o Administrador vê, o cliente não vê)</small></span><input type="text" id="cp-mot" maxlength="120" placeholder="Ex.: bati o ponto na hora errada"></label>
+      <div class="msg" id="cp-msg"></div><button class="bt laranja cheio">Salvar o horário</button>
+      <small class="sub">Deixe "Saiu às" vazio se ainda está na casa. O cliente vê só o horário certo, sem a anotação.</small></form>`, { aoFechar: depois });
     f.querySelector('#cp-f').onsubmit = async (ev) => { ev.preventDefault(); const m = f.querySelector('#cp-msg'); m.className = 'msg'; m.textContent = 'Salvando…';
       try { await P.api('PUT', `/admin/escala/visitas/${v.id}/ponto`, { entrada: f.querySelector('#cp-en').value, saida: f.querySelector('#cp-sa').value, motivo: f.querySelector('#cp-mot').value });
-        P.toast('✅ Horário corrigido'); f.fechar(); } catch (e) { m.className = 'msg erro'; m.textContent = e.message; } };
+        P.toast('✅ Horário corrigido'); f.fechar(); }
+      catch (e) { m.className = 'msg erro'; m.textContent = /endereço não encontrado/i.test(e.message) ? 'O servidor ainda está terminando de atualizar. Espere 2 a 3 minutos e toque em Salvar de novo.' : e.message; } };
   };
+
 
   // ====================================================================
   // (v5.8.20) 📅 AGENDA COMPLETA de um cuidado: cada dia, horário, quem vai, chegada e saída — toque para ajustar

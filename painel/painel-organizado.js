@@ -1,0 +1,252 @@
+// (v5.8.21) 🗂️ PAINEL ORGANIZADO
+//  💰 Financeiro em 3 abas: 👥 Por cliente (foto + bolinha 🔴🟡🔵🟢, um toque abre o financeiro DELE) · 📊 Painel geral · 🧾 Cobranças
+//  💰 Ficha do cliente › Financeiro: contratado, pago, em aberto, atrasado, cobranças separadas e os cuidados
+//  👥 Equipe no mês (TuTu e CARINA): quantas escalas fizeram, horas, clientes e dias — sem valores de diária
+//  ✏️ Folha de ponto: corrigir a entrada e a saída na própria linha
+//  🔴🟢 a bolinha da conta também na lista de clientes
+(function () {
+  const P = window.P; if (!P) return;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const ehAdmin = () => !!(P.eu && P.eu.papel === 'dono' && !P.eu.perfil_restrito && !(P.perfilId && P.perfilId()));
+  const SIT = { devendo: ['🔴', 'Devendo', 'vermelho'], conferir: ['🔵', 'Comprovante para conferir', 'azul'], aberto: ['🟡', 'Em aberto (no prazo)', 'amarelo'], em_dia: ['🟢', 'Em dia', 'verde'] };
+  const dBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
+  const dCurta = (d) => dBR(d).slice(0, 5);
+  const duracao = (m) => { m = Math.round(Number(m) || 0); const h = Math.floor(m / 60), r = m % 60; return h ? `${h}h${r ? String(r).padStart(2, '0') : ''}` : `${r} min`; };
+  const MES_N = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+  // ------------------------------------------------ cache da situação dos clientes (para as bolinhas)
+  let sitCache = null, sitEm = 0;
+  async function situacoes(forcar) {
+    if (!ehAdmin()) return null;
+    if (!forcar && sitCache && Date.now() - sitEm < 30000) return sitCache;
+    try { sitCache = await P.api('GET', '/admin/financeiro/clientes'); sitEm = Date.now(); } catch (e) { return null; }
+    return sitCache;
+  }
+  P.invalidarFinanceiro = () => { sitEm = 0; };
+
+  // ================================================================== 💰 FINANCEIRO
+  const finOrig = P.telas.financeiro;
+  let abaF = 'clientes', filtroSit = '', buscaF = '';
+  const ABAS_F = [['clientes', '👥 Por cliente'], ['painel', '📊 Painel geral'], ['cobrancas', '🧾 Cobranças']];
+  const barraAbas = () => `<div class="abas fin-abas" role="tablist">${ABAS_F.map(([k, n]) => `<button role="tab" data-fa="${k}" aria-selected="${k === abaF}">${n}</button>`).join('')}</div>`;
+
+  P.telas.financeiro = async function (el) {
+    if (!ehAdmin()) { el.innerHTML = P.vazio('O financeiro fica no perfil Administrador.'); return; }
+    if (abaF === 'cobrancas' && finOrig) {
+      await finOrig.call(this, el); if (!el.isConnected) return;
+      const t = el.querySelector('.titulo-tela'); if (t) t.insertAdjacentHTML('afterend', barraAbas());
+      const o = el.onclick; el.onclick = (ev) => { const b = ev.target.closest('[data-fa]'); if (b) { abaF = b.dataset.fa; return P.telas.financeiro(el); } if (o) o(ev); };
+      return;
+    }
+    el.innerHTML = `<div class="titulo-tela"><h2>Financeiro</h2><button class="bt peq laranja" id="nova-cob">+ Cobrança</button></div>${barraAbas()}<div id="fin-corpo">${P.carregando()}</div>`;
+    const corpo = el.querySelector('#fin-corpo');
+    el.onclick = (ev) => {
+      const b = ev.target.closest('[data-fa]'); if (b) { abaF = b.dataset.fa; return P.telas.financeiro(el); }
+      if (ev.target.closest('#nova-cob')) return P.novaCobranca(null, () => { P.invalidarFinanceiro(); P.telas.financeiro(el); });
+      const c = ev.target.closest('[data-fc]'); if (c) return P.financeiroCliente(Number(c.dataset.fc), () => { P.invalidarFinanceiro(); if (el.isConnected) P.telas.financeiro(el); });
+      const s = ev.target.closest('[data-sit]'); if (s) { filtroSit = filtroSit === s.dataset.sit ? '' : s.dataset.sit; return desenharClientes(corpo); }
+      const ir = ev.target.closest('[data-ir-aba]'); if (ir) { ev.preventDefault(); abaF = ir.dataset.irAba; filtroSit = ir.dataset.filtro || ''; return P.telas.financeiro(el); }
+    };
+    try { if (abaF === 'painel') await painelGeral(corpo); else { await situacoes(true); desenharClientes(corpo); } }
+    catch (e) { corpo.innerHTML = `<p class="msg erro">${esc(e.message)}</p>`; }
+  };
+  P.telas.financeiro.titulo = (finOrig && finOrig.titulo) || 'Financeiro';
+
+  function desenharClientes(corpo) {
+    const r = sitCache || { clientes: [], contagem: {} }; const k = r.contagem || {};
+    const q = buscaF.toLowerCase();
+    const l = r.clientes.filter((c) => (!filtroSit || c.situacao === filtroSit) && (!q || String(c.nome).toLowerCase().includes(q) || String(c.telefone || '').includes(q)));
+    const linha = (c) => { const [ic, nm, cor] = SIT[c.situacao];
+      const det = c.situacao === 'devendo' ? `Deve <b>${P.brl(c.atrasado)}</b> atrasado${c.aberto > c.atrasado ? ` · ${P.brl(c.aberto)} em aberto` : ''}`
+        : c.situacao === 'conferir' ? `Mandou comprovante · ${P.brl(c.aberto)} para conferir`
+        : c.situacao === 'aberto' ? `${P.brl(c.aberto)} em aberto${c.prox_venc ? ' · vence ' + dCurta(c.prox_venc) : ''}`
+        : `Em dia · já pagou ${P.brl0(c.pago)}`;
+      return `<button type="button" class="fc-card sit-${cor}" data-fc="${c.id}" aria-label="${esc(c.nome)}: ${nm}"><span class="fc-ava">${P.ava(c.nome, c.foto)}<i class="fc-bol" title="${nm}"></i></span><span class="fc-txt"><b>${esc(c.nome)}</b><small>${det}</small></span><span class="fc-seta" aria-hidden="true">›</span></button>`; };
+    corpo.innerHTML = `<div class="fc-filtros">${Object.entries(SIT).map(([s, [ic, nm]]) => `<button type="button" class="fc-filtro ${filtroSit === s ? 'on' : ''}" data-sit="${s}" aria-pressed="${filtroSit === s}"><i>${ic}</i><b>${k[s] || 0}</b><small>${nm}</small></button>`).join('')}</div>
+      <div class="busca" style="margin:10px 0">${P.ICO.lupa}<input type="search" id="fc-busca" placeholder="Procurar cliente pelo nome ou telefone" value="${esc(buscaF)}"></div>
+      ${l.length ? `<div class="fc-lista">${l.map(linha).join('')}</div>` : P.vazio(filtroSit ? 'Nenhum cliente nesta situação. 🎉' : 'Os clientes com cobrança aparecem aqui.')}
+      <p class="sub" style="margin-top:10px">🔴 tem cobrança vencida · 🔵 mandou comprovante para você conferir · 🟡 tem cobrança em aberto, ainda no prazo · 🟢 tudo pago. Toque no cliente para ver tudo dele.</p>`;
+    const bi = corpo.querySelector('#fc-busca'); let tm = null;
+    bi.oninput = () => { buscaF = bi.value.trim(); clearTimeout(tm); tm = setTimeout(() => { const pos = bi.selectionStart; desenharClientes(corpo); const n = corpo.querySelector('#fc-busca'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ok */ } } }, 250); };
+  }
+
+  async function painelGeral(corpo) {
+    const [d, eq] = await Promise.all([P.api('GET', '/admin/financeiro/painel'), P.api('GET', '/admin/equipe/mes').catch(() => null)]);
+    const max = Math.max(1, ...d.meses.map((m) => Math.max(m.recebido, m.a_receber)));
+    const W = 340, H = 170, base = 140, bw = 18, passo = W / d.meses.length;
+    const barras = d.meses.map((m, i) => { const x = i * passo + passo / 2; const h1 = (m.recebido / max) * 110, h2 = (m.a_receber / max) * 110; const [a, mm] = m.mes.split('-');
+      return `<g><title>${MES_N[Number(mm) - 1]}/${a}: recebido ${P.brl(m.recebido)} · a receber ${P.brl(m.a_receber)}</title>
+        <rect x="${x - bw - 1}" y="${base - h1}" width="${bw}" height="${Math.max(h1, 1)}" rx="4" fill="#3FA266"></rect><rect x="${x + 1}" y="${base - h2}" width="${bw}" height="${Math.max(h2, 1)}" rx="4" fill="#E8A33D"></rect>
+        <text x="${x}" y="${base + 16}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".75">${MES_N[Number(mm) - 1]}</text></g>`; }).join('');
+    const kpi = (cls, v, t, extra) => `<div class="kpi ${cls}"><b>${v}</b><span>${t}</span>${extra ? `<small class="sub">${extra}</small>` : ''}</div>`;
+    corpo.innerHTML = `<div class="kpis fin-kpis">
+        ${kpi('menta', P.brl0(d.recebido_mes), 'Faturado neste mês', `${d.pagos_mes} pagamento${d.pagos_mes === 1 ? '' : 's'} · ${d.pagantes_mes} cliente${d.pagantes_mes === 1 ? '' : 's'}`)}
+        ${kpi('mel', P.brl0(d.a_receber), 'A receber (em aberto)', d.vence_mes ? P.brl0(d.vence_mes) + ' vence neste mês' : '')}
+        ${kpi('rosa', P.brl0(d.atrasado), 'Atrasado (vencido)', d.atrasado ? '<a href="#" data-ir-aba="clientes" data-filtro="devendo">ver quem deve ›</a>' : 'ninguém atrasado 🎉')}
+        ${kpi('', P.brl0(d.recebido_ano), 'Faturado no ano', d.ticket_medio ? 'ticket médio ' + P.brl0(d.ticket_medio) : '')}
+        ${d.conferir ? kpi('azul', P.brl0(d.conferir), 'Comprovantes para conferir', '<a href="#" data-ir-aba="clientes" data-filtro="conferir">conferir ›</a>') : ''}</div>
+      <div class="cartao" style="margin-top:12px"><h3 style="margin:0 0 6px">Últimos 6 meses</h3>
+        <div class="fin-leg"><span><i style="background:#3FA266"></i>Recebido</span><span><i style="background:#E8A33D"></i>A receber</span></div>
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Recebido e a receber por mês" style="width:100%;max-width:560px;height:auto;display:block;margin:0 auto;color:var(--tinta)"><line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="currentColor" opacity=".15"></line>${barras}</svg>
+        <details class="fin-tabela"><summary>Ver em tabela</summary><table><thead><tr><th>Mês</th><th>Recebido</th><th>A receber</th></tr></thead><tbody>${d.meses.map((m) => `<tr><td>${MES_N[Number(m.mes.slice(5)) - 1]}/${m.mes.slice(0, 4)}</td><td>${P.brl(m.recebido)}</td><td>${P.brl(m.a_receber)}</td></tr>`).join('')}</tbody></table></details></div>
+      <div class="cartao" style="margin-top:12px"><h3 style="margin:0 0 8px">Quem está devendo</h3>${d.devedores.length ? `<div class="fc-lista">${d.devedores.map((c) => { const [ic, nm, cor] = SIT[c.situacao];
+          return `<button type="button" class="fc-card sit-${cor}" data-fc="${c.id}"><span class="fc-ava">${P.ava(c.nome, c.foto)}<i class="fc-bol"></i></span><span class="fc-txt"><b>${esc(c.nome)}</b><small>${c.atrasado ? `<b>${P.brl(c.atrasado)}</b> atrasado · ` : ''}${P.brl(c.aberto)} em aberto</small></span><span class="fc-seta">›</span></button>`; }).join('')}</div>` : '<p class="sub">Ninguém devendo. 🎉</p>'}</div>
+      ${d.formas.length ? `<div class="cartao" style="margin-top:12px"><h3 style="margin:0 0 8px">Como pagaram neste mês</h3><div class="chips">${d.formas.map((f) => `<span class="etq">${esc({ pix: 'Pix', ted: 'Transferência', dinheiro: 'Dinheiro' }[f.forma] || f.forma)}: ${P.brl(f.total)}</span>`).join('')}</div></div>` : ''}
+      ${eq && eq.equipe.length ? `<div class="cartao" style="margin-top:12px"><h3 style="margin:0 0 8px">👥 Escalas da equipe neste mês</h3>${cardsEquipe(eq.equipe)}<a class="bt peq claro" href="#/ponto" style="margin-top:8px">Abrir a folha de ponto</a></div>` : ''}`;
+  }
+
+  // ------------------------------------------------ 💰 o financeiro de UM cliente
+  P.montarFinCliente = async function (box, id, depois) {
+    box.innerHTML = P.carregando();
+    let d; try { d = await P.api('GET', '/admin/financeiro/clientes/' + id); } catch (e) { box.innerHTML = `<p class="msg erro">${esc(e.message)}</p>`; return; }
+    const c = d.cliente; const [ic, nm, cor] = SIT[c.situacao] || SIT.em_dia;
+    const grupos = [['⚠️ Atrasadas', d.pagamentos.filter((p) => p.atrasado)], ['🔎 Para conferir', d.pagamentos.filter((p) => p.status === 'em_analise')],
+      ['⏳ Em aberto (no prazo)', d.pagamentos.filter((p) => p.status === 'pendente' && !p.atrasado)], ['✅ Pagas', d.pagamentos.filter((p) => p.status === 'pago')], ['✖️ Canceladas', d.pagamentos.filter((p) => p.status === 'cancelado')]].filter((g) => g[1].length);
+    const pct = c.total ? Math.round((c.pago / c.total) * 100) : 100;
+    const msgZap = c.aberto ? `Olá, ${String(c.nome).split(' ')[0]}! Tudo bem? Passando para lembrar ${c.atrasado ? `do valor em aberto de ${P.brl(c.atrasado)} (vencido)` : `do valor de ${P.brl(c.aberto)}${c.prox_venc ? ' com vencimento em ' + dBR(c.prox_venc) : ''}`}. Você paga pelo Pix no site, em Pagamentos. Qualquer dúvida, é só chamar. 🐾` : '';
+    box.innerHTML = `<div class="fcd">
+      <div class="fcd-topo sit-${cor}"><span class="fc-ava grande">${P.ava(c.nome, c.foto)}<i class="fc-bol"></i></span><div><b class="fcd-nome">${esc(c.nome)}</b><span class="fcd-sit">${ic} ${nm}</span>${c.prox_venc ? `<small class="sub">Próximo vencimento: ${dBR(c.prox_venc)}</small>` : ''}</div></div>
+      <div class="kpis fin-kpis"><div class="kpi"><b>${P.brl0(c.total)}</b><span>Total cobrado</span></div><div class="kpi menta"><b>${P.brl0(c.pago)}</b><span>Já pagou</span></div>
+        <div class="kpi mel"><b>${P.brl0(c.aberto)}</b><span>Em aberto</span></div><div class="kpi rosa"><b>${P.brl0(c.atrasado)}</b><span>Atrasado</span></div></div>
+      <div class="fcd-prog" role="img" aria-label="${pct}% pago"><i style="width:${pct}%"></i></div><small class="sub">${pct}% do total já foi pago</small>
+      <div class="linha-bts" style="margin:12px 0">${msgZap && c.telefone ? `<a class="bt peq verde" href="${P.zap(c.telefone, msgZap)}" target="_blank" rel="noopener">💬 Cobrar no WhatsApp</a>` : ''}<button type="button" class="bt peq laranja" data-fcd-nova>+ Cobrança</button><a class="bt peq claro" href="#/clientes/${c.id}/cuidados">🐾 Ficha do cliente</a></div>
+      ${grupos.length ? grupos.map(([t, l]) => `<h4 class="fcd-g">${t} <small>${l.length} · ${P.brl(l.reduce((s, p) => s + Number(p.valor), 0))}</small></h4><div class="cartao lista" style="padding:4px 12px">${l.map((p) => P.itemPagamento(p)).join('')}</div>`).join('') : P.vazio('Nenhuma cobrança ainda.')}
+      ${d.contratos.length ? `<h4 class="fcd-g">🗓️ Cuidados <small>${d.contratos.length}</small></h4><div class="fcd-cts">${d.contratos.map((k) => `<a class="fcd-ct" href="#/clientes/${c.id}/cuidados"><span><b>${esc(k.plano)}</b><small>#${k.id} · desde ${dBR(k.inicio)} · ${k.feitas}/${k.total_visitas} visitas · ${esc((P.ST_CT || {})[k.status] || k.status)}</small></span><span class="fcd-ct-v"><b>${P.brl(k.valor_total)}</b><small>${k.aberto ? `falta ${P.brl(k.aberto)}` : k.pago ? 'pago ✓' : ''}</small></span></a>`).join('')}</div>` : ''}</div>`;
+    box.onclick = (ev) => {
+      const b = ev.target.closest('[data-pag]'); if (b) { const p = d.pagamentos.find((x) => String(x.id) === b.dataset.pag); if (p) P.abrirPagamento(p, c, () => { P.invalidarFinanceiro(); P.montarFinCliente(box, id, depois); }); return; }
+      if (ev.target.closest('[data-fcd-nova]')) P.novaCobranca(c, () => { P.invalidarFinanceiro(); P.montarFinCliente(box, id, depois); });
+    };
+  };
+  P.financeiroCliente = function (id, depois) {
+    const f = P.folha('💰 Financeiro do cliente', '<div id="fcd-box"></div>', { aoFechar: depois });
+    P.montarFinCliente(f.querySelector('#fcd-box'), id);
+    f.addEventListener('click', (ev) => { if (ev.target.closest('a[href^="#/clientes/"]')) { const h = ev.target.closest('a').getAttribute('href'); ev.preventDefault(); f.fechar(); setTimeout(() => { location.hash = h; }, 300); } });
+  };
+
+  // ================================================================== 👥 EQUIPE NO MÊS (escalas, sem valores)
+  function cardsEquipe(l) {
+    return `<div class="eqm">${l.map((e) => { const dif = e.feitas - ((e.mes_passado || {}).feitas || 0);
+      return `<div class="eqm-card" style="--cor:${esc(e.cor || '#F28C38')}"><div class="eqm-topo">${P.ava(e.nome, e.foto, 'peq')}<b>${esc(e.nome)}</b><small>${e.especialidade === 'gatos' ? '🐱 gatos' : e.especialidade === 'caes' ? '🐶 cães' : '🐶🐱 cães e gatos'}</small></div>
+        <div class="eqm-num"><b>${e.feitas}</b><span>escala${e.feitas === 1 ? '' : 's'} feita${e.feitas === 1 ? '' : 's'}</span>${(e.mes_passado || {}).feitas || e.feitas ? `<em class="${dif >= 0 ? 'sobe' : 'desce'}">${dif >= 0 ? '▲' : '▼'} ${Math.abs(dif)} vs mês passado</em>` : ''}</div>
+        <div class="eqm-dados"><span><b>${duracao(e.minutos)}</b>no ponto</span><span><b>${e.clientes}</b>cliente${e.clientes === 1 ? '' : 's'}</span><span><b>${e.dias}</b>dia${e.dias === 1 ? '' : 's'}</span><span><b>${e.marcadas}</b>ainda marcada${e.marcadas === 1 ? '' : 's'}</span>${e.dispensadas ? `<span><b>${e.dispensadas}</b>dispensada${e.dispensadas === 1 ? '' : 's'}</span>` : ''}${e.corrigidos ? `<span><b>${e.corrigidos}</b>ponto corrigido</span>` : ''}</div></div>`; }).join('')}</div>`;
+  }
+  P.equipeMesCard = async function (el, mes) {
+    if (P.eu && P.eu.papel === 'freelancer') return;
+    const t = el.querySelector('.titulo-tela'); if (!t) return;
+    const box = document.createElement('div'); box.className = 'cartao eqm-box'; box.innerHTML = '<p class="sub" style="margin:0">Contando as escalas do mês…</p>'; t.after(box);
+    try { const r = await P.api('GET', '/admin/equipe/mes?mes=' + mes); if (!box.isConnected) return;
+      if (!r.equipe.length) { box.remove(); return; }
+      box.innerHTML = `<h3 style="margin:0 0 8px">${ehAdmin() ? '👥 Escalas da equipe no mês' : '🗓️ O meu mês'}</h3>${cardsEquipe(r.equipe)}<small class="sub">Conta as escalas do mês (não mostra valores). Corrija a entrada ou a saída tocando em ✏️ na linha da folha.</small>`;
+    } catch (e) { box.remove(); }
+  };
+
+  // (o "Mais" já vem separado por assunto desde a v5.6: não mexe)
+
+  // ================================================================== 🔴🟢 bolinha da conta na lista de clientes
+  const cliOrig = P.telas.clientes;
+  if (cliOrig) {
+    P.telas.clientes = async function (el, partes) {
+      const r = await cliOrig.apply(this, arguments); if (!el.isConnected || (partes && partes[0]) || !ehAdmin()) return r;
+      const res = el.querySelector('#res'); if (!res) return r;
+      const pintar = async () => { const s = await situacoes(); if (!s || !res.isConnected) return; const por = {}; s.clientes.forEach((c) => { por[c.id] = c; });
+        res.querySelectorAll('[data-cli]').forEach((b) => { if (b.querySelector('.fc-bol-cli')) return; const c = por[b.dataset.cli]; const sit = c ? c.situacao : 'em_dia'; const [ic, nm, cor] = SIT[sit];
+          const alvo = b.querySelector('.ava') || b; const i = document.createElement('i'); i.className = 'fc-bol-cli sit-' + cor; i.title = 'Conta: ' + nm; i.setAttribute('aria-label', 'Conta: ' + nm);
+          if (alvo.parentElement) { alvo.parentElement.style.position = alvo.parentElement.style.position || 'relative'; alvo.insertAdjacentElement('afterend', i); } }); };
+      pintar(); new MutationObserver(() => pintar()).observe(res, { childList: true });
+      return r;
+    };
+    P.telas.clientes.titulo = cliOrig.titulo;
+  }
+
+  // ================================================================== 🔄 servidor ainda atualizando?
+  //  O painel (Cloudflare) atualiza em 1 minuto; o servidor (Render) leva 3 a 5. Enquanto isso, um aviso claro em vez de "Endereço não encontrado".
+  const BUILD = '5.8.21';
+  async function conferirServidor(tent) {
+    try { const base = P.api_base ? P.api_base() : ''; const r = await fetch(base.replace(/\/$/, '') + '/versao-sistema', { cache: 'no-store' }); const j = r.ok ? await r.json() : null;
+      const ok = j && String(j.build || '') >= BUILD; let b = document.getElementById('aviso-servidor');
+      if (ok) { if (b) { b.remove(); P.toast && P.toast('✅ Servidor atualizado. Pode usar tudo.'); } return; }
+      if (!b) { b = document.createElement('div'); b.id = 'aviso-servidor'; b.setAttribute('role', 'status'); b.innerHTML = '⏳ <b>O servidor está terminando de atualizar</b> (leva de 3 a 5 minutos depois do envio). Algumas funções novas ainda dão erro: espere um pouquinho.'; document.body.appendChild(b); }
+      if ((tent || 0) < 40) setTimeout(() => conferirServidor((tent || 0) + 1), 30000);
+    } catch (e) { /* sem internet: o painel já avisa */ }
+  }
+  setTimeout(() => conferirServidor(0), 4000);
+
+  // ================================================================== 👤 MINHA CONTA do TuTu e da CARINA (perfis de trabalho)
+  //  Cada um com a sua conta: disponibilidade (folgas), o meu mês, corrigir horários, avisos, tema. O Administrador cuida do resto.
+  const ehPerfil = () => !!(P.eu && P.eu.perfil_restrito);
+  const mfOrig = P.modoFreela;
+  if (mfOrig) P.modoFreela = function () {
+    const r = mfOrig.apply(this, arguments);
+    if (ehPerfil()) {
+      if (!P.MENU.some((m) => m.k === 'disponibilidade')) { const i = P.MENU.findIndex((m) => m.k === 'ponto'); P.MENU.splice(i >= 0 ? i + 1 : P.MENU.length, 0, { k: 'disponibilidade', n: 'Minha disponibilidade', i: 'agenda', cor: '#FFE9B3' }); }
+      const cfgOrig = P.telas.config;
+      P.telas.config = async function (el) { await cfgOrig.apply(this, arguments); if (!el.isConnected) return; contaPerfil(el); };
+      P.telas.config.titulo = 'Minha conta';
+    }
+    return r;
+  };
+  async function contaPerfil(el) {
+    const ref = el.querySelector('.cartao'); if (!ref) return;
+    const nome = String(P.eu.nome || '').split(' ')[0]; const esp = P.eu.especialidade === 'gatos' ? '🐱 cuida de gatos' : P.eu.especialidade === 'caes' ? '🐶 cuida de cães' : '🐶🐱 cuida de cães e gatos';
+    ref.innerHTML = `<div class="mc-topo">${P.ava(P.eu.nome, P.eu.foto)}<div><b>${esc(P.eu.nome)}</b><small>${esp}</small></div></div>
+      <p class="sub" style="margin:8px 0 0">Esta é a sua conta de trabalho, ${esc(nome)}: escalas, ponto, diário e fotos. Preços, equipe, clientes e financeiro ficam no perfil Administrador (botão lá embaixo).</p>`;
+    const sec = document.createElement('div'); sec.className = 'mc-secoes';
+    sec.innerHTML = `<div class="mc-atalhos">
+        <a class="mc-at" href="#/disponibilidade"><i>🗓️</i><b>Minha disponibilidade</b><small>Fechar e abrir os meus dias e horários</small></a>
+        <a class="mc-at" href="#/feitas"><i>✏️</i><b>Corrigir meus horários</b><small>Entrada e saída das escalas</small></a>
+        <a class="mc-at" href="#/ponto"><i>🧾</i><b>Folha de ponto</b><small>Tudo do mês, com ✏️ em cada linha</small></a>
+        <a class="mc-at" href="#/visitas"><i>📋</i><b>Minha escala</b><small>Hoje e todos os próximos dias</small></a></div>
+      <div class="cartao" id="mc-mes"><div class="titulo-tela" style="margin:0"></div></div>
+      <div class="cartao grade"><h3 style="margin:0">⚙️ Preferências deste aparelho</h3>
+        <label class="interruptor"><span><b>🔔 Avisos neste aparelho</b><br><small class="sub">Escala nova, mudança de horário e lembretes.</small></span><input type="checkbox" class="chave" id="mc-push"></label>
+        <label class="interruptor"><span><b>🌙 Tema escuro</b></span><input type="checkbox" class="chave" id="mc-tema" ${P.temaEscuro && P.temaEscuro() ? 'checked' : ''}></label>
+        <div class="msg" id="mc-msg"></div></div>`;
+    ref.after(sec);
+    if (P.equipeMesCard) P.equipeMesCard(sec.querySelector('#mc-mes'), P.hoje().slice(0, 7)).then(() => { const c = sec.querySelector('#mc-mes'); const box = c.querySelector('.eqm-box'); if (box) { c.replaceWith(box); } else c.remove(); });
+    const ps = sec.querySelector('#mc-push');
+    if (P.pushPossivel && P.pushPossivel()) { P.pushEstado().then((on) => { ps.checked = !!on; }); ps.onchange = async () => { const m = sec.querySelector('#mc-msg'); if (!ps.checked) { m.className = 'msg'; m.textContent = 'Para desligar, use as configurações do navegador (cadeado ao lado do endereço).'; ps.checked = true; return; }
+      try { await P.ligarPushAparelho(); m.className = 'msg ok'; m.textContent = 'Avisos ligados neste aparelho ✅'; } catch (e) { ps.checked = false; m.className = 'msg erro'; m.textContent = e.message; } }; }
+    else { ps.disabled = true; ps.closest('.interruptor').querySelector('small').textContent = 'Neste aparelho os avisos chegam pelo app instalado.'; }
+    const tm = sec.querySelector('#mc-tema'); tm.onchange = () => P.mudarTema && P.mudarTema(tm.checked);
+  }
+
+  // ------------------------------------------------ 🗓️ MINHA DISPONIBILIDADE (cada um a sua agenda)
+  let dispMes = null;
+  P.telas.disponibilidade = async function (el) {
+    const hoje = P.hoje(); dispMes = dispMes || hoje.slice(0, 8) + '01';
+    const d1 = new Date(dispMes + 'T12:00:00Z'); const ini = P.somaDias(dispMes, -d1.getUTCDay()); const mesNum = d1.getUTCMonth();
+    const mes = await P.api('GET', `/admin/escala/mes?de=${ini}`); if (!el.isConnected) return;
+    const nomeMes = d1.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    el.innerHTML = `<div class="titulo-tela"><h2>Minha disponibilidade</h2></div>
+      <p class="sub" style="margin:-4px 0 12px">Toque num dia para fechar (folga, compromisso) ou abrir de novo. O site mostra aos clientes só os horários em que você está livre. A agenda do outro não muda.</p>
+      <div class="cartao cal-esc"><div class="cal-topo"><button class="bt peq claro" data-dm="-1" aria-label="Mês anterior">‹</button><b>${esc(nomeMes)}</b><button class="bt peq claro" data-dm="1" aria-label="Próximo mês">›</button></div>
+        <div class="cal-sem">${P.DSEM.map((x) => `<span>${x}</span>`).join('')}</div>
+        <div class="cal-grade">${mes.map((d) => { const m = new Date(d.data + 'T12:00:00Z').getUTCMonth(); const st = !d.trabalha ? 'folga' : d.fechado ? 'fechado' : '';
+          return `<button type="button" data-dd="${d.data}" class="${st} ${m !== mesNum ? 'fora' : ''} ${d.data === hoje ? 'hoje' : ''} ${d.data < hoje ? 'passou' : ''}" ${d.data < hoje ? 'disabled' : ''} aria-label="${P.dataBR(d.data)}${d.fechado ? ', fechado' : ''}${d.visitas ? ', ' + d.visitas + ' escala(s)' : ''}"><b>${Number(d.data.slice(8))}</b><span>${d.visitas ? '<i class="pt v"></i>' : ''}${d.horas_fechadas ? '<i class="pt f"></i>' : ''}</span></button>`; }).join('')}</div>
+        <div class="legenda"><span><i class="pt v"></i>tenho escala</span><span><i class="pt f"></i>horário fechado</span><span><i class="lg-f"></i>dia fechado</span></div></div>`;
+    el.onclick = async (ev) => {
+      const m = ev.target.closest('[data-dm]'); if (m) { const x = new Date(dispMes + 'T12:00:00Z'); x.setUTCMonth(x.getUTCMonth() + Number(m.dataset.dm)); dispMes = x.toISOString().slice(0, 8) + '01'; return P.telas.disponibilidade(el); }
+      const b = ev.target.closest('[data-dd]'); if (!b) return; abrirDia(b.dataset.dd, () => { if (el.isConnected) P.telas.disponibilidade(el); });
+    };
+  };
+  P.telas.disponibilidade.titulo = 'Minha disponibilidade';
+  async function abrirDia(data, depois) {
+    const d = await P.api('GET', '/admin/escala/dia?data=' + data);
+    const fech = d.fatias.filter((f) => f.estado === 'fechado' && !f.dia_todo); const vis = d.fatias.filter((f) => f.estado === 'visita' || f.estado === 'pedido');
+    const f = P.folha(new Date(data + 'T12:00:00Z').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }), `<div class="grade">
+      ${vis.length ? `<div class="cartao"><b>Neste dia você tem</b>${[...new Set(vis.map((x) => x.cliente))].map((c) => `<p style="margin:4px 0">🐾 ${esc(c || 'cliente')}</p>`).join('')}<small class="sub">As escalas marcadas continuam. Para trocar, fale com o Administrador.</small></div>` : ''}
+      ${d.dia_fechado ? '<p><b>🔒 Dia fechado.</b> Os clientes não veem horários seus neste dia.</p><button class="bt verde cheio" data-ac="abrir-dia">🔓 Abrir o dia</button>'
+        : `<label class="campo"><span>Motivo (só a equipe vê)</span><input type="text" id="dd-mot" maxlength="80" placeholder="Ex.: folga, médico"></label><button class="bt perigo cheio" data-ac="fechar-dia">🔒 Fechar o dia todo</button>
+        <div class="grade g2"><label class="campo"><span>Fechar só das</span><input type="time" id="dd-de" value="09:00"></label><label class="campo"><span>até</span><input type="time" id="dd-ate" value="12:00"></label></div><button class="bt claro cheio" data-ac="fechar-horas">🔒 Fechar só esse horário</button>`}
+      ${fech.length ? `<div class="cartao"><b>Horários fechados</b>${[...new Map(fech.map((x) => [x.bloqueio_id, x])).values()].map((x) => `<div class="linha-bts" style="justify-content:space-between;align-items:center;margin-top:6px"><span>${esc(x.hora)}${x.motivo ? ' · ' + esc(x.motivo) : ''}</span><button class="bt peq verde" data-ac="abrir-bl" data-bl="${x.bloqueio_id}">Abrir</button></div>`).join('')}</div>` : ''}
+      <div class="msg" id="dd-msg"></div></div>`, { aoFechar: depois });
+    f.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-ac]'); if (!b) return; const msg = f.querySelector('#dd-msg'); b.disabled = true;
+      try {
+        if (b.dataset.ac === 'fechar-dia') await P.api('POST', '/admin/escala/fechar', { data, dia_todo: true, motivo: (f.querySelector('#dd-mot') || {}).value || '' });
+        if (b.dataset.ac === 'abrir-dia') await P.api('POST', '/admin/escala/abrir', { data, dia_todo: true });
+        if (b.dataset.ac === 'fechar-horas') await P.api('POST', '/admin/escala/fechar', { data, de: f.querySelector('#dd-de').value, ate: f.querySelector('#dd-ate').value, motivo: (f.querySelector('#dd-mot') || {}).value || '' });
+        if (b.dataset.ac === 'abrir-bl') await P.api('POST', '/admin/escala/abrir', { data, bloqueio_id: b.dataset.bl });
+        P.toast('✅ Pronto: o site já mostra assim'); f.fechar();
+      } catch (e) { b.disabled = false; msg.className = 'msg erro'; msg.textContent = e.message; } });
+  }
+})();

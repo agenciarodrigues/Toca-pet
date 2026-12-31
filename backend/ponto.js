@@ -87,7 +87,7 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
     const ag = agoraSP(); const pf = req.query.perfil;
     const hoje = (await db.all(SEL + ` WHERE v.data=? AND v.status NOT IN ('cancelada','falta','dispensada')` + doPerfil(pf), [ag.data, ...valsPerfil(pf)])).map(comJanela).sort((a, b) => a.ini - b.ini);
     const prox = (await db.all(`SELECT v.id, v.data::text AS data, v.horario, v.duracao_min, v.status, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id
-      WHERE v.data BETWEEN ?::date AND ?::date + 7 AND v.status IN ('agendada','em_andamento')` + doPerfil(pf), [ag.data, ag.data, ...valsPerfil(pf)])).map(comJanela);
+      WHERE v.data BETWEEN ?::date AND ?::date + 90 AND v.status IN ('agendada','em_andamento')` + doPerfil(pf) + ' ORDER BY v.data, v.horario LIMIT 400', [ag.data, ag.data, ...valsPerfil(pf)])).map(comJanela);   // (v5.8.21) a escala inteira (90 dias), não só 7
     res.json({ agora: ag, conf: await conf(), hoje, proximas: prox.map((v) => ({ id: v.id, data: v.data, inicio: v.inicio, termino: v.termino, cliente: v.cliente, status: v.status })) });
   }));
   app.post('/api/admin/ponto/:id/entrada', auth, h(async (req, res) => {

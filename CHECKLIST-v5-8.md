@@ -39,3 +39,14 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 4. **Agenda completa**: Administrador › Tutores › cliente › o cuidado: aparece "📅 Agenda completa" com todos os dias e horários (toque para ajustar). No site do cliente: "📅 Ver todos os dias e horários" no cuidado.
 5. Financeiro › abra uma cobrança em aberto › "✏️ Ajustar cobrança" (valor, vencimento, descrição).
 6. Site do cliente › Meus pets: cada pet com o selo do nível. Abra o pet: o **cartão do pet** (toque para virar e ver como subir).
+
+## v5.8.21 — painel organizado
+1. **Financeiro › 👥 Por cliente**: cada cliente com foto e bolinha (🔴 devendo · 🔵 comprovante para conferir · 🟡 em aberto no prazo · 🟢 em dia). Toque no número em cima para filtrar. Toque no cliente: o financeiro dele (total, pago, em aberto, atrasado, cobranças separadas, cuidados, "Cobrar no WhatsApp").
+2. **Financeiro › 📊 Painel geral**: faturado no mês e no ano, a receber, atrasado, últimos 6 meses (recebido x a receber), quem está devendo, como pagaram e as escalas da equipe no mês. **🧾 Cobranças**: a lista de antes.
+3. **Tutores › cliente › 💰 Financeiro**: o mesmo financeiro dentro da ficha. Na lista de clientes aparece a bolinha da conta.
+4. **Folha de ponto**: ✏️ em cada linha para corrigir entrada e saída (o Administrador corrige todas; TuTu e CARINA, as próprias). Em cima: escalas do mês de cada um (sem valores).
+5. **Escalas feitas**: botão "✏️ Horário" direto em cada escala. A anotação da correção é opcional e só o Administrador vê (o cliente não vê).
+6. **Perfil da CARINA / do TuTu › Minha conta**: atalhos (Minha disponibilidade, Corrigir meus horários, Folha de ponto, Minha escala), o meu mês, avisos e tema.
+7. **Minha disponibilidade**: cada um fecha e abre os próprios dias e horários; o site atualiza na hora e a agenda do outro não muda.
+8. **Visitas › Escala completa**: todos os próximos dias (até 90), não só 7.
+9. Logo depois do envio, se o servidor ainda estiver atualizando, aparece o aviso "⏳ O servidor está terminando de atualizar" e some sozinho.

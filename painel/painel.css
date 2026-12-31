@@ -1197,3 +1197,65 @@ html[data-tema=escuro] .fl-lk{ color:#C9A6FF; }
 .ag-h .ag-info{ flex:1; min-width:0; font-size:13px; } .ag-h .ag-info small{ display:block; opacity:.8; }
 .ag-h i{ font-style:normal; opacity:.6; }
 .ag-h.st-feita{ border-color:rgba(76,175,80,.4); } .ag-h.st-em_andamento{ border-color:rgba(76,175,80,.8); } .ag-h.st-dispensada, .ag-h.st-cancelada{ opacity:.6; }
+/* ====================================================================
+   (v5.8.21) 🗂️ painel organizado: financeiro por cliente, painel geral, equipe no mês, "Mais" por assunto
+   ==================================================================== */
+.kpi.rosa{ background:#FDE7E7; border-color:#F5C7C7; } .kpi.azul{ background:#E7F0FD; border-color:#C7D9F5; }
+html[data-tema=escuro] .kpi.rosa{ background:#3A1F1F; border-color:#5A2E2E; } html[data-tema=escuro] .kpi.azul{ background:#1C2738; border-color:#2C3D58; }
+.kpi a{ color:inherit; font-weight:700; } .kpi small.sub{ display:block; margin-top:4px; font-size:12px; }
+.fin-abas{ margin:4px 0 12px; }
+.fin-kpis{ grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.fc-filtros{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.fc-filtro{ display:grid; justify-items:center; gap:2px; padding:10px 4px; border-radius:16px; border:1px solid var(--linha); background:var(--cartao); color:var(--tinta); font:inherit; cursor:pointer; }
+.fc-filtro i{ font-style:normal; font-size:16px; } .fc-filtro b{ font:700 22px/1 var(--serif); } .fc-filtro small{ font-size:11px; color:var(--suave); text-align:center; line-height:1.15; }
+.fc-filtro.on{ border-color:var(--tinta); box-shadow:inset 0 0 0 1px var(--tinta); }
+.fc-lista{ display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); }
+.fc-card{ display:flex; align-items:center; gap:12px; width:100%; padding:10px 12px; border-radius:18px; border:1px solid var(--linha); background:var(--cartao); color:var(--tinta); font:inherit; text-align:left; cursor:pointer; }
+.fc-card:focus-visible, .fc-filtro:focus-visible{ outline:2px solid #F28C38; outline-offset:2px; }
+.fc-card.sit-vermelho{ border-left:5px solid #E04848; } .fc-card.sit-amarelo{ border-left:5px solid #E8A33D; } .fc-card.sit-azul{ border-left:5px solid #3B82D6; } .fc-card.sit-verde{ border-left:5px solid #3FA266; }
+.fc-ava{ position:relative; flex:none; display:inline-flex; } .fc-ava.grande .ava{ width:64px; height:64px; font-size:26px; }
+.fc-bol, .fc-bol-cli{ position:absolute; right:-2px; bottom:-2px; width:14px; height:14px; border-radius:50%; border:2.5px solid var(--cartao); background:#3FA266; }
+.fc-ava.grande .fc-bol{ width:18px; height:18px; }
+.sit-vermelho .fc-bol, .fc-bol-cli.sit-vermelho{ background:#E04848; box-shadow:0 0 0 0 rgba(224,72,72,.5); animation:fcPulso 2s infinite; }
+.sit-amarelo .fc-bol, .fc-bol-cli.sit-amarelo{ background:#E8A33D; } .sit-azul .fc-bol, .fc-bol-cli.sit-azul{ background:#3B82D6; } .sit-verde .fc-bol, .fc-bol-cli.sit-verde{ background:#3FA266; }
+.fc-bol-cli{ position:absolute; left:auto; top:auto; margin-left:-14px; margin-top:24px; }
+.bolha .fc-bol-cli{ margin:0; right:6px; top:6px; bottom:auto; }
+@keyframes fcPulso{ 70%{ box-shadow:0 0 0 7px rgba(224,72,72,0); } 100%{ box-shadow:0 0 0 0 rgba(224,72,72,0); } }
+.fc-txt{ flex:1; min-width:0; display:grid; } .fc-txt b{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .fc-txt small{ color:var(--suave); font-size:12.5px; } .fc-txt small b{ color:#C93A3A; }
+.fc-seta{ font-size:22px; color:var(--suave); }
+.fin-leg{ display:flex; gap:14px; font-size:12.5px; color:var(--suave); margin-bottom:4px; } .fin-leg i{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+.fin-tabela summary{ cursor:pointer; font-size:13px; color:var(--suave); margin-top:6px; } .fin-tabela table{ width:100%; border-collapse:collapse; font-size:13px; margin-top:6px; } .fin-tabela td, .fin-tabela th{ padding:5px 4px; border-bottom:1px solid var(--linha); text-align:left; }
+.fcd-topo{ display:flex; align-items:center; gap:14px; margin-bottom:12px; } .fcd-topo > div{ display:grid; gap:2px; }
+.fcd-nome{ font:700 24px/1.1 var(--serif); } .fcd-sit{ font-weight:700; font-size:14px; }
+.fcd-prog{ height:10px; border-radius:99px; background:var(--areia); overflow:hidden; margin-top:12px; } .fcd-prog i{ display:block; height:100%; background:linear-gradient(90deg,#3FA266,#7CCB8F); border-radius:99px; }
+.fcd-g{ margin:16px 0 6px; display:flex; justify-content:space-between; align-items:baseline; } .fcd-g small{ color:var(--suave); font-weight:600; }
+.fcd-cts{ display:grid; gap:8px; }
+.fcd-ct{ display:flex; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:14px; border:1px solid var(--linha); background:var(--cartao); color:var(--tinta); text-decoration:none; }
+.fcd-ct span{ display:grid; } .fcd-ct small{ color:var(--suave); font-size:12px; } .fcd-ct-v{ text-align:right; }
+.eqm-box{ margin-bottom:12px; }
+.eqm{ display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); margin-bottom:8px; }
+.eqm-card{ border-radius:18px; padding:12px 14px; background:var(--cartao); border:1px solid var(--linha); border-top:5px solid var(--cor); }
+.eqm-topo{ display:flex; align-items:center; gap:8px; } .eqm-topo b{ font-size:16px; } .eqm-topo small{ margin-left:auto; color:var(--suave); font-size:12px; }
+.eqm-num{ display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin:8px 0; } .eqm-num b{ font:700 40px/1 var(--serif); } .eqm-num span{ font-weight:700; color:var(--tinta2); }
+.eqm-num em{ font-style:normal; font-size:12px; font-weight:700; padding:2px 8px; border-radius:99px; } .eqm-num em.sobe{ background:#E8F6EC; color:#24733F; } .eqm-num em.desce{ background:#FDE7E7; color:#A33; }
+.eqm-dados{ display:grid; grid-template-columns:repeat(2,1fr); gap:6px; } .eqm-dados span{ display:grid; font-size:12px; color:var(--suave); background:var(--fundo); border-radius:10px; padding:6px 8px; } .eqm-dados b{ font-size:16px; color:var(--tinta); }
+.folha-ponto td.fp-ed{ width:44px; text-align:center; } .folha-ponto td.fp-ed .bt{ padding:6px 9px; min-height:0; }
+.sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.mais-secoes{ display:grid; gap:18px; } .mais-sec h3{ margin:0 0 8px; font-size:15px; color:var(--tinta2); }
+@media (max-width:420px){ .fc-filtros{ grid-template-columns:repeat(2,1fr); } .fc-lista{ grid-template-columns:1fr; } }
+@media (prefers-reduced-motion: reduce){ .fc-bol, .fc-bol-cli{ animation:none !important; } }
+/* (v5.8.21) ✏️ corrigir o horário direto da lista de Escalas feitas */
+.hf-linha{ position:relative; }
+.hf-ed{ position:absolute; right:10px; bottom:10px; z-index:2; border:1px solid var(--linha); background:var(--cartao); color:var(--tinta); border-radius:999px; padding:6px 12px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.12); }
+.hf-ed:focus-visible{ outline:2px solid #F28C38; outline-offset:2px; }
+.cp-form .campo small{ font-weight:500; color:var(--suave); }
+.hf-ed + .hf-item{ padding-bottom:48px; }
+#aviso-servidor{ position:fixed; left:12px; right:12px; bottom:calc(76px + env(safe-area-inset-bottom)); z-index:60; background:#2B1B12; color:#FFF1DE; border-radius:16px; padding:12px 14px; font-size:13.5px; box-shadow:0 10px 30px rgba(0,0,0,.35); }
+@media (min-width:900px){ #aviso-servidor{ left:auto; right:20px; bottom:20px; max-width:420px; } }
+/* (v5.8.21) 👤 Minha conta do TuTu e da CARINA */
+.mc-topo{ display:flex; align-items:center; gap:12px; } .mc-topo > div{ display:grid; } .mc-topo b{ font:700 22px/1.1 var(--serif); } .mc-topo small{ color:var(--suave); }
+.mc-secoes{ display:grid; gap:12px; margin:12px 0; }
+.mc-atalhos{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; }
+.mc-at{ display:grid; gap:3px; padding:14px; border-radius:18px; border:1px solid var(--linha); background:var(--cartao); color:var(--tinta); text-decoration:none; }
+.mc-at i{ font-style:normal; font-size:24px; } .mc-at b{ font-size:15px; } .mc-at small{ color:var(--suave); font-size:12.5px; }
+.mc-at:focus-visible{ outline:2px solid #F28C38; outline-offset:2px; }

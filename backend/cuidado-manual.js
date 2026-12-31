@@ -211,7 +211,7 @@ module.exports = function (c) {
     const iEn = instante(v.data, en), iSa = sa ? instante(v.data, sa) : null;
     if (iSa && new Date(iSa) <= new Date(iEn)) throw erro(400, 'A saída tem que ser depois da chegada.');
     if (new Date(iEn).getTime() > Date.now() + 10 * 60000) throw erro(400, 'A chegada não pode ser no futuro.');
-    const motivo = txt(b.motivo, 120) || 'bateu o ponto na hora errada';
+    const motivo = txt(b.motivo, 120) || 'ajuste de horário';   // anotação interna: o cliente não vê
     const eu = await db.get('SELECT nome FROM equipe WHERE id=?', [Number(req.usuario.id) || 0]);
     const quem = papel === 'dono' ? 'Administrador' : (String((eu && eu.nome) || req.usuario.nome || '').split(' ')[0] || 'Equipe');
     const st = iSa ? 'feita' : 'em_andamento';
