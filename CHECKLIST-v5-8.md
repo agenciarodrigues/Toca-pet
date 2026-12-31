@@ -87,3 +87,12 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 - [x] 🎯 Flow: Testes para fechar (quem recebeu teste e não virou cliente, com a mensagem pronta para o WhatsApp)
 - [x] 🔗 Link do aviso abre a tela certa mesmo com o site fechado (antes caía no Início)
 - [x] Testes: v5827_api 20/20, v5827_ui 8/8, v5827_site 10/10, v5825_datas 13/13, v5824 16/16 + 16/16 + 10/10, v5823 9/9, v5822 13/13 + 18/18 + 34/34 + 11/11
+
+## v5.8.28 — 31/12/2026
+- [x] 🗑️ Excluir de vez um cuidado (some do painel, da área do cliente, da agenda de quem ia e do financeiro); com horário feito ou pagamento recebido pede confirmação a mais; só o Administrador
+- [x] ➕ Pôr mais dias também em cuidado concluído (volta a ativo); mensagem clara no cancelado
+- [x] 🗂️ Perfil do cliente abre direto em "Cuidados e escala": cartão de cada cuidado com dias, horários, quem vai, valor, pago e falta + botões (Ver os dias, Pôr mais dias, Mandar cobrança, Editar, Excluir de vez); anteriores e cancelados guardados embaixo
+- [x] 💡 Montar cuidado avisa quando o cliente já tem cuidado e oferece pôr os dias nele (evita duplicar)
+- [x] 💬 WhatsApp num toque: no perfil, na aba de cuidados (chamar e mandar o link do site para ele agendar e pagar sozinho) e na lista da Nova escala
+- [x] 🎨 Nova escala: cartões de cliente bonitos (foto redonda certinha, pets com foto, bairro, cuidado ativo) — corrigida a foto esticada
+- [x] Testes: v5828 17/17 + todos os anteriores

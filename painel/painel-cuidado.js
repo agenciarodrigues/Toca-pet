@@ -26,6 +26,7 @@
     let mesVis = [...sel][0].slice(0, 7);
     const titulo = K0 ? `➕ Pôr mais dias · ${c.nome}` : '🗓️ Montar cuidado · ' + c.nome;
     const f = P.folha(titulo, `${opc.passos ? '<div class="me-passos"><span class="ok">1 · Cliente ✓</span><span class="sel">2 · Cuidado</span><span>3 · Enviar</span></div>' : ''}<form class="grade mc" id="mc">
+      <div id="mc-dup"></div>
       ${K0 ? `<div class="mc-ja"><b>Este cuidado já tem ${ja.length} horário${ja.length === 1 ? '' : 's'}</b><small>${jaDias.size ? [...jaDias].sort().map((x) => P.dataBR(x).slice(0, 5)).join(', ') : 'nenhum dia ainda'}${jaHoras.length ? ' · ' + jaHoras.join(' e ') : ''}</small><small>Os dias com ✓ no calendário já estão nele. Toque nos dias que faltam.</small></div>` : ''}
       ${K0 ? '' : `<div class="mc-bloco"><b>🐾 Quais pets</b>${pets.length ? `<div class="chips">${pets.map((p) => `<label class="chip"><input type="checkbox" name="pet" value="${p.id}" ${!petId || petId === p.id ? 'checked' : ''}><span>${p.especie === 'gato' ? '🐱' : '🐶'} ${esc(p.nome)}</span></label>`).join('')}</div>`
         : '<p class="sub" style="margin:4px 0 0">Ainda sem pets cadastrados: o cuidado fica no nome do cliente e os pets entram depois.</p>'}</div>`}
@@ -51,6 +52,10 @@
       ${K0 ? '' : '<label class="campo"><span>Observação (opcional)</span><textarea id="mc-obs" placeholder="Ex.: dar remédio às 10h, chave com o porteiro…"></textarea></label>'}
       <div class="mc-resumo" id="mc-res"></div><div class="msg" id="mc-msg"></div><button class="bt laranja cheio" id="mc-ok">${K0 ? '➕ Pôr estes dias na escala' : '🗓️ Conferir e mandar para a escala'}</button></form>`, { aoFechar: depois });
     const $ = (q) => f.querySelector(q);
+    // (v5.8.28) já tem cuidado ativo? oferece pôr os dias nele (evita criar outro igual sem querer)
+    if (!K0) P.api('GET', `/admin/clientes/${c.id}/cuidados`).then((l) => { const at = l.filter((k) => ['ativo', 'aguardando_pagamento', 'pausado', 'concluido'].includes(k.status)); if (!at.length) return;
+      $('#mc-dup').innerHTML = `<div class="mc-dup"><b>💡 ${esc(c.nome.split(' ')[0])} já tem ${at.length === 1 ? 'um cuidado' : at.length + ' cuidados'}:</b>${at.slice(0, 3).map((k) => `<div class="mc-dup-l"><span>#${k.id} · ${k.dias} dia(s)${k.de ? ' · ' + P.dataBR(k.de).slice(0, 5) + (k.ate !== k.de ? ' a ' + P.dataBR(k.ate).slice(0, 5) : '') : ''} · ${esc(k.horarios.join(' e '))} · ${P.brl(k.valor_total)}</span><button type="button" class="bt peq laranja" data-dup="${k.id}">➕ Pôr os dias neste</button></div>`).join('')}<small>Só monte um novo se for outro combinado (outro valor ou outro período).</small></div>`;
+      $('#mc-dup').onclick = (e) => { const b = e.target.closest('[data-dup]'); if (!b) return; const k = at.find((x) => String(x.id) === b.dataset.dup); f.fechar(); setTimeout(() => P.montarCuidado(d, null, depois, { contrato: { ...k, cliente_id: c.id } }), 300); }; }).catch(() => {});
     const horas = () => [...new Set([...f.querySelectorAll('.mc-h')].map((i) => i.value).filter(Boolean))].sort();
     const addHora = (v) => { const w = document.createElement('span'); w.className = 'mc-hw'; w.innerHTML = `<i class="mc-hn"></i><input type="time" class="mc-h" value="${v}" step="900"><button type="button" class="ico-bt" aria-label="Tirar horário">✕</button>`;
       w.querySelector('button').onclick = () => { if (f.querySelectorAll('.mc-h').length > 1) { w.remove(); resumo(); } }; w.querySelector('input').onchange = resumo; w.querySelector('input').oninput = resumo; $('#mc-horas').appendChild(w); };
@@ -166,6 +171,54 @@
       const z = f.querySelector('#cz-zap'); if (z) z.onclick = () => window.open(P.zap(r.telefone, t()), '_blank', 'noopener');
       f.querySelector('#cz-cop').onclick = () => cop(t(), '📋 Mensagem copiada'); const px = f.querySelector('#cz-pix'); if (px) px.onclick = () => cop(r.pix, '💠 Pix copiado');
     } catch (e) { P.toast(e.message); } };
+  // ====================================================================
+  // (v5.8.28) 🗂️ ABA CUIDADOS ORGANIZADA: cada cuidado num cartão com tudo à vista e os botões do que dá para fazer
+  //  📅 Ver os dias · ➕ Pôr mais dias · 📲 WhatsApp · ✏️ Editar · 🗑️ Excluir de vez (cancelados ficam guardados embaixo)
+  // ====================================================================
+  const ehAdmP = () => !!(P.eu && P.eu.papel === 'dono' && !P.eu.perfil_restrito && !(P.perfilId && P.perfilId()));
+  const STC = { em_analise: ['🕓', 'Pedido do site (aceitar)', 'am'], aguardando_pagamento: ['⏳', 'Aguardando pagamento', 'am'], ativo: ['✅', 'Ativo', 'ok'], pausado: ['⏸️', 'Pausado', 'cin'], concluido: ['🏁', 'Concluído', 'cin'], cancelado: ['✖️', 'Cancelado', 'ver'], recusado: ['✖️', 'Recusado', 'ver'] };
+  P.abaCuidadosNova = async function (el, d, recarregar) {
+    el.innerHTML = '<p class="sub">Carregando os cuidados…</p>';
+    let l = []; try { l = await P.api('GET', `/admin/clientes/${d.cliente.id}/cuidados`); } catch (e) { el.innerHTML = `<p class="msg erro">${esc(e.message)}</p>`; return; }
+    const adm = ehAdmP(); const mortos = l.filter((k) => ['cancelado', 'recusado'].includes(k.status));
+    // (v5.8.28) na frente: o que está acontecendo ou vem pela frente (e pedidos/cobranças em aberto); o resto fica guardado embaixo
+    const frente = (k) => k.faltam > 0 || ['em_analise'].includes(k.status) || k.aberto > 0;
+    const vivos = l.filter((k) => !mortos.includes(k) && frente(k)), antigos = l.filter((k) => !mortos.includes(k) && !frente(k));
+    const fx = (k) => k.de ? `${P.dataBR(k.de).slice(0, 5)}${k.ate !== k.de ? ' a ' + P.dataBR(k.ate).slice(0, 5) : ''}` : 'sem dias';
+    const card = (k) => { const [ic, nm, cor] = STC[k.status] || ['•', k.status, 'cin']; const morto = ['cancelado', 'recusado'].includes(k.status);
+      return `<article class="cc ${morto ? 'morto' : ''}" data-cc="${k.id}"><div class="cc-topo"><b>#${k.id} · ${esc(k.nome || 'Cuidado')}</b><span class="cc-st ${cor}">${ic} ${nm}</span></div>
+        <div class="cc-info"><span>📅 <b>${k.dias} dia${k.dias === 1 ? '' : 's'}</b> · ${esc(fx(k))}</span><span>⏰ ${esc(k.horarios.join(' e ') || '—')}</span><span>👤 ${esc(k.quem.join(' + ') || 'ninguém definido')}</span>
+          <span>💰 ${P.brl(k.valor_total)}${k.pago ? ` · <b class="ok">pago ${P.brl(k.pago)}</b>` : ''}${k.aberto ? ` · <b class="am">falta ${P.brl(k.aberto)}</b>` : ''}</span><span>✔️ ${k.feitas} feito${k.feitas === 1 ? '' : 's'} · ${k.faltam} pela frente</span></div>
+        <div class="cc-bts">${morto ? '' : `<button type="button" class="bt peq claro" data-ccv="${k.id}">📅 Ver os dias</button>`}${adm && !morto ? `<button type="button" class="bt peq laranja" data-ccm="${k.id}">➕ Pôr mais dias</button><button type="button" class="bt peq verde" data-ccz="${k.id}">📲 Mandar cobrança</button>` : ''}
+          <button type="button" class="bt peq claro" data-cce="${k.id}">✏️ ${morto ? 'Abrir' : 'Editar'}</button>${adm ? `<button type="button" class="bt peq perigo" data-ccx="${k.id}">🗑️ Excluir de vez</button>` : ''}</div><div class="cc-dias" id="cc-dias-${k.id}" hidden></div></article>`; };
+    const tel = d.cliente.telefone; const nome1 = String(d.cliente.nome || '').trim().split(/\s+/)[0];
+    const linkSite = `${P.site_url().replace(/\/$/, '')}/#/area/contratar`;
+    const msgSite = `Oi, ${nome1}! 🐾 Para agendar o cuidado do seu pet é bem fácil: entre no nosso site, escolha os dias e os horários livres e já vê o valor na hora. O pagamento também é por lá (Pix). ${linkSite}`;
+    el.innerHTML = `${tel ? `<div class="cc-cli"><a class="bt verde" href="${P.zap(tel)}" target="_blank" rel="noopener">💬 Chamar no WhatsApp</a><a class="bt claro" href="${P.zap(tel, msgSite)}" target="_blank" rel="noopener">🔗 Mandar o link para ele agendar pelo site</a></div>` : ''}
+      <p class="sub cc-dica">💡 O melhor caminho: o cliente agenda e paga <b>pelo site</b>. Montar aqui é para o que você combinou por fora.</p>
+      ${adm ? `<div class="cc-novo"><button type="button" class="bt laranja cheio" id="cc-montar">🗓️ Montar cuidado combinado</button><button type="button" class="bt borda" id="nova-vis">+ Visita avulsa ou de apresentação</button></div>` : ''}
+      ${vivos.length ? vivos.map(card).join('') : P.vazio('Nenhum cuidado ativo. Toque em "Montar cuidado novo".')}
+      ${antigos.length ? `<details class="cc-mortos"><summary>🏁 Anteriores e concluídos (${antigos.length})</summary>${antigos.map(card).join('')}</details>` : ''}
+      ${mortos.length ? `<details class="cc-mortos"><summary>✖️ Cancelados (${mortos.length}) · ficam aqui até você excluir de vez</summary>${mortos.map(card).join('')}</details>` : ''}`;
+    const achar = (id) => l.find((k) => String(k.id) === String(id));
+    el.onclick = async (ev) => { const b = ev.target.closest('button'); if (!b) return;
+      if (b.id === 'cc-montar') return P.montarCuidado(d, null, recarregar);
+      if (b.id === 'nova-vis') return P.novaVisita && P.novaVisita(d.cliente.id, P.hoje(), recarregar);
+      if (b.dataset.ccv) { const box = el.querySelector('#cc-dias-' + b.dataset.ccv); box.hidden = !box.hidden; if (!box.hidden && P.agendaCompleta) P.agendaCompleta(Number(b.dataset.ccv), box, 'admin'); return; }
+      if (b.dataset.ccm) { const k = achar(b.dataset.ccm); return P.montarCuidado(d, null, recarregar, { contrato: { ...k, cliente_id: d.cliente.id } }); }
+      if (b.dataset.ccz) return P.cobrancaZap(Number(b.dataset.ccz));
+      if (b.dataset.cce) { try { const t = await P.api('GET', '/admin/contratos'); const k = (Array.isArray(t) ? t : []).find((x) => String(x.id) === b.dataset.cce); if (k) return P.editarContrato(k, recarregar); P.toast('Não achei este cuidado.'); } catch (e) { P.toast(e.message); } return; }
+      if (b.dataset.ccx) return P.excluirCuidado(achar(b.dataset.ccx), recarregar);
+    };
+  };
+  // 🗑️ excluir de vez (com confirmação; se já teve horário feito ou pagamento recebido, pergunta de novo)
+  P.excluirCuidado = async function (k, depois) {
+    if (!k) return;
+    if (!(await P.confirmar(`Excluir de vez o cuidado #${k.id} (${k.dias} dia(s), ${P.brl(k.valor_total)})?\n\nSome do seu painel, da área do cliente, da agenda de quem ia e do financeiro. Não dá para desfazer.`, '🗑️ Excluir de vez', true))) return;
+    const ir = async (forcar) => { try { const r = await P.api('DELETE', `/admin/contratos/${k.id}${forcar ? '?forcar=1' : ''}`); P.toast(`🗑️ Cuidado #${k.id} excluído · ${r.visitas} horário(s) e ${r.pagamentos} cobrança(s) removidos`, 6000); depois && depois(); }
+      catch (e) { if (!forcar && /some do histórico/.test(e.message)) { if (await P.confirmar(e.message + '\n\nExcluir mesmo assim?', 'Excluir mesmo assim', true)) return ir(true); return; } P.toast(e.message, 6000); } };
+    return ir(false);
+  };
   // (v5.8.24) ➕ atalho: pôr mais dias num cuidado que já existe
   P.maisDias = async function (k, depois) { try { const d = await P.api('GET', '/admin/clientes/' + k.cliente_id); P.montarCuidado(d, null, depois, { contrato: k }); } catch (e) { P.toast(e.message); } };
 })();

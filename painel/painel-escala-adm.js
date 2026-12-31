@@ -128,11 +128,16 @@
     const lista = f.querySelector('#ne-lista'); let tm = null;
     const buscar = async () => { const q = f.querySelector('#ne-busca').value.trim();
       try { const l = (await P.api('GET', '/admin/clientes' + (q ? '?busca=' + encodeURIComponent(q) : ''))).filter((c) => c.status !== 'bloqueado').slice(0, 30);
-        lista.innerHTML = l.length ? l.map((c) => `<button class="ne-cli" data-cli="${c.id}">${P.ava(c.nome, c.foto, 'peq')}<span><b>${esc(c.nome)}</b><small>${(c.pets || []).map((p) => esc(p.nome)).join(', ') || 'sem pets ainda'}${c.bairro ? ' · ' + esc(c.bairro) : ''}</small></span><i>›</i></button>`).join('')
+        // (v5.8.28) cartão bonito: foto redonda (do cliente ou do 1º pet), pets com foto e espécie, bairro, cuidado ativo e WhatsApp num toque
+        const fotoCli = (c) => { const p1 = (c.pets || []).find((p) => p.foto); return c.foto ? `<img src="${P.img(c.foto)}" alt="" loading="lazy">` : p1 ? `<img src="${P.img(p1.foto)}" alt="" loading="lazy">` : `<b>${esc((String(c.nome || '?').trim()[0] || '?').toUpperCase())}</b>`; };
+        const petMini = (p) => `<span class="ne-pet">${p.foto ? `<img src="${P.img(p.foto)}" alt="" loading="lazy">` : `<i>${p.especie === 'gato' ? '🐱' : '🐶'}</i>`}${esc(p.nome)}</span>`;
+        lista.innerHTML = l.length ? l.map((c) => `<div class="ne-cli" data-cli="${c.id}" role="button" tabindex="0"><span class="ne-foto">${fotoCli(c)}</span><span class="ne-txt"><b>${esc(c.nome)}</b><small>📍 ${esc(c.bairro || 'sem endereço ainda')}${c.ativos ? ` · <em>🗓️ ${c.ativos} cuidado${c.ativos > 1 ? 's' : ''} ativo${c.ativos > 1 ? 's' : ''}</em>` : ''}</small><span class="ne-pets">${(c.pets || []).length ? (c.pets || []).slice(0, 4).map(petMini).join('') : '<small>sem pets cadastrados ainda</small>'}</span></span>
+          ${c.telefone ? `<a class="ne-zap" href="${P.zap(c.telefone)}" target="_blank" rel="noopener" aria-label="Chamar ${esc(c.nome)} no WhatsApp" data-zap>💬</a>` : ''}<i class="ne-seta" aria-hidden="true">›</i></div>`).join('')
           : '<p class="sub">Ninguém com esse nome. Use "Cliente novo" logo abaixo.</p>'; } catch (e) { lista.innerHTML = `<p class="msg erro">${esc(e.message)}</p>`; } };
     f.querySelector('#ne-busca').oninput = () => { clearTimeout(tm); tm = setTimeout(buscar, 250); }; buscar();
     const seguir = async (id) => { const d = await P.api('GET', '/admin/clientes/' + id); f.fechar(); setTimeout(() => P.montarCuidado(d, null, depois, { passos: true }), 350); };
-    lista.onclick = (ev) => { const b = ev.target.closest('[data-cli]'); if (b) seguir(Number(b.dataset.cli)).catch((e) => P.toast(e.message)); };
+    lista.onclick = (ev) => { if (ev.target.closest('[data-zap]')) return; const b = ev.target.closest('[data-cli]'); if (b) seguir(Number(b.dataset.cli)).catch((e) => P.toast(e.message)); };
+    lista.onkeydown = (ev) => { if (ev.key === 'Enter') { const b = ev.target.closest('[data-cli]'); if (b) seguir(Number(b.dataset.cli)).catch((e) => P.toast(e.message)); } };
     f.querySelector('#ne-criar').onclick = async () => { const m = f.querySelector('#ne-msg'); m.className = 'msg'; m.textContent = 'Criando…';
       try { const r = await P.api('POST', '/admin/clientes', { nome: f.querySelector('#ne-nome').value, telefone: f.querySelector('#ne-tel').value, bairro: f.querySelector('#ne-bairro').value }); P.toast(`Cliente criado · login ${r.login}`, 5000); seguir(r.id); }
       catch (e) { m.className = 'msg erro'; m.textContent = e.message; } };

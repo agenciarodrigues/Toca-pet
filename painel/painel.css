@@ -1430,3 +1430,28 @@ html[data-tema=escuro] .kpi.rosa{ background:#3A1F1F; border-color:#5A2E2E; } ht
 .mc-livre[hidden]{display:none!important}
 /* (v5.8.27) 🎯 testes para fechar (Flow) */
 .fx-teste{display:grid;gap:6px}.fx-teste.acabou{border-color:rgba(255,201,74,.55)}.fx-t-topo{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}.fx-t-topo small,.fx-t-st{color:var(--suave);font-size:13px}
+/* (v5.8.28) 🗂️ aba Cuidados organizada */
+.cc-novo{display:grid;gap:8px;margin-bottom:12px}
+.cc{display:grid;gap:10px;padding:14px;border-radius:18px;background:var(--cartao);border:1px solid var(--linha);margin-bottom:10px}
+.cc.morto{opacity:.75}
+.cc-topo{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}.cc-topo b{font:700 17px var(--serif)}
+.cc-st{font-size:12.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.08)}.cc-st.ok{background:rgba(51,214,159,.18);color:#7FE8C2}.cc-st.am{background:rgba(255,201,74,.18);color:#FFD877}.cc-st.ver{background:rgba(255,107,107,.18);color:#FF9C9C}
+.cc-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 14px;font-size:14px}.cc-info b.ok{color:#7FE8C2}.cc-info b.am{color:#FFD877}
+.cc-bts{display:flex;flex-wrap:wrap;gap:6px}
+.cc-mortos{margin-top:8px}.cc-mortos summary{cursor:pointer;padding:10px 4px;color:var(--suave);font-weight:700}
+.mc-dup{display:grid;gap:8px;padding:12px;border-radius:14px;background:rgba(255,201,74,.12);border:1px solid rgba(255,201,74,.45)}.mc-dup-l{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-size:13.5px}.mc-dup small{color:var(--suave)}
+/* (v5.8.28) ＋ Nova escala: cartões de cliente bonitos (foto redonda certinha, pets, WhatsApp num toque) */
+.ne-cli{display:grid !important;grid-template-columns:56px 1fr auto auto;align-items:center;gap:12px}
+.ne-cli:hover,.ne-cli:focus-visible{border-color:#F28C38;outline:none}
+.ne-foto{width:56px;height:56px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,#FFE3C2,#F2C9A0);color:#3A2414;flex:none !important}
+.ne-foto img{width:100%;height:100%;object-fit:cover}.ne-foto b{font:700 22px var(--serif)}
+.ne-txt{display:grid;gap:3px;min-width:0}.ne-txt>b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ne-txt em{font-style:normal;color:#7FE8C2}
+.ne-pets{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+.ne-pet{display:inline-flex;align-items:center;gap:5px;padding:2px 9px 2px 2px;border-radius:999px;background:rgba(255,255,255,.07);font-size:12.5px;font-weight:700}
+.ne-pet img,.ne-pet i{width:22px;height:22px;border-radius:50%;object-fit:cover;display:grid;place-items:center;font-style:normal;font-size:13px;background:rgba(255,255,255,.1)}
+.ne-zap{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#25D366;color:#fff;font-size:20px;text-decoration:none}
+.ne-seta{font-style:normal;font-size:22px;color:var(--suave)}
+.cc-cli{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}.cc-dica{margin:4px 0 10px}
+/* (v5.8.28) ficha do cliente com mais detalhes */
+.ficha-mais{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 4px;font-size:13.5px;color:var(--suave)}.ficha-mais a{color:#7FE8C2;font-weight:700;text-decoration:none}
+.ficha-pets{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}

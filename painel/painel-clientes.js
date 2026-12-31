@@ -37,19 +37,21 @@
   }
 
   // ------------------------------------------------ ficha
-  const ABAS = [['pets', 'Pets'], ['dados', 'Dados'], ['cuidados', 'Cuidados'], ['visitas', 'Visitas'], ['pagamentos', '💰 Financeiro'], ['patinhas', '🐾 Patinhas'], ['acesso', 'Acesso e senha']];
+  const ABAS = [['cuidados', '🗓️ Cuidados e escala'], ['pets', 'Pets'], ['dados', 'Dados'], ['visitas', 'Visitas'], ['pagamentos', '💰 Financeiro'], ['patinhas', '🐾 Patinhas'], ['acesso', 'Acesso e senha']];
   async function ficha(el, id, aba) {
-    const d = await P.api('GET', '/admin/clientes/' + id); const c = d.cliente; aba = aba || 'pets';
+    const d = await P.api('GET', '/admin/clientes/' + id); const c = d.cliente; aba = aba || 'cuidados';   // (v5.8.28) abre direto nos cuidados (o coração de tudo)
     $('#titulo').textContent = c.nome;
     el.innerHTML = `<div class="cartao"><div class="ficha-topo">${P.ava(c.nome, c.foto)}<div style="flex:1;min-width:0"><h2>${esc(c.nome)}</h2><div class="sub">${esc(c.bairro || 'sem endereço')}${c.distrito ? ' · ' + esc(c.distrito) + (c.atendido ? ' ✅' : ' (fora da área)') : ''}</div>
         <div style="margin-top:6px">${c.status === 'bloqueado' ? '<span class="etq bloqueado">Bloqueado</span>' : '<span class="etq ok">Ativo</span>'} <span class="sub">desde ${P.dataBR(c.criado_em)}</span></div>
         <div class="chips" style="margin-top:6px">${c.termos_versao ? `<span class="etq ativo">📜 Termo aceito ${P.dataBR(c.termos_aceito_em)}</span>` : '<span class="etq pendente">📜 Termo ainda não aceito</span>'}${c.autoriza_site == null ? '' : `<span class="etq ${c.autoriza_site ? 'ativo' : 'cancelado'}">📸 Site: ${c.autoriza_site ? 'sim' : 'não'}</span><span class="etq ${c.autoriza_redes ? 'ativo' : 'cancelado'}">📱 Redes: ${c.autoriza_redes ? 'sim' : 'não'}</span>`}</div></div></div>
       <div class="linha-bts" style="margin-top:12px">${c.telefone ? `<a class="bt peq verde" href="${P.zap(c.telefone)}" target="_blank" rel="noopener">WhatsApp</a><a class="bt peq claro" href="tel:${esc(c.telefone)}">${P.ICO.telefone}</a>` : ''}<button class="bt peq laranja" data-montar-cuidado>🗓️ Montar cuidado</button><button class="bt peq claro" data-ir="conversas/${c.id}">${P.ICO.conversa} Conversa</button>${c.rua ? `<a class="bt peq claro" href="${P.mapsLink(c)}" target="_blank" rel="noopener">${P.ICO.rota} Rota</a>` : ''}</div></div>
+      <div class="ficha-mais">${c.telefone ? `<a href="${P.zap(c.telefone)}" target="_blank" rel="noopener">💬 ${esc(c.telefone)}</a>` : '<span>📵 sem WhatsApp</span>'}${c.email ? `<span>✉️ ${esc(c.email)}</span>` : ''}<span>🏠 ${esc([c.rua, c.numero, c.complemento, c.bairro].filter(Boolean).join(', ') || 'endereço não informado')}</span></div>
+      ${(d.pets || []).filter((p) => p.ativo !== false).length ? `<div class="ficha-pets">${(d.pets || []).filter((p) => p.ativo !== false).map((p) => `<span class="ne-pet">${p.foto ? `<img src="${P.img(p.foto)}" alt="" loading="lazy">` : `<i>${p.especie === 'gato' ? '🐱' : '🐶'}</i>`}${esc(p.nome)}</span>`).join('')}</div>` : ''}
       <div class="abas" role="tablist">${ABAS.map(([k, n]) => `<button role="tab" data-aba="${k}" aria-selected="${k === aba}">${n}</button>`).join('')}</div><div id="aba"></div>`;
     const corpo = $('#aba');
     const recarregar = () => ficha(el, id, aba);
-    const FUNCOES = { pets: abaPets, dados: abaDados, cuidados: abaCuidados, visitas: abaVisitas, pagamentos: abaPagamentos, patinhas: (e, dd, rr) => P.abaPatinhas(e, dd, rr), acesso: abaAcesso };
-    const mostrar = () => { corpo.onclick = null; (FUNCOES[aba] || abaPets)(corpo, d, recarregar); };
+    const FUNCOES = { pets: abaPets, dados: abaDados, cuidados: (e, dd, rr) => (P.abaCuidadosNova ? P.abaCuidadosNova(e, dd, rr) : abaCuidados(e, dd, rr)), visitas: abaVisitas, pagamentos: abaPagamentos, patinhas: (e, dd, rr) => P.abaPatinhas(e, dd, rr), acesso: abaAcesso };
+    const mostrar = () => { if (!corpo || !corpo.isConnected) return; corpo.onclick = null; (FUNCOES[aba] || abaPets)(corpo, d, recarregar); };   // (v5.8.28) saiu da tela antes de carregar: não faz nada
     mostrar();
     const mc = el.querySelector('[data-montar-cuidado]'); if (mc) mc.onclick = () => P.montarCuidado(d, null, recarregar);   // (v5.8.16)
     el.querySelector('.abas').onclick = (ev) => { const b = ev.target.closest('[data-aba]'); if (!b) return; aba = b.dataset.aba; history.replaceState(null, '', '#/clientes/' + id + '/' + aba); P.$$('[data-aba]').forEach((x) => x.setAttribute('aria-selected', x === b)); mostrar(); };

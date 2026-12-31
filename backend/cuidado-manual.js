@@ -111,7 +111,8 @@ module.exports = function (c) {
   app.post('/api/admin/contratos/:id/mais-dias', auth, h(async (req, res) => {
     soAdm(req); const b = req.body || {};
     const ct = await db.get('SELECT * FROM contratos WHERE id=?', [Number(req.params.id)]); if (!ct) throw erro(404, 'Cuidado não encontrado.');
-    if (['cancelado', 'concluido'].includes(ct.status) && !b.reabrir) throw erro(400, 'Este cuidado está ' + (ct.status === 'cancelado' ? 'cancelado' : 'concluído') + '.');
+    // (v5.8.28) cuidado concluído também aceita mais dias (volta a ficar ativo). Cancelado: só se você pedir para reabrir.
+    if (ct.status === 'cancelado' && !b.reabrir) throw erro(400, 'Este cuidado foi cancelado. Ponha os dias no cuidado ativo, ou exclua este e monte de novo.');
     const datas = [...new Set((Array.isArray(b.datas) ? b.datas : []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d))))].sort().slice(0, 120);
     const horas = [...new Set((Array.isArray(b.horarios) ? b.horarios : []).filter((x) => /^\d\d:\d\d$/.test(String(x))))].sort().slice(0, 6);
     if (!datas.length || !horas.length) throw erro(400, 'Escolha os dias e os horários.');
@@ -173,6 +174,48 @@ module.exports = function (c) {
     const ch = []; for (const d of datas) for (const hh of horas) { const a = mins(hh), z = a + dur; for (const v of ex.filter((x) => x.data === d)) { const va = mins(v.horario); if (va == null) continue; const vz = va + (Number(v.duracao_min) || 60); if (a < vz + 30 && va < z + 30) ch.push(`${dataBR(d).slice(0, 5)} às ${hh}: ${String(v.cuidador || '').split(' ')[0]} já está com ${v.cliente} (${LEG[v.horario] || v.horario})`); } }
     res.json({ choques: [...new Set(ch)] });
   }));
+  // ====================================================================
+  // (v5.8.28) 🗂️ CUIDADOS DO CLIENTE com o resumo de cada um (dias, horários, quem vai, valor, pago e em aberto)
+  // ====================================================================
+  app.get('/api/admin/clientes/:id/cuidados', auth, h(async (req, res) => {
+    adm(req); const cid = Number(req.params.id);
+    const cts = await db.all(`SELECT k.id, k.status, k.plano, k.recorrencia, k.inicio::text AS inicio, k.valor_total, k.detalhe, k.criado_em, k.cuidador_id, k.cuidador2_id, k.pets,
+        e1.nome AS c1, e2.nome AS c2 FROM contratos k LEFT JOIN equipe e1 ON e1.id=k.cuidador_id LEFT JOIN equipe e2 ON e2.id=k.cuidador2_id WHERE k.cliente_id=? ORDER BY k.id DESC`, [cid]);
+    const ids = cts.map((k) => k.id);
+    const vs = ids.length ? await db.all("SELECT contrato_id, data::text AS data, horario, status FROM visitas WHERE contrato_id = ANY(?::int[])", [ids]) : [];
+    const pg = ids.length ? await db.all("SELECT contrato_id, valor, status FROM pagamentos WHERE contrato_id = ANY(?::int[])", [ids]) : [];
+    res.json(cts.map((k) => { const v = vs.filter((x) => x.contrato_id === k.id); const vivos = v.filter((x) => x.status !== 'cancelada'); const ds = [...new Set(vivos.map((x) => x.data))].sort();
+      const p = pg.filter((x) => x.contrato_id === k.id); const soma = (f) => Math.round(p.filter(f).reduce((a, x) => a + Number(x.valor), 0) * 100) / 100;
+      const det = typeof k.detalhe === 'string' ? JSON.parse(k.detalhe || '{}') : (k.detalhe || {});
+      return { id: k.id, status: k.status, nome: (det.plano && det.plano.nome) || (k.plano === 'casa' ? 'Cuidado em casa' : k.plano), pelo_painel: !!det.pelo_painel, inicio: k.inicio, valor_total: Number(k.valor_total),
+        dias: ds.length, de: ds[0] || null, ate: ds[ds.length - 1] || null, horarios: [...new Set(vivos.map((x) => LEG[x.horario] || x.horario))].sort(), visitas: vivos.length,
+        feitas: v.filter((x) => x.status === 'feita').length, faltam: v.filter((x) => ['agendada', 'em_andamento'].includes(x.status)).length,
+        quem: [k.c1, k.c2].filter(Boolean).map((n) => String(n).split(' ')[0]), cuidador_id: k.cuidador_id, cuidador2_id: k.cuidador2_id, pets: k.pets,
+        pago: soma((x) => x.status === 'pago'), aberto: soma((x) => ['pendente', 'atrasado', 'em_analise'].includes(x.status)) }; }));
+  }));
+
+  // ====================================================================
+  // (v5.8.28) 🗑️ EXCLUIR DE VEZ um cuidado feito por engano: some do painel, da área do cliente, da escala de quem ia e do financeiro.
+  //  Só o perfil Administrador. Se já teve horário feito ou pagamento recebido, pede confirmação a mais (vai junto).
+  // ====================================================================
+  app.delete('/api/admin/contratos/:id', auth, h(async (req, res) => {
+    soAdm(req); const id = Number(req.params.id); const forcar = String(req.query.forcar || (req.body || {}).forcar || '') === '1' || (req.body || {}).forcar === true;
+    const ct = await db.get('SELECT k.*, c.nome FROM contratos k JOIN clientes c ON c.id=k.cliente_id WHERE k.id=?', [id]); if (!ct) throw erro(404, 'Cuidado não encontrado (talvez já tenha sido excluído).');
+    const feitas = Number((await db.get("SELECT COUNT(*) AS n FROM visitas WHERE contrato_id=? AND status IN ('feita','em_andamento')", [id])).n);
+    const pago = Number((await db.get("SELECT COALESCE(SUM(valor),0) AS v FROM pagamentos WHERE contrato_id=? AND status='pago'", [id])).v);
+    if ((feitas || pago > 0) && !forcar) { const e = erro(409, `Este cuidado já tem ${feitas ? `${feitas} horário(s) feito(s)` : ''}${feitas && pago > 0 ? ' e ' : ''}${pago > 0 ? `${brl(pago)} recebido(s)` : ''}. Excluindo, isso some do histórico e do financeiro também.`); e.extra = { feitas, pago }; throw e; }
+    const r = await db.tx(async (t) => {
+      const vids = (await t.all('SELECT id FROM visitas WHERE contrato_id=?', [id])).map((x) => x.id);
+      if (vids.length) { await t.run('DELETE FROM avaliacoes WHERE visita_id = ANY(?::int[])', [vids]); await t.run('UPDATE diario SET visita_id=NULL WHERE visita_id = ANY(?::int[])', [vids]); }
+      const np = (await t.all('DELETE FROM pagamentos WHERE contrato_id=? RETURNING id', [id])).length;
+      await t.run('DELETE FROM visitas WHERE contrato_id=?', [id]); await t.run('DELETE FROM contratos WHERE id=?', [id]);
+      return { visitas: vids.length, pagamentos: np };
+    });
+    pushEquipe([ct.cuidador_id, ct.cuidador2_id], { titulo: '🗑️ Escala removida: ' + ct.nome, texto: `O cuidado #${id} foi excluído pelo Administrador. Os horários saíram da sua agenda.`, link: '#/agenda', tag: 'escala-' + id }).catch(() => {});
+    await auditar(req, 'Excluiu um cuidado de vez', `#${id} ${ct.nome} · ${brl(ct.valor_total)} · ${r.visitas} horário(s) · ${r.pagamentos} cobrança(s)${feitas ? ` · ${feitas} feito(s)` : ''}${pago > 0 ? ` · ${brl(pago)} recebido` : ''}`);
+    res.json({ ok: true, ...r });
+  }));
+
   app.get('/api/admin/contratos/:id/cobranca-zap', auth, h(async (req, res) => {
     soAdm(req);
     const ct = await db.get('SELECT ct.*, c.nome, c.telefone FROM contratos ct JOIN clientes c ON c.id=ct.cliente_id WHERE ct.id=?', [Number(req.params.id)]); if (!ct) throw erro(404, 'Cuidado não encontrado.');
