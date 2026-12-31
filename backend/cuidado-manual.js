@@ -94,7 +94,7 @@ module.exports = function (c) {
   // (v5.8.24) 💲 PREÇO DO SITE para o cuidado montado no painel (dias escolhidos um a um)
   //  Diária por animal (feriado = festiva), hora extra a partir do 3º horário e 🌙 adicional noturno por dia.
   // ====================================================================
-  const Precos = require('./precos');
+  const Precos = require('./precos'); const Pix = require('./pix');
   const precoSite = async (cliId, b) => {
     const ids = (Array.isArray(b.pets) ? b.pets : []).map(Number).filter(Boolean);
     let pets = ids.length ? await db.all('SELECT especie FROM pets WHERE cliente_id=? AND id = ANY(?::int[])', [cliId, ids]) : [];
@@ -150,6 +150,50 @@ module.exports = function (c) {
     pushEquipe([c1, c2], { titulo: '🗓️ Escala: mais dias com ' + (cli ? cli.nome : 'cliente'), texto: `${novas.length} horário(s) · ${dataBR(dds[0])}${dds.length > 1 ? ' a ' + dataBR(dds[dds.length - 1]) : ''} · ${horas.join(' e ')}`, link: '#/agenda', tag: 'escala-' + ct.id });
     await auditar(req, 'Pôs mais dias num cuidado', `#${ct.id} ${cli ? cli.nome : ''} · ${novas.length} horário(s)${aMais > 0 ? ' · + ' + brl(aMais) : ' · sem valor a mais'}`);
     res.json({ ok: true, ...r });
+  }));
+
+  // ====================================================================
+  // (v5.8.27) 📲 COBRANÇA PELO WHATSAPP: o resumo do cuidado combinado (dias, horários, valor) + o Pix copia e cola
+  //  da próxima cobrança em aberto + o link do site para pagar e mandar o comprovante. Você só toca e envia.
+  // ====================================================================
+  const faixasDatas = (ds) => { const l = [...new Set(ds)].sort(); const out = []; let a = l[0], b = l[0];
+    const prox = (x) => new Date(new Date(x + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10);
+    for (let i = 1; i <= l.length; i++) { if (l[i] && l[i] === prox(b)) { b = l[i]; continue; } out.push(a === b ? dataBR(a).slice(0, 5) : `${dataBR(a).slice(0, 5)} a ${dataBR(b).slice(0, 5)}`); a = b = l[i]; }
+    return out.filter(Boolean).join(', '); };
+  // (v5.8.27) só CONFERE a agenda de quem você escolheu (não sugere ninguém: quem vai é decisão do Administrador)
+  app.post('/api/admin/escala/conferir-pessoa', auth, h(async (req, res) => {
+    soAdm(req); const b = req.body || {};
+    const pessoas = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter(Boolean).slice(0, 2);
+    const datas = [...new Set((Array.isArray(b.datas) ? b.datas : []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d))))].slice(0, 120);
+    const horas = [...new Set((Array.isArray(b.horarios) ? b.horarios : []).filter((x) => /^\d\d:\d\d$/.test(String(x))))].slice(0, 6);
+    if (!pessoas.length || !datas.length || !horas.length) return res.json({ choques: [] });
+    const dur = Math.round(Math.max(0.5, Math.min(12, Number(String(b.horas || 1).replace(',', '.')) || 1)) * 60);
+    const ex = await db.all(`SELECT v.data::text AS data, v.horario, v.duracao_min, c.nome AS cliente, e.nome AS cuidador FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e ON e.id IN (v.cuidador_id, v.cuidador2_id)
+      WHERE v.data = ANY(?::date[]) AND v.status NOT IN ('cancelada','falta','dispensada') AND v.contrato_id IS DISTINCT FROM ? AND (v.cuidador_id = ANY(?::int[]) OR v.cuidador2_id = ANY(?::int[])) AND e.id = ANY(?::int[])`, [datas, b.contrato_id ? Number(b.contrato_id) : null, pessoas, pessoas, pessoas]);
+    const ch = []; for (const d of datas) for (const hh of horas) { const a = mins(hh), z = a + dur; for (const v of ex.filter((x) => x.data === d)) { const va = mins(v.horario); if (va == null) continue; const vz = va + (Number(v.duracao_min) || 60); if (a < vz + 30 && va < z + 30) ch.push(`${dataBR(d).slice(0, 5)} às ${hh}: ${String(v.cuidador || '').split(' ')[0]} já está com ${v.cliente} (${LEG[v.horario] || v.horario})`); } }
+    res.json({ choques: [...new Set(ch)] });
+  }));
+  app.get('/api/admin/contratos/:id/cobranca-zap', auth, h(async (req, res) => {
+    soAdm(req);
+    const ct = await db.get('SELECT ct.*, c.nome, c.telefone FROM contratos ct JOIN clientes c ON c.id=ct.cliente_id WHERE ct.id=?', [Number(req.params.id)]); if (!ct) throw erro(404, 'Cuidado não encontrado.');
+    const vs = await db.all("SELECT data::text AS data, horario FROM visitas WHERE contrato_id=? AND status NOT IN ('cancelada') ORDER BY data, horario", [ct.id]);
+    const pags = await db.all("SELECT id, descricao, valor, vencimento::text AS vencimento, status, parcela, txid FROM pagamentos WHERE contrato_id=? AND status <> 'cancelado' ORDER BY id", [ct.id]);
+    const pago = pags.filter((p) => p.status === 'pago').reduce((a, p) => a + Number(p.valor), 0);
+    const aberto = pags.filter((p) => ['pendente', 'atrasado'].includes(p.status)); const prox = aberto[0] || null;
+    const conf = await c.cfg('pix'); const copia = prox && conf && conf.chave ? Pix.gerar(prox.valor, prox.txid || ('PET' + prox.id), conf) : null;
+    const G = (await c.cfg('geral')) || {}; const u0 = String(G.site_url || '').trim(); const site = /^https:\/\/[^\s<>"']+$/i.test(u0) ? u0.replace(/\/$/, '') : '';
+    const horas = [...new Set(vs.map((v) => v.horario))].sort();
+    const nome = String(ct.nome || '').trim().split(/\s+/)[0] || '';
+    const linhas = [`Olá${nome ? ', ' + nome : ''}! 🐾 Aqui está o resumo do cuidado combinado:`, '',
+      `📅 Dias: ${faixasDatas(vs.map((v) => v.data)) || '—'} (${[...new Set(vs.map((v) => v.data))].length} dia${[...new Set(vs.map((v) => v.data))].length === 1 ? '' : 's'})`,
+      `⏰ Horários: ${horas.join(' e ') || '—'}`, `💰 Valor combinado: ${brl(ct.valor_total)}`];
+    if (pago > 0) linhas.push(`✅ Já recebido: ${brl(pago)}`);
+    if (prox) { linhas.push('', `👉 Para pagar agora: ${brl(prox.valor)}${prox.parcela === 'entrada' ? ' (entrada)' : prox.parcela === 'restante' ? ' (restante)' : ''}${prox.vencimento ? ` · até ${dataBR(prox.vencimento)}` : ''}`);
+      if (copia) linhas.push('', 'Pix copia e cola:', copia); }
+    else if (pags.length && !aberto.length) linhas.push('', 'Tudo pago ✅ Obrigado!');
+    if (site) linhas.push('', `No site você vê todos os dias e horários, paga e manda o comprovante: ${site}/#/area`);
+    linhas.push('', 'Qualquer dúvida, é só chamar aqui. 💛');
+    res.json({ telefone: ct.telefone || '', texto: linhas.join('\n'), pix: copia, aberto: prox ? Number(prox.valor) : 0 });
   }));
 
   // ====================================================================
@@ -235,6 +279,21 @@ module.exports = function (c) {
     await db.run("UPDATE visitas SET status='dispensada', ponto_obs=? WHERE id=?", [`Dispensado pelo cliente (já pago, o valor não muda) · registrado por ${String(req.usuario.nome || '').split(' ')[0]}`, id]);
     await avisoDispensa(v, req.usuario.id);
     await auditar(req, 'Horário dispensado pelo cliente', `#${id} ${v.cliente} · ${dataBR(v.data)} ${LEG[v.horario] || v.horario}`);
+    res.json({ ok: true });
+  }));
+
+  // (v5.8.27) 🙅 o PRÓPRIO CLIENTE dispensa um horário do dia (o 2º é opcional dele): precisa ficar pelo menos 1 horário no dia,
+  //  com 2 horas de antecedência. O valor não muda; quem ia recebe o aviso e o horário sai da frente.
+  app.post('/api/cliente/visitas/:id/dispensar', autenticar('cliente'), h(async (req, res) => {
+    const id = Number(req.params.id);
+    const v = await db.get('SELECT v.*, v.data::text AS data, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id WHERE v.id=? AND v.cliente_id=?', [id, req.usuario.id]); if (!v) throw erro(404, 'Horário não encontrado.');
+    if (v.status !== 'agendada') throw erro(400, v.status === 'dispensada' ? 'Este horário já está dispensado.' : 'Só dá para dispensar um horário que ainda não começou.');
+    const ini = new Date(instante(v.data, LEG[v.horario] || v.horario)).getTime(); if (!(ini - Date.now() >= 2 * 3600e3)) throw erro(400, 'Falta menos de 2 horas para este horário. Para mudar, chame no WhatsApp.');
+    const irmas = await db.get("SELECT COUNT(*)::int AS n FROM visitas WHERE cliente_id=? AND data=? AND id<>? AND status NOT IN ('cancelada','dispensada','falta')", [req.usuario.id, v.data, id]);
+    if (!irmas.n) throw erro(400, 'Fica pelo menos 1 horário por dia. Para tirar o dia inteiro, chame no WhatsApp.');
+    await db.run("UPDATE visitas SET status='dispensada', ponto_obs=? WHERE id=?", ['Dispensado pelo cliente pelo site (já pago, o valor não muda)', id]);
+    await avisoDispensa(v, null).catch(() => {});
+    await auditar(req, 'Cliente dispensou um horário', `#${id} ${v.cliente} · ${dataBR(v.data)} ${LEG[v.horario] || v.horario}`);
     res.json({ ok: true });
   }));
 

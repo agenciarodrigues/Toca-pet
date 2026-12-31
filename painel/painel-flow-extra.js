@@ -12,6 +12,23 @@
 
   // ================================================================ 📊 SAÚDE
   let fSit = '', fBusca = '';
+  // (v5.8.27) 🎯 TESTES PARA FECHAR: quem recebeu o teste grátis (que sai do seu painel oficial) e ainda não virou cliente.
+  //  Quando o teste acaba, aparece aqui com a mensagem pronta para chamar no WhatsApp. Sem API: você só toca e manda.
+  P.flowExtra.testes = async function (box) {
+    box.innerHTML = '<p class="sub">Carregando…</p>'; const r = await P.api('GET', '/admin/flow/testes-fechar');
+    const linha = (t) => `<div class="cartao fx-teste ${t.acabou ? 'acabou' : ''}"><div class="fx-t-topo"><b>${esc(t.nome || 'Sem nome')}</b><small>${t.app ? esc(t.app) + ' · ' : ''}teste liberado ${esc(t.liberado_ha)}</small></div>
+      <div class="fx-t-st">${t.virou ? '✅ Virou cliente' : t.acabou ? `⏰ O teste acabou ${esc(t.acabou_ha)}` : `⏳ Ainda no teste (acaba em ${esc(t.falta)})`}${t.chamado_em ? ` · 💬 chamado ${esc(t.chamado_ha)}` : ''}</div>
+      ${t.virou ? '' : `<div class="linha-bts"><a class="bt verde peq" target="_blank" rel="noopener" href="${P.zap(t.whatsapp, t.mensagem)}" data-fxc="${t.id}">💬 Chamar no WhatsApp</a><button type="button" class="bt claro peq" data-fxok="${t.id}">✔ Já resolvi</button></div>`}</div>`;
+    const ab = r.testes.filter((t) => !t.virou && !t.resolvido);
+    box.innerHTML = `<div class="cartao"><h2>🎯 Testes para fechar</h2><p class="sub">Quem pediu teste grátis nos últimos ${r.dias} dias. O teste sai do seu painel oficial; aqui você acompanha e chama na hora certa (quando o teste acaba). ${r.convertidos ? `<b>${r.convertidos} já virou cliente</b> 🎉` : ''}</p>
+      <label class="campo"><span>Mensagem (use {nome}, {site} e {preco})</span><textarea id="fx-tm" rows="4">${esc(r.modelo)}</textarea></label><button type="button" class="bt claro peq" id="fx-tms">Salvar mensagem</button></div>
+      ${ab.length ? ab.map(linha).join('') : P.vazio('Nenhum teste esperando resposta. 🎉')}
+      ${r.testes.filter((t) => t.virou).length ? `<details class="cartao"><summary>✅ Viraram clientes (${r.testes.filter((t) => t.virou).length})</summary>${r.testes.filter((t) => t.virou).map(linha).join('')}</details>` : ''}`;
+    box.onclick = async (ev) => {
+      const c = ev.target.closest('[data-fxc]'); if (c) { P.api('POST', `/admin/flow/testes/${c.dataset.fxc}/chamado`, {}).catch(() => {}); return; }
+      const k = ev.target.closest('[data-fxok]'); if (k) { await P.api('POST', `/admin/flow/testes/${k.dataset.fxok}/chamado`, { resolvido: true }); P.flowExtra.testes(box); return; }
+      if (ev.target.closest('#fx-tms')) { try { await P.api('PUT', '/admin/flow/testes/modelo', { modelo: box.querySelector('#fx-tm').value }); P.toast('✅ Mensagem salva'); P.flowExtra.testes(box); } catch (e) { P.toast(e.message); } } };
+  };
   P.flowExtra.saude = async function (box) {
     box.innerHTML = P.carregando();
     const d = await P.api('GET', '/admin/flow/saude'); const k = d.contagem;

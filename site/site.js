@@ -582,9 +582,26 @@
       const ins = ev.target.closest('[data-instalar]'); if (ins) { instalarApp(ins); return; }
       const fi = ev.target.closest('[data-instalar-fechar]'); if (fi) { try { localStorage.setItem('pet_instalar_fechado', '1'); } catch (e2) { /* ok */ } fi.closest('.instalar-card').remove(); return; }
       const ag = ev.target.closest('[data-agenda-ct]'); if (ag) { agendaCliente(ag.dataset.agendaCt, ag); return; }   // (v5.8.20)
+      const dsp = ev.target.closest('[data-dispensar]'); if (dsp) { if (!confirm('Dispensar este horário? A equipe não vem nele. O outro horário do dia continua, e o valor não muda (o cuidado foi combinado com os 2 horários).')) return;   // (v5.8.27)
+        dsp.disabled = true; try { await api('POST', `/cliente/visitas/${dsp.dataset.dispensar}/dispensar`); toast('🙅 Horário dispensado. Avisamos a equipe.', 4500); const bt = document.querySelector(`[data-agenda-ct="${dsp.dataset.ct}"]`); const box = document.getElementById('ag-cli-' + dsp.dataset.ct); if (box) box.hidden = true; if (bt) agendaCliente(dsp.dataset.ct, bt); } catch (e) { toast(e.message, 5000); dsp.disabled = false; } return; }
       const b = ev.target.closest('[data-cancelar-pedido]'); if (!b) return; if (!confirm('Cancelar este pedido?')) return;
       try { await api('POST', `/cliente/contratos/${b.dataset.cancelarPedido}/cancelar`); toast('Pedido cancelado.'); rotear(); } catch (e) { toast(e.message, 6000); } });
     boasVindasConta();
+  }
+  // (v5.8.27) 📄 RELATÓRIO FINAL do cuidado: dias, horários feitos (chegada e saída), fotos do diário e anotações + avaliar e pedir de novo
+  async function areaRelatorio(el, id) {
+    const r = await api('GET', `/cliente/contratos/${encodeURIComponent(id)}/relatorio`); const R = r.resumo; const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+    const ST = { feita: '✅', dispensada: '🙅', falta: '⚠️', agendada: '🗓️', em_andamento: '🟢' };
+    const dias = [...new Set(r.visitas.map((v) => v.data))];
+    const midia = (m) => m.tipo === 'video' ? `<a class="rel-m video" href="${img(m.id)}" target="_blank" rel="noopener">${m.capa ? `<img src="${img(m.capa)}" alt="Vídeo do cuidado" loading="lazy">` : ''}<i aria-hidden="true">▶</i></a>` : `<a class="rel-m" href="${img(m.id)}" target="_blank" rel="noopener"><img src="${img(m.id)}" alt="Foto do cuidado" loading="lazy"></a>`;
+    el.innerHTML = `<div class="rel">
+      <div class="cartao rel-topo"><div class="rel-pets">${r.pets.map((p) => `<span class="ps-foto ${p.especie}">${fotoPet(p)}</span>`).join('')}</div><div><small>Relatório do cuidado #${r.contrato.id}</small><h2>${esc(r.pets.map((p) => p.nome).join(' e ') || 'Seu pet')}</h2><p>${dias.length ? `${dataBR(dias[0]).slice(0, 5)}${dias.length > 1 ? ' a ' + dataBR(dias[dias.length - 1]).slice(0, 5) : ''}` : ''}</p></div></div>
+      <div class="rel-nums"><div><b>${R.dias}</b><small>dia${R.dias === 1 ? '' : 's'}</small></div><div><b>${R.feitas}</b><small>horário${R.feitas === 1 ? '' : 's'} feitos</small></div><div><b>${String(R.horas).replace('.', ',')}h</b><small>de cuidado</small></div><div><b>${R.fotos}</b><small>foto${R.fotos === 1 ? '' : 's'} e vídeo${R.fotos === 1 ? '' : 's'}</small></div></div>
+      <div class="cartao"><h3>📅 Dia a dia</h3>${dias.map((d) => { const dd = new Date(d + 'T12:00:00'); const reg = r.diario.filter((x) => x.data === d);
+        return `<div class="rel-dia"><span class="agc-data"><b>${dd.getDate()}</b><small>${DS[dd.getDay()]}</small></span><div class="rel-dc">${r.visitas.filter((v) => v.data === d).map((v) => `<div class="rel-h">${ST[v.status] || '•'} <b>${esc(v.horario)}</b>${v.chegou ? ` <small>chegou ${v.chegou}${v.saiu ? ' · saiu ' + v.saiu : ''}</small>` : ''}${v.status === 'dispensada' ? ' <small>você dispensou</small>' : ''}${v.quem ? ` <small>· ${esc(v.quem)}</small>` : ''}</div>`).join('')}
+          ${reg.map((x) => `${x.texto ? `<p class="rel-txt">“${esc(x.texto)}”</p>` : ''}${(x.midias || []).length ? `<div class="rel-midias">${x.midias.map(midia).join('')}</div>` : ''}`).join('')}</div></div>`; }).join('') || '<p class="sub">Os dias aparecem aqui assim que o cuidado começar.</p>'}</div>
+      <div class="rel-acoes"><a class="bt laranja" href="#/area/visitas">⭐ Avaliar os horários</a><a class="bt claro" href="#/area/contratar">🔁 Pedir de novo</a><a class="bt claro" href="#/area">Voltar</a></div>
+      <p class="sub">As fotos e os vídeos ficam guardados por alguns dias. Quer guardar? Toque e salve no seu celular.</p></div>`;
   }
   // (v5.8.20) 📅 agenda completa do cuidado: todos os dias e horários combinados, com o que já foi feito
   async function agendaCliente(id, bt) {
@@ -597,7 +614,7 @@
       const hm = (t) => { if (!t) return ''; const d = new Date(new Date(t).getTime() - 3 * 3600e3); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
       const dias = [...new Set(l.map((v) => v.data))];
       box.innerHTML = `${dias.map((d) => { const dd = new Date(d + 'T12:00:00'); return `<div class="agc-dia ${d === hj ? 'hoje' : d < hj ? 'passou' : ''}"><span class="agc-data"><b>${dd.getDate()}</b><small>${DS[dd.getDay()]}</small></span><div class="agc-hs">${l.filter((v) => v.data === d).map((v) =>
-        `<div class="agc-h"><b>${esc(faixaVisita(v))}</b><small>${ST[v.status] || esc(v.status)}${v.cuidador ? ' · ' + esc([v.cuidador, v.cuidador2].filter(Boolean).join(' + ')) : ''}${v.checkin_em ? ` · chegou ${hm(v.checkin_em)}${v.checkout_em ? ', saiu ' + hm(v.checkout_em) : ''}` : ''}</small></div>`).join('')}</div></div>`; }).join('') || '<p class="sub">Os dias aparecem aqui assim que o cuidado for confirmado.</p>'}
+        `<div class="agc-h"><b>${esc(faixaVisita(v))}</b>${v.status === 'agendada' && d >= hj && l.filter((x) => x.data === d && !['cancelada', 'dispensada', 'falta'].includes(x.status)).length > 1 ? `<button type="button" class="agc-disp" data-dispensar="${v.id}" data-ct="${id}">🙅 Não precisa vir</button>` : ''}<small>${ST[v.status] || esc(v.status)}${v.cuidador ? ' · ' + esc([v.cuidador, v.cuidador2].filter(Boolean).join(' + ')) : ''}${v.checkin_em ? ` · chegou ${hm(v.checkin_em)}${v.checkout_em ? ', saiu ' + hm(v.checkout_em) : ''}` : ''}</small></div>`).join('')}</div></div>`; }).join('') || '<p class="sub">Os dias aparecem aqui assim que o cuidado for confirmado.</p>'}
         <p class="agc-nota">⏱️ Todos os dias e horários ficam gravados. Se o trânsito ou o transporte atrasar alguns minutos, <b>o tempo começa a contar quando a gente chega</b> e você recebe o aviso no celular na chegada e na saída.</p>`;
     } catch (e) { box.innerHTML = `<p class="sub">${esc(e.message)}</p>`; }
   }
@@ -621,7 +638,7 @@
     const linhaTempo = ['recusado', 'cancelado'].includes(c.status) ? '' : `<ol class="ct-tempo">${passos.map(([n, st]) => `<li class="${st > 0 ? 'ok' : st === 0 ? 'agora' : ''}"><i></i><span>${n}</span></li>`).join('')}</ol>`;
     const ajuste = d.ajustado_em && c.status === 'em_analise' ? '<small class="linha-st ajustado">✏️ A equipe ajustou o seu pedido. Confira os detalhes e o valor.</small>' : '';
     return `<div class="visita ct-${c.status}"><div class="dia"><b>${C ? (C.visitas_dia || 1) + 'x' : c.visitas_total}</b><small>${C ? 'por dia' : 'visitas'}</small></div><div style="flex:1;min-width:0"><b>${esc(nome)}</b><br><small>${quando} · ${brl(c.valor_total)}</small>${linhaTempo}${quem}${ajuste}${msg}
-      ${['aguardando_pagamento', 'ativo', 'pausado', 'concluido'].includes(c.status) && (C || W) ? `<div style="margin-top:8px"><button type="button" class="bt claro pequeno" data-agenda-ct="${c.id}">📅 Ver todos os dias e horários</button></div><div class="ag-cli" id="ag-cli-${c.id}" hidden></div>` : ''}
+      ${['aguardando_pagamento', 'ativo', 'pausado', 'concluido'].includes(c.status) && (C || W) ? `<div style="margin-top:8px"><button type="button" class="bt claro pequeno" data-agenda-ct="${c.id}">📅 Ver todos os dias e horários</button> <a class="bt claro pequeno" href="#/area/relatorio/${c.id}">📄 Relatório${c.status === 'concluido' ? ' final' : ' até agora'}</a></div><div class="ag-cli" id="ag-cli-${c.id}" hidden></div>` : ''}
       ${c.status === 'aguardando_pagamento' && c.pagamento_pendente ? `<div style="margin-top:8px"><a class="bt laranja pequeno" href="#/area/pagar/${c.pagamento_pendente}">Pagar com Pix</a></div>` : ''}
       ${c.status === 'em_analise' ? `<div style="margin-top:8px"><button class="bt claro pequeno" data-cancelar-pedido="${c.id}">Cancelar pedido</button></div>` : ''}</div><span class="st ${c.status === 'aguardando_pagamento' || c.status === 'em_analise' ? 'pendente' : ''}">${ST_CT[c.status] || c.status}</span></div>`;
   }
@@ -824,10 +841,10 @@
     const P = S.site.planos; const K = P.casa || {}; const PS = P.passeio_hora || {}; const X = P.extras || { itens_nossos: {}, banho: {} };
     const caes = () => S.pets.filter((p) => p.especie === 'cao');
     const E = S.ctE || { tipo: 'casa', pets: S.pets.slice(0, K.max_pets || 5).map((p) => p.id), periodo: ((K.periodos || [])[0] || {}).id || 'avulso', horas: Number((K.horas || [1])[0]) || 1,
-      dias: [0, 1, 2, 3, 4, 5, 6], chegadas: [], inicio: null, mes: null, saida: false, itens_cao: 0, itens_gato: 0, banho: false,
+      dias: [0, 1, 2, 3, 4, 5, 6], datas: [], chegadas: [], inicio: null, mes: null, saida: false, itens_cao: 0, itens_gato: 0, banho: false,
       ph: (PS.horas || [1]).map(Number).includes(1) ? 1 : (PS.horas || [1])[0], pper: [], pdias: [1, 3, 5], psem: (PS.semanas || [1])[0] };
     if (S.ctRepetir) { Object.assign(E, S.ctRepetir); S.ctRepetir = null; }
-    S.ctE = E; if (!Array.isArray(E.chegadas)) E.chegadas = [];
+    S.ctE = E; if (!Array.isArray(E.chegadas)) E.chegadas = []; if (!Array.isArray(E.datas)) E.datas = [];   // (v5.8.27) 📅 dias livres
     E.horas = 1;   // (v5.3) cada horário é de 1 hora; mais tempo = mais um horário (hora extra)
     // (v5.3) minV = horários que a diária cobre (2). Basta 1 para pedir (mesmo valor). Do 3º em diante, hora extra.
     const VD = K.visitas_dia || { min: 2, max: 3, padrao: 2 }; const maxV = Math.max(1, Number(VD.max) || 3); const minV = Math.max(1, Math.min(maxV, Number(K.horas_incluidas) || 2));
@@ -847,24 +864,27 @@
     const especies = () => petsSel().map((p) => p.especie);
     const grupoDe = (n) => (K.grupos || []).find((g) => Number(g.pets) === n) || null;
     const per = () => (K.periodos || []).find((p) => p.id === E.periodo) || { dias: 1, nome: 'Só um dia' };
-    const multi = () => E.tipo === 'casa' ? Number(per().dias) > 1 : true;
-    const corpoHor = () => E.tipo === 'casa' ? { plano: 'casa', especies: especies(), horas: E.horas, periodo: E.periodo, dias_semana: multi() ? E.dias : [], inicio: E.inicio }
+    const multi = () => E.tipo === 'casa' ? E.datas.length > 1 : true;
+    const corpoHor = () => E.tipo === 'casa' ? { plano: 'casa', especies: especies(), horas: E.horas, periodo: 'livre', datas: E.datas.length ? E.datas : undefined, inicio: E.datas[0] || E.inicio }
       : { plano: 'passeio', especies: ['cao'], horas: E.ph, dias_semana: E.pdias, semanas: E.psem, inicio: E.inicio };
-    const corpoPedido = () => E.tipo === 'casa' ? { plano: 'casa', pets: E.pets, horas: E.horas, periodo: E.periodo, chegada: E.chegadas.slice().sort()[0], chegadas: E.chegadas.slice().sort(), inicio: E.inicio, dias_semana: multi() ? E.dias : [], saida_cao: E.saida, itens_cao: E.itens_cao, itens_gato: E.itens_gato, banho: E.banho }
+    const corpoPedido = () => E.tipo === 'casa' ? { plano: 'casa', pets: E.pets, horas: E.horas, periodo: 'livre', datas: E.datas.slice().sort(), chegada: E.chegadas.slice().sort()[0], chegadas: E.chegadas.slice().sort(), inicio: E.datas[0] || E.inicio, dias_semana: [], saida_cao: E.saida, itens_cao: E.itens_cao, itens_gato: E.itens_gato, banho: E.banho }
       : { plano: 'passeio', pets: E.pets.filter((id) => caes().some((c) => c.id === id)), horas: E.ph, periodos: E.pper, dias_semana: E.pdias, semanas: E.psem, inicio: E.inicio };
-    const pronto = () => E.inicio && petsSel().length && (E.tipo === 'casa' ? E.chegadas.length >= 1 : E.pper.length && E.pdias.length && corpoPedido().pets.length);
+    const pronto = () => E.inicio && petsSel().length && (E.tipo === 'casa' ? E.chegadas.length >= 1 && E.datas.length >= 1 : E.pper.length && E.pdias.length && corpoPedido().pets.length);
     async function buscarHorarios(silencioso) {
       if (!petsSel().length) { H = null; return desenhar(); }
       try {
         const r = await api('POST', S.token ? '/cliente/horarios' : '/publico/horarios', corpoHor()); if (!el.isConnected) return; H = r; H.em = new Date();
-        if (!E.inicio || E.inicio < r.minimo) {
+        if (E.tipo === 'casa') { const fora = E.datas.filter((d) => d < r.minimo); if (fora.length) E.datas = E.datas.filter((d) => d >= r.minimo);
+          if (!E.datas.length) { const primeiro = (r.calendario.find((d) => d.status === 'livre' || d.status === 'poucos') || r.calendario[0] || {}).data || r.minimo; E.datas = [primeiro]; E.inicio = primeiro; E.mes = primeiro.slice(0, 7); return buscarHorarios(silencioso); }
+          E.inicio = E.datas[0]; if (!E.mes) E.mes = E.inicio.slice(0, 7); }
+        if (E.tipo !== 'casa' && (!E.inicio || E.inicio < r.minimo)) {
           // (v4.5) abre no primeiro dia que ainda tem horário livre (à noite, hoje já passou: vai para amanhã)
           const primeiro = (r.calendario.find((d) => d.status === 'livre' || d.status === 'poucos') || r.calendario[0] || {}).data || r.minimo;
           E.inicio = primeiro; E.mes = primeiro.slice(0, 7);
           if (primeiro !== r.inicio) return buscarHorarios(silencioso);
         }
         if (!E.mes) E.mes = E.inicio.slice(0, 7);
-        if (r.inicio !== E.inicio) { E.inicio = r.inicio; }
+        if (E.tipo !== 'casa' && r.inicio !== E.inicio) { E.inicio = r.inicio; }
         if (E.tipo === 'casa' && E.chegadas.length) { const livres = (r.horarios || []).filter((h) => h.livre).map((h) => h.hora); const saiu = E.chegadas.filter((c) => !livres.includes(c));
           if (saiu.length) { E.chegadas = E.chegadas.filter((c) => livres.includes(c)); if (silencioso) toast(`O horário das ${saiu.join(' e ')} acabou de ser reservado. Escolha outro. 🎟️`, 5000); } }
         if (E.tipo === 'passeio') { const liv = (r.periodos_dia || []).filter((p) => p.livre).map((p) => p.id); const tirou = E.pper.filter((p) => !liv.includes(p)); E.pper = E.pper.filter((p) => liv.includes(p)); if (tirou.length && silencioso) toast('Uma das saídas acabou de ser reservada. Escolha outra. 🎟️', 5000); }
@@ -885,7 +905,8 @@
       const out = []; for (let i = 0; i < pri.getUTCDay(); i++) out.push('<span></span>');
       for (let d = 1; d <= dm; d++) { const iso = `${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`; const c = cal[iso]; const st = c ? STC[c.status] : iso < minimo || iso > ult ? 'fora' : '';
         const off = !c || ['lotado', 'fechado', 'folga'].includes(c.status);
-        out.push(`<button type="button" data-dia="${iso}" class="${st} ${iso === E.inicio ? 'inicio' : ''}" ${off ? 'disabled' : ''} aria-pressed="${iso === E.inicio}" aria-label="${d} de ${MESES[mes - 1]}${c ? ', ' + { livre: 'com horários', poucos: 'poucos horários', lotado: 'lotado', fechado: 'fechado', folga: 'sem atendimento' }[c.status] : ''}">${d}</button>`); }
+        const esc1 = E.tipo === 'casa' ? E.datas.includes(iso) : iso === E.inicio;
+        out.push(`<button type="button" data-dia="${iso}" class="${st} ${esc1 ? 'inicio' : ''}" ${off ? 'disabled' : ''} aria-pressed="${esc1}" aria-label="${d} de ${MESES[mes - 1]}${c ? ', ' + { livre: 'com horários', poucos: 'poucos horários', lotado: 'lotado', fechado: 'fechado', folga: 'sem atendimento' }[c.status] : ''}">${d}</button>`); }
       return `<div class="calendario cal-vivo"><div class="cal-cab"><button type="button" data-mes="-1" aria-label="Mês anterior">‹</button><b>${MESES[mes - 1]} ${ano}</b><button type="button" data-mes="1" aria-label="Próximo mês">›</button></div>
         <div class="cal-grade">${DSEM.map((d) => `<div class="dsem">${d[0]}</div>`).join('')}${out.join('')}</div>
         <div class="cal-leg"><span><i class="lv"></i>com horários</span><span><i class="pc"></i>últimos horários</span><span><i class="lt"></i>lotado</span></div></div>`;
@@ -935,13 +956,14 @@
           ${g ? `<div class="grupo-chip" style="--g:${esc(g.cor || '#FFD45C')}"><b>${esc(g.nome)}</b><span>${esc(g.texto || '')}${Number(g.profissionais) > 1 ? ' · <b>2 cuidadores de animais</b>' : ''}</span></div>` : esps.length > (K.max_pets || 5) ? `<div class="alerta suave"><span>Mais de ${K.max_pets || 5} pets? Chame no WhatsApp que montamos junto.</span><a class="bt pequeno" href="${zap('Olá! Tenho ' + esps.length + ' pets e quero um orçamento.')}" target="_blank" rel="noopener">WhatsApp</a></div>` : ''}
           ${(() => { const { d, x, h } = diariaDe(K); return `<div class="nota-diaria"><b>📅 Diária: ${nC ? `🐶 ${brl0(d.cao)} por cão` : ''}${nC && nG ? ' · ' : ''}${nG ? `🐱 ${brl0(d.gato)} por gato` : ''}${!nC && !nG ? `🐶 ${brl0(d.cao)} por cão · 🐱 ${brl0(d.gato)} por gato` : ''}</b><span>Cada diária = até ${h} horas de cuidado no dia (com 1 hora, o valor é o mesmo). Todos os pets da casa juntos, como família.</span>
             ${x ? `<span class="nd-extra">⏱️ Hora extra: + ${nC || !nG ? `${brl0(x.cao)} por cão` : ''}${(nC && nG) || (!nC && !nG) ? ' · + ' : ''}${nG || !nC ? `${brl0(x.gato)} por gato` : ''}, por hora. Só se couber na nossa agenda.</span>` : ''}</div>`; })()}</div>
-        <div class="cartao passo-c"><h3>Por quanto tempo?</h3><div class="seg" role="group">${(K.periodos || []).map((p) => `<button type="button" data-per="${p.id}" aria-pressed="${p.id === E.periodo}">${esc(p.nome)}</button>`).join('')}</div>
-          ${multi() ? `<h4 style="margin:14px 0 8px">Em quais dias da semana?</h4><div class="opcoes">${DSEM.map((d, i) => `<label class="opcao"><input type="checkbox" data-dow="${i}" ${E.dias.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>` : ''}</div>
-        <div class="cartao passo-c"><div class="h-vivo"><h3>${multi() ? 'Começa quando? E os horários das visitas?' : 'Que dia? E os horários das visitas?'}</h3>${vivo}</div>
+        <div class="cartao passo-c dias-livres"><h3>Quais dias?</h3><p class="sub-c">Toque nos dias no calendário: <b>1, 3, 10, 22… do jeito que você quiser</b>, seguidos ou salteados. Toque de novo para tirar.</p>
+          <div class="dl-lista">${E.datas.length ? E.datas.slice().sort().map((d) => `<span class="dl-d">${DSEM[new Date(d + 'T12:00:00Z').getUTCDay()].slice(0, 3)} ${dataBR(d).slice(0, 5)}<button type="button" data-tira-dia="${d}" aria-label="Tirar o dia ${dataBR(d)}">✕</button></span>`).join('') : '<small>Nenhum dia escolhido ainda.</small>'}</div>
+          <div class="dl-acoes"><b>${E.datas.length} dia${E.datas.length === 1 ? '' : 's'}</b>${E.datas.length ? `<button type="button" class="link-bt" data-dl="semana">+ 7 dias seguidos</button><button type="button" class="link-bt" data-dl="limpar">Limpar</button>` : ''}</div></div>
+        <div class="cartao passo-c"><div class="h-vivo"><h3>Escolha os dias no calendário e os horários</h3>${vivo}</div>
           ${ultimaHora() ? (UHc.valor_dia ? `<div class="ultima-hora">⚡ <b>Pedido de última hora:</b> diária de ${nC ? `🐶 ${brl0(UHc.valor_dia.cao)}` : ''}${nC && nG ? ' e ' : ''}${nG ? `🐱 ${brl0(UHc.valor_dia.gato)}` : ''} por pet, ${diariaDe(K).h} horas por direito, se tiver horário livre.${noiteHoje() ? ` <b>Pedido feito à noite: hoje só dá ${Number(UHc.noite_horas) || 1} hora.</b> Escolha 1 horário ou comece amanhã.` : ''}</div>` : `<div class="ultima-hora">⚡ <b>Pedido de última hora, sem taxa:</b> mesmo valor da diária (promoção), se tiver horário livre.</div>`) : ''}
-          <p class="sub-c">${minV > 1 ? `A diária cobre <b>até ${minV} horários de 1 hora</b>. Precisa só de 1 hora? Pode: o valor é o mesmo.` : 'Escolha o horário.'}${multi() ? ' Os horários valem para todos os dias do período.' : ''}</p>
+          <p class="sub-c">${minV > 1 ? `A diária cobre <b>até ${minV} horários de 1 hora</b>. Precisa só de 1 hora? Pode: o valor é o mesmo.` : 'Escolha o horário.'}${E.datas.length > 1 ? ` Aparecem só os horários livres <b>em todos os ${E.datas.length} dias</b>. Horário que sumiu? Um dos dias está cheio nessa hora: tire esse dia ou escolha outro horário.` : ''}</p>
           ${E.chegadas.length ? `<div class="vis-esc">${E.chegadas.slice().sort().map((c, i) => `<span class="${i >= minV ? 've-extra' : ''}">${i >= minV ? '⏱️ Hora extra' : i + 1 + 'º horário'} · <b>${c}</b> às ${String(Math.floor((mi(c) + E.horas * 60) / 60)).padStart(2, '0')}:${String((mi(c) + E.horas * 60) % 60).padStart(2, '0')}</span>`).join('')}</div>` : ''}
-          <div class="dia-hora">${calendario()}<div class="horarios-vivo">${E.inicio ? `<h4 class="dia-esc">${new Date(E.inicio + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</h4>` : ''}${horariosCasa()}</div></div>
+          <div class="dia-hora">${calendario()}<div class="horarios-vivo">${E.tipo === 'casa' && E.datas.length > 1 ? `<h4 class="dia-esc">${E.datas.length} dias · de ${dataBR(E.datas[0]).slice(0, 5)} a ${dataBR(E.datas[E.datas.length - 1]).slice(0, 5)}</h4>` : E.inicio ? `<h4 class="dia-esc">${new Date(E.inicio + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</h4>` : ''}${horariosCasa()}</div></div>
           ${cartaoHoraExtra(nC, nG)}
           <div class="aviso-hora"><span class="ah-ic" aria-hidden="true">⏱️</span><div><b>Seu horário fica reservado só para você.</b> Às vezes o trânsito, o ônibus ou o atendimento anterior atrasam a chegada alguns minutos. Sem problema: <b>o tempo começa a contar quando a gente chega</b> e você recebe o horário completo. Ex.: marcou 9h por 1 hora e chegamos 9h30, ficamos até 10h30. Você recebe um aviso no celular na hora em que chegamos, com o horário de saída.</div></div></div>
           <div class="aviso-hora"><span class="ah-ic" aria-hidden="true">🏠</span><div><b>O cuidado em casa é feito quando você não está em casa</b> (viagem, trabalho, fim de semana fora). Só no <b>passeio com o cão</b> você pode estar em casa. Embaixo de cada horário livre aparece quem está disponível.</div></div>
@@ -1010,7 +1032,13 @@
         else { const ord = E.chegadas.slice().sort(); if (ord.length > minV) E.chegadas = E.chegadas.filter((h) => h !== ord[ord.length - 1]); } return muda(false); }
       if (t.dataset.ph) { E.ph = Number(t.dataset.ph); return muda(true); }
       if (t.dataset.psem) { E.psem = Number(t.dataset.psem); return muda(true); }
-      if (t.dataset.dia) { E.inicio = t.dataset.dia; return muda(true); }
+      if (t.dataset.dia) { const d = t.dataset.dia;
+        if (E.tipo === 'casa') { if (E.datas.includes(d)) { if (E.datas.length === 1) { toast('Escolha pelo menos 1 dia.', 2500); return; } E.datas = E.datas.filter((x) => x !== d); } else { if (E.datas.length >= 62) { toast('São no máximo 62 dias por pedido. Para mais, chame no WhatsApp.', 4000); return; } E.datas = E.datas.concat(d).sort(); } E.inicio = E.datas[0]; return muda(true); }
+        E.inicio = d; return muda(true); }
+      if (t.dataset.tiraDia) { if (E.datas.length > 1) { E.datas = E.datas.filter((x) => x !== t.dataset.tiraDia); E.inicio = E.datas[0]; return muda(true); } toast('Escolha pelo menos 1 dia.', 2500); return; }
+      if (t.dataset.dl === 'limpar') { E.datas = [E.datas.slice().sort()[0]]; E.inicio = E.datas[0]; return muda(true); }
+      if (t.dataset.dl === 'semana') { const cal = H && H.calendario ? Object.fromEntries(H.calendario.map((x) => [x.data, x])) : {}; let d = E.datas.slice().sort().pop(); const novo = new Set(E.datas);
+        for (let i = 0, n = 0; i < 30 && n < 7; i++) { d = somaDias(d, 1); const c = cal[d]; if (c && ['livre', 'poucos'].includes(c.status)) { novo.add(d); n++; } } E.datas = [...novo].sort().slice(0, 62); E.inicio = E.datas[0]; return muda(true); }
       if (t.dataset.hora) { const h = t.dataset.hora;
         if (E.chegadas.includes(h)) { const o = E.chegadas.slice().sort(); const i = o.indexOf(h);
           // (v5.6) tirar um do meio deixaria horários separados: fica só o que vem antes dele
@@ -2022,15 +2050,15 @@
     if (partes[0] === 'conversas') { app.innerHTML = carregando(); try { await telaConversas(app); } catch (e) { erroNa(app, e); } window.scrollTo(0, 0); return; }
     if (partes[0] === 'galeria') { app.innerHTML = carregando(); try { await telaGaleria(app); } catch (e) { erroNa(app, e); } window.scrollTo(0, 0); return; }
     if (partes[0] === 'loja') { app.innerHTML = carregando(); try { await telaLoja(app, partes[1]); } catch (e) { erroNa(app, e); } window.scrollTo(0, 0); return; }
-    if (partes[0] === 'entrar' || partes[0] === 'criar') { if (S.token) { location.hash = '#/area'; return; } app.innerHTML = telaEntrar(partes[0]); ligarEntrar(partes[0]); window.scrollTo(0, 0); return; }
+    if (partes[0] === 'entrar' || partes[0] === 'criar') { if (S.token) { let v = ''; try { v = sessionStorage.getItem('pet_voltar') || ''; sessionStorage.removeItem('pet_voltar'); } catch (e) { /* ok */ } location.hash = /^#\/area/.test(v) ? v : '#/area'; return; } app.innerHTML = telaEntrar(partes[0]); ligarEntrar(partes[0]); window.scrollTo(0, 0); return; }
     if (partes[0] === 'area') {
-      if (!S.token) { location.hash = '#/entrar'; return; }
-      const sub = partes[1] || ''; const aba = sub === 'pet' ? 'pets' : sub === 'pagar' ? 'pagamentos' : sub === 'avisos' ? '' : sub;
+      if (!S.token) { try { sessionStorage.setItem('pet_voltar', location.hash); } catch (e) { /* ok */ } location.hash = '#/entrar'; return; }
+      const sub = partes[1] || ''; const aba = sub === 'pet' ? 'pets' : sub === 'pagar' ? 'pagamentos' : sub === 'avisos' || sub === 'relatorio' ? '' : sub;
       app.innerHTML = moldura(aba, carregando());
       try {
         await carregarEu(); app.innerHTML = moldura(aba, carregando()); const el = $('#area-corpo');
         const mapa = { '': areaInicio, patinhas: areaPatinhas, pets: areaPets, contratar: areaContratar, diario: areaDiario, visitas: areaVisitas, relatorios: areaDiario, pagamentos: areaPagamentos, conversa: areaConversa, dados: async (e) => { await areaDados(e, /novo=1/.test(qs || '')); const on = !!(await inscricaoAtual()); e.insertAdjacentHTML('beforeend', `<div class="cartao"><h2>🔔 Avisos neste aparelho</h2><p style="color:var(--texto2)">${on ? 'Ligados: você recebe aqui quando batemos o ponto de entrada e de saída, fotos novas e pagamentos.' : 'Desligados. Ligue para saber na hora quando chegamos e saímos.'}</p><button class="bt ${on ? 'claro' : 'laranja'}" data-avisos="${on ? 'desligar' : 'ligar'}">${on ? 'Desligar neste aparelho' : '🔔 Ativar avisos'}</button></div>`); }, avisos: areaAvisos };
-        if (sub === 'pet') await areaPet(el, partes[2]); else if (sub === 'pagar') await areaPagar(el, partes[2]); else if (sub === 'renovar') await areaRenovar(el, partes[2]); else await (mapa[sub] || areaInicio)(el);
+        if (sub === 'pet') await areaPet(el, partes[2]); else if (sub === 'pagar') await areaPagar(el, partes[2]); else if (sub === 'renovar') await areaRenovar(el, partes[2]); else if (sub === 'relatorio') await areaRelatorio(el, partes[2]); else await (mapa[sub] || areaInicio)(el);
         agendarTermos(); exigirAvisosPet();   // (v5.8.13) 🔔 avisos obrigatórios para o cliente logado
       } catch (e) { const el = $('#area-corpo'); if (el) erroNa(el, e); }
       return;

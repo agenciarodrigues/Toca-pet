@@ -240,6 +240,9 @@ ALTER TABLE equipe ADD COLUMN IF NOT EXISTS semana JSONB;
 ALTER TABLE visitas ADD COLUMN IF NOT EXISTS a_caminho_em TIMESTAMPTZ;
 ALTER TABLE visitas ADD COLUMN IF NOT EXISTS a_caminho_min INTEGER;
 ALTER TABLE contratos ADD COLUMN IF NOT EXISTS renovar_avisado_em TIMESTAMPTZ;
+-- v5.8.27: fotos e vídeos do diário podem morar no Cloudflare R2 (o banco guarda só o endereço)
+ALTER TABLE arquivos ADD COLUMN IF NOT EXISTS r2_chave TEXT;
+ALTER TABLE arquivos ALTER COLUMN dados DROP NOT NULL;
 -- v5.8.23: sem a entrada de 75% a equipe não vai (o Administrador pode liberar); o horário é solto 12h antes
 ALTER TABLE contratos ADD COLUMN IF NOT EXISTS liberado_sem_entrada BOOLEAN NOT NULL DEFAULT FALSE;
 `;

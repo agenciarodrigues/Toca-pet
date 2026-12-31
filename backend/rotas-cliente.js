@@ -196,14 +196,16 @@ module.exports = function (c) {
     const pets = ids.length ? await db.all('SELECT id, nome, especie FROM pets WHERE cliente_id=? AND ativo AND id = ANY(?::int[])', [req.usuario.id, ids]) : [];
     if (!pets.length) throw erro(400, 'Escolha pelo menos um pet (cadastre o pet primeiro).');
     const hoje = Precos.iso(new Date()); const min = Precos.somaDias(hoje, Number(planos.antecedencia_dias || 0));
-    const inicio = /^\d{4}-\d{2}-\d{2}$/.test(String(b.inicio || '')) ? b.inicio : min;
+    const livres = Array.isArray(b.datas) ? [...new Set(b.datas.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d))))].sort() : null;   // (v5.8.27) dias livres
+    if (livres && livres.length && livres[livres.length - 1] > Precos.somaDias(hoje, 180)) throw erro(400, 'Escolha dias dentro dos próximos 6 meses.');
+    const inicio = livres && livres.length ? livres[0] : /^\d{4}-\d{2}-\d{2}$/.test(String(b.inicio || '')) ? b.inicio : min;
     if (inicio < min) throw erro(400, 'Escolha um dia de começo a partir de ' + min.split('-').reverse().join('/') + '.');
     if (inicio > Precos.somaDias(hoje, 180)) throw erro(400, 'Escolha um começo dentro dos próximos 6 meses.');
     const dias = (Array.isArray(b.dias_semana) ? b.dias_semana : []).map(Number).filter((x) => x >= 0 && x <= 6);
     // (v4) o site contrata só o cuidado em casa (por pet e por hora) ou o passeio por hora; os planos antigos ficaram só no histórico
     if (!['casa', 'passeio'].includes(b.plano)) throw erro(400, 'Escolha o cuidado em casa ou o passeio.');
     const calc = b.plano === 'casa'
-      ? Precos.calcularCasa(planos, { pets, horas: b.horas, periodo: b.periodo, chegada: b.chegada, chegadas: Array.isArray(b.chegadas) ? b.chegadas : undefined, inicio, dias_semana: dias, saida_cao: !!b.saida_cao, itens_cao: b.itens_cao, itens_gato: b.itens_gato, banho: !!b.banho })
+      ? Precos.calcularCasa(planos, { datas: livres && livres.length ? livres : undefined, pets, horas: b.horas, periodo: b.periodo, chegada: b.chegada, chegadas: Array.isArray(b.chegadas) ? b.chegadas : undefined, inicio, dias_semana: dias, saida_cao: !!b.saida_cao, itens_cao: b.itens_cao, itens_gato: b.itens_gato, banho: !!b.banho })
       : Precos.calcularPasseioHora(planos, { pets, horas: b.horas, periodos: b.periodos, dias_semana: dias, semanas: b.semanas, inicio });
     return { calc, pets, inicio, dias, b };
   }

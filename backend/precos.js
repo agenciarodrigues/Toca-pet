@@ -224,8 +224,12 @@ function calcularCasa(C, pedido) {
   const grupo = grupos.find((g) => Number(g.pets) === pets.length) || grupos.filter((g) => Number(g.pets) <= pets.length).pop() || { id: 'individual', nome: 'Individual', profissionais: 1 };
   const horas = pedido.horas == null || pedido.horas === '' ? 1 : Number(pedido.horas);   // (v5.3) cada horário é de 1h; mais tempo = hora extra
   if (!(horas >= 1 && horas <= 4 && (horas === 1 || (K.horas || []).map(Number).includes(horas)))) throw erro400('Escolha quantas horas tem cada horário.');
-  const per = (K.periodos || []).find((x) => x.id === pedido.periodo);
-  if (!per) throw erro400('Escolha por quanto tempo (só um dia, 1 semana…).');
+  // (v5.8.27) 📅 dias LIVRES: o cliente escolhe os dias que quiser (1, 3, 10, 22…), seguidos ou salteados
+  let livres = Array.isArray(pedido.datas) ? [...new Set(pedido.datas.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d))))].sort() : null;
+  if (!(livres && livres.length) && !(K.periodos || []).some((x) => x.id === pedido.periodo) && /^\d{4}-\d{2}-\d{2}$/.test(String(pedido.inicio || ''))) livres = [pedido.inicio];   // sem período: começa com 1 dia
+  if (livres && livres.length > 62) throw erro400('São no máximo 62 dias por pedido. Para mais, chame no WhatsApp.');
+  const per = livres && livres.length ? { id: 'livre', nome: `${livres.length} dia${livres.length > 1 ? 's' : ''} escolhido${livres.length > 1 ? 's' : ''}`, dias: livres.length } : (K.periodos || []).find((x) => x.id === pedido.periodo);
+  if (!per) throw erro400('Escolha os dias no calendário.');
   // (v4.2) visitas no dia: o cliente escolhe de 1 até o máximo (padrão 2 de 1h: manhã + tarde ou noite; podem ser seguidas)
   const VD = K.visitas_dia || PADRAO.casa.visitas_dia; const maxV = Math.max(1, Math.min(6, Number(VD.max) || 3));
   const brutas = (Array.isArray(pedido.chegadas) && pedido.chegadas.length ? pedido.chegadas : [pedido.chegada]).slice(0, 10);
@@ -242,8 +246,8 @@ function calcularCasa(C, pedido) {
   const blocos = blocosDe(inis, horas);
   if (blocos.length > 1 && K.horarios_seguidos !== false && !pedido.permitir_separados) throw erro400('Os horários do dia precisam ser seguidos (ex.: 9h e 10h). Horários separados, só combinando com o suporte pelo WhatsApp, conforme a região.');
   const ini = inis[0], nV = inis.length;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(pedido.inicio || ''))) throw erro400('Escolha o dia de começo.');
-  const datas = datasNoPeriodo(pedido.inicio, Number(per.dias) || 1, pedido.dias_semana);
+  if (!(livres && livres.length) && !/^\d{4}-\d{2}-\d{2}$/.test(String(pedido.inicio || ''))) throw erro400('Escolha o dia de começo.');
+  const datas = livres && livres.length ? livres : datasNoPeriodo(pedido.inicio, Number(per.dias) || 1, pedido.dias_semana);
   if (!datas.length) throw erro400('Escolha pelo menos um dia da semana dentro do período.');
   const VH = K.valor_dia || K.valor_hora || {}, VF = K.valor_dia_festivo || K.valor_hora_festivo || {};
   const VX = K.valor_hora_extra || {}; const xc = Number(VX.cao ?? (Number(VH.cao) || 0)), xg = Number(VX.gato ?? (Number(VH.gato) || 0));

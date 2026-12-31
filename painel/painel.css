@@ -1424,3 +1424,9 @@ html[data-tema=escuro] .kpi.rosa{ background:#3A1F1F; border-color:#5A2E2E; } ht
 .mc-hoje[hidden],.mc-aviso[hidden]{display:none!important}
 .mc-valor input{font-size:20px;font-weight:700}.mc-valor .obrig{color:#F28C38}
 .mc-conf-v{margin:0;padding:10px 12px;border-radius:12px;background:rgba(51,214,159,.12);font-size:15px}
+/* (v5.8.27) cobrança no WhatsApp e agenda de quem vai */
+.cz{display:grid;gap:10px}.cz textarea{width:100%;font:14px/1.45 inherit;padding:12px;border-radius:12px;border:1px solid var(--linha);background:var(--cartao);color:var(--tinta)}
+.mc-livre{padding:10px 12px;border-radius:12px;font-size:13.5px}.mc-livre.ok{background:rgba(51,214,159,.12);border:1px solid rgba(51,214,159,.35)}.mc-livre.aviso{background:rgba(255,201,74,.12);border:1px solid rgba(255,201,74,.45)}.mc-livre ul{margin:4px 0 4px 18px;padding:0}
+.mc-livre[hidden]{display:none!important}
+/* (v5.8.27) 🎯 testes para fechar (Flow) */
+.fx-teste{display:grid;gap:6px}.fx-teste.acabou{border-color:rgba(255,201,74,.55)}.fx-t-topo{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}.fx-t-topo small,.fx-t-st{color:var(--suave);font-size:13px}

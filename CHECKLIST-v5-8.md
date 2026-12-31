@@ -72,3 +72,18 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 3. Cliente de confiança: na visita, o Administrador toca em **🔓 Liberar mesmo assim**.
 4. Se não pagar até **12h antes do 1º horário**, o sistema **solta o horário sozinho**: cancela o cuidado, libera a agenda e avisa o cliente e o Administrador. O cliente recebe o prazo nos lembretes ("pague até…") e um último aviso 3h antes.
 5. A entrada passa a vencer no prazo (12h antes), então não aparece como "atrasada" antes da hora.
+
+## v5.8.24 a v5.8.27 — 31/12/2026
+- [x] 📅 Site: o cliente escolhe os dias à vontade no calendário (1, 3, 10, 22… seguidos ou salteados, até 62), vê só os horários livres em todos os dias escolhidos, "+ 7 dias seguidos" e ✕ para tirar
+- [x] 🙅 Cliente pode dispensar o 2º horário de um dia (2h antes, fica pelo menos 1 por dia); o valor não muda e a equipe é avisada
+- [x] 🗓️ Painel: montar cuidado com calendário de toque, "do dia até o dia" marca sozinho, confirmação com todos os dias, valor combinado livre (só o perfil Administrador)
+- [x] ➕ Pôr mais dias num cuidado que já existe (não duplica; o restante passa a vencer no último dia)
+- [x] 📲 Resumo e cobrança no WhatsApp (dias, horários, valor, Pix copia e cola e link do site)
+- [x] 👤 Quem vai é decisão do Administrador: o painel só avisa se a pessoa escolhida já tem compromisso
+- [x] ☀️ Roteiro do dia às 7h e 🌙 véspera às 20h no celular de quem trabalha + resumo para o Administrador
+- [x] 📄 Relatório do cuidado para o cliente (dias, chegada e saída, fotos, anotações) + aviso no último horário
+- [x] ☁️ Fotos e vídeos do diário no Cloudflare R2 (com as chaves R2_* no Render; sem elas, continua no banco)
+- [x] 💲 Preços: gato R$ 80, cão R$ 90, feriado + R$ 20, 🌙 adicional noturno R$ 10/dia (a partir das 18h), horários separados pelo mesmo valor
+- [x] 🎯 Flow: Testes para fechar (quem recebeu teste e não virou cliente, com a mensagem pronta para o WhatsApp)
+- [x] 🔗 Link do aviso abre a tela certa mesmo com o site fechado (antes caía no Início)
+- [x] Testes: v5827_api 20/20, v5827_ui 8/8, v5827_site 10/10, v5825_datas 13/13, v5824 16/16 + 16/16 + 10/10, v5823 9/9, v5822 13/13 + 18/18 + 34/34 + 11/11

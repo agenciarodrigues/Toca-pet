@@ -24,7 +24,9 @@ function rodar(args, ms) {
 }
 const duracaoDe = (saida) => { const m = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(saida || ''); return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null; };
 
-module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth, authCli, guardarArquivo, auditar }) {
+module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth, authCli, guardarArquivo, auditar, moverParaR2, apagarDoR2 }) {
+  const r2Mover = (ids) => { if (moverParaR2) moverParaR2(ids).catch(() => {}); };   // (v5.8.27) ☁️ vai para o R2 em segundo plano
+  const r2Apagar = async (ids) => { if (apagarDoR2) await apagarDoR2(ids).catch(() => {}); };
   const notificar = (cid, titulo, texto, link) => avisar(cid, titulo, texto, link);
   const conf = async () => Object.assign({}, PADRAO, (await cfg('diario')) || {});
   const DIA = /^\d{4}-\d{2}-\d{2}$/, HH = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -36,7 +38,7 @@ module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth
   async function apagarRegistro(id) {
     const ms = await db.all('SELECT arquivo_id, capa_id FROM diario_midias WHERE diario_id=?', [id]);
     const arqs = ms.flatMap((m) => [m.arquivo_id, m.capa_id]).filter(Boolean);
-    if (arqs.length) await db.run('DELETE FROM arquivos WHERE id = ANY(?::int[])', [arqs]);
+    if (arqs.length) { await r2Apagar(arqs); await db.run('DELETE FROM arquivos WHERE id = ANY(?::int[])', [arqs]); }
     await db.run('DELETE FROM diario WHERE id=?', [id]);
   }
   async function espaco() {
@@ -70,6 +72,7 @@ module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth
         const a = await db.get("INSERT INTO arquivos (dono_tipo, dono_id, tipo, publico, mime, dados, tamanho) VALUES ('diario', ?, 'video', FALSE, 'video/mp4', ?, ?) RETURNING id", [clienteId, buf, buf.length]);
         let capaId = null; if (fs.existsSync(capa)) { const cb = fs.readFileSync(capa); capaId = (await db.get("INSERT INTO arquivos (dono_tipo, dono_id, tipo, publico, mime, dados, tamanho) VALUES ('diario', ?, 'capa', FALSE, 'image/jpeg', ?, ?) RETURNING id", [clienteId, cb, cb.length])).id; }
         const ok = await db.get("UPDATE diario_midias SET arquivo_id=?, capa_id=?, status='pronto', duracao=?, tamanho=? WHERE id=? RETURNING id", [a.id, capaId, Math.round(dur * 10) / 10, buf.length, midiaId]);
+        if (ok) r2Mover([a.id, capaId].filter(Boolean));
         if (!ok) await db.run('DELETE FROM arquivos WHERE id = ANY(?::int[])', [[a.id, capaId].filter(Boolean)]);   // apagaram o vídeo enquanto convertia
         // registro já publicado? o vídeo aparece para o cliente
         await db.run("UPDATE arquivos SET dono_tipo='cliente' WHERE id = ANY(?::int[]) AND EXISTS (SELECT 1 FROM diario_midias m JOIN diario d ON d.id=m.diario_id WHERE m.id=? AND d.status='publicado')", [[a.id, capaId].filter(Boolean), midiaId]);
@@ -120,7 +123,7 @@ module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth
   app.delete('/api/admin/diario/:id', auth, h(async (req, res) => { const r = await registro(req.params.id); await apagarRegistro(r.id); await auditar(req, 'Apagou registro do diário', 'Cliente #' + r.cliente_id); res.json({ ok: true }); }));
   app.post('/api/admin/diario/:id/foto', auth, h(async (req, res) => {
     const r = await registro(req.params.id); const n = Number((await db.get('SELECT COUNT(*) AS n FROM diario_midias WHERE diario_id=?', [r.id])).n); if (n >= 30) throw erro(400, 'No máximo 30 fotos e vídeos por registro.');
-    const aid = await guardarArquivo({ dataUrl: (req.body || {}).dataUrl, tipo: 'diario', dono_tipo: r.status === 'publicado' ? 'cliente' : 'diario', dono_id: r.cliente_id });
+    const aid = await guardarArquivo({ dataUrl: (req.body || {}).dataUrl, tipo: 'diario', dono_tipo: r.status === 'publicado' ? 'cliente' : 'diario', dono_id: r.cliente_id }); r2Mover([aid]);
     const t = await db.get('SELECT tamanho FROM arquivos WHERE id=?', [aid]);
     const m = await db.get("INSERT INTO diario_midias (diario_id, tipo, arquivo_id, status, tamanho, ordem, largura, altura) VALUES (?, 'foto', ?, 'pronto', ?, ?, ?, ?) RETURNING id", [r.id, aid, t.tamanho, n, Number((req.body || {}).largura) || null, Number((req.body || {}).altura) || null]);
     res.json({ id: m.id, arquivo_id: aid });
@@ -139,7 +142,7 @@ module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth
     if (!FFMPEG) {   // sem conversor: guarda como veio (pequeno)
       const buf = fs.readFileSync(arq); fs.unlink(arq, () => {});
       const a = await db.get('INSERT INTO arquivos (dono_tipo, dono_id, tipo, publico, mime, dados, tamanho) VALUES (?,?,?,FALSE,?,?,?) RETURNING id', [r.status === 'publicado' ? 'cliente' : 'diario', r.cliente_id, 'video', tipo.split(';')[0], buf, buf.length]);
-      const m = await db.get("INSERT INTO diario_midias (diario_id, tipo, arquivo_id, status, tamanho, ordem) VALUES (?, 'video', ?, 'pronto', ?, ?) RETURNING id", [r.id, a.id, buf.length, n]);
+      const m = await db.get("INSERT INTO diario_midias (diario_id, tipo, arquivo_id, status, tamanho, ordem) VALUES (?, 'video', ?, 'pronto', ?, ?) RETURNING id", [r.id, a.id, buf.length, n]); r2Mover([a.id]);
       return res.json({ id: m.id, status: 'pronto' });
     }
     const m = await db.get("INSERT INTO diario_midias (diario_id, tipo, status, ordem) VALUES (?, 'video', 'processando', ?) RETURNING id", [r.id, n]);
@@ -149,7 +152,7 @@ module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth
   app.get('/api/admin/diario/:id/status', auth, h(async (req, res) => { const r = await registro(req.params.id); res.json((await comMidias([r]))[0]); }));
   app.delete('/api/admin/diario/midia/:mid', auth, h(async (req, res) => {
     const m = await db.get('SELECT * FROM diario_midias WHERE id=?', [Number(req.params.mid)]); if (!m) throw erro(404, 'Foto não encontrada.');
-    await db.run('DELETE FROM diario_midias WHERE id=?', [m.id]); const arqs = [m.arquivo_id, m.capa_id].filter(Boolean); if (arqs.length) await db.run('DELETE FROM arquivos WHERE id = ANY(?::int[])', [arqs]);
+    await db.run('DELETE FROM diario_midias WHERE id=?', [m.id]); const arqs = [m.arquivo_id, m.capa_id].filter(Boolean); if (arqs.length) { await r2Apagar(arqs); await db.run('DELETE FROM arquivos WHERE id = ANY(?::int[])', [arqs]); }
     res.json({ ok: true });
   }));
   app.post('/api/admin/diario/:id/publicar', auth, h(async (req, res) => {

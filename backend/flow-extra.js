@@ -144,4 +144,31 @@ module.exports = (c) => {
     adm(req); const F = await conf(); const t = txt((req.body || {}).modelo, 600); if (!t) throw erro(400, 'Escreva a mensagem.');
     await salvarCfg('flow', { ...F, msg_recuperar: t }); res.json({ ok: true });
   }));
+
+  // (v5.8.27) 🎯 TESTES PARA FECHAR: quem recebeu o teste e ainda não virou cliente (renovação confirmada com o mesmo WhatsApp)
+  const MODELO_TESTE = 'Oi, {nome}! 😊 Seu teste grátis da Flow acabou. Curtiu? Para continuar assistindo é só entrar no app e renovar pelo Pix ({preco}/mês): {site}\nQualquer dúvida, me chama aqui!';
+  app.get('/api/admin/flow/testes-fechar', c.autenticar('equipe'), h(async (req, res) => {
+    if (!req.usuario || req.usuario.papel !== 'dono') throw erro(403, 'Só o perfil Administrador.');
+    const F = (await c.cfg('flow')) || {}; const dias = 15; const horasT = Math.max(1, Number(F.teste_horas) || 4);
+    const l = await db.all(`SELECT p.id, p.dados, p.status, p.criado_em, p.resolvido_em FROM flow_pedidos p WHERE p.tipo='teste' AND p.status IN ('respondido','resolvido','pendente') AND p.criado_em > NOW() - INTERVAL '${dias} days' ORDER BY p.criado_em DESC LIMIT 200`);
+    const so = (x) => String(x || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+    const conv = new Set((await db.all(`SELECT k.whatsapp FROM flow_clientes k WHERE EXISTS (SELECT 1 FROM flow_pedidos r WHERE r.cliente_id=k.id AND r.tipo='renovacao' AND r.status='confirmado' AND r.resolvido_em > NOW() - INTERVAL '${dias + 3} days')`)).map((x) => so(x.whatsapp)));
+    const ha = (d) => { const m = Math.max(0, Math.round((Date.now() - new Date(d)) / 60000)); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
+    const modelo = F.teste_modelo || MODELO_TESTE; const site = SITE(F); const preco = brl(precoMes(F));
+    const testes = l.map((p) => { const d = p.dados || {}; const lib = p.resolvido_em || p.criado_em; const fim = new Date(new Date(lib).getTime() + horasT * 3600e3); const acabou = p.status !== 'pendente' && Date.now() > fim.getTime();
+      const nome = String(d.nome || '').trim().split(/\s+/)[0]; const virou = conv.has(so(d.whatsapp));
+      return { id: p.id, nome: d.nome, app: d.app, whatsapp: d.whatsapp, pendente: p.status === 'pendente', liberado_ha: ha(lib), acabou, acabou_ha: acabou ? ha(fim) : '', falta: acabou ? '' : `${Math.max(1, Math.round((fim - Date.now()) / 60000))} min`,
+        virou, chamado_em: d.chamado_em || null, chamado_ha: d.chamado_em ? ha(d.chamado_em) : '', resolvido: !!d.resolvido_em, mensagem: modelo.replace(/\{nome\}/g, nome).replace(/\{site\}/g, site).replace(/\{preco\}/g, preco) }; })
+      .filter((t) => !t.pendente);
+    res.json({ dias, modelo, convertidos: testes.filter((t) => t.virou).length, testes: testes.sort((a, b) => (b.acabou - a.acabou)) });
+  }));
+  app.post('/api/admin/flow/testes/:id/chamado', c.autenticar('equipe'), h(async (req, res) => {
+    if (!req.usuario || req.usuario.papel !== 'dono') throw erro(403, 'Só o perfil Administrador.');
+    const k = (req.body || {}).resolvido ? 'resolvido_em' : 'chamado_em';
+    await db.run(`UPDATE flow_pedidos SET dados = dados || jsonb_build_object('${k}', NOW()) WHERE id=? AND tipo='teste'`, [Number(req.params.id)]); res.json({ ok: true });
+  }));
+  app.put('/api/admin/flow/testes/modelo', c.autenticar('equipe'), h(async (req, res) => {
+    if (!req.usuario || req.usuario.papel !== 'dono') throw erro(403, 'Só o perfil Administrador.');
+    const F = (await c.cfg('flow')) || {}; F.teste_modelo = String((req.body || {}).modelo || '').slice(0, 800) || MODELO_TESTE; await c.salvarCfg('flow', F); res.json({ ok: true });
+  }));
 };

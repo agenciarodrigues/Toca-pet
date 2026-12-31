@@ -40,6 +40,7 @@
         <label class="chip-linha"><input type="radio" name="loc" value="outro"> Outro endereço</label><input type="text" id="mc-local" placeholder="Rua, número, bairro (ex.: casa da praia, hotel…)" hidden></div>`}
       <div class="mc-bloco"><b>👤 ${K0 ? '3' : '4'}. Quem vai</b><div class="grade g2"><label class="campo"><span>Atendente</span><select id="mc-c1"><option value="">— Decidir depois (fica na escala sem nome) —</option>${equipe.map((e) => `<option value="${e.id}" ${K0 && K0.cuidador_id === e.id ? 'selected' : ''}>${esc(e.nome)}${e.papel === 'dono' ? ' (TuTu)' : ''}</option>`).join('')}</select></label>
         <label class="campo"><span>Junto (opcional)</span><select id="mc-c2"><option value="">— Ninguém —</option>${equipe.map((e) => `<option value="${e.id}" ${K0 && K0.cuidador2_id === e.id ? 'selected' : ''}>${esc(e.nome)}</option>`).join('')}</select></label></div></div>
+      <div class="mc-livre" id="mc-livre" hidden></div>
       <div class="mc-bloco"><b>💰 ${K0 ? '4. Valor a mais' : '5. Valor e pagamento'}</b>
         <div class="mc-preco" id="mc-preco"></div>
         ${K0 ? `<div class="chips" id="mc-am"><label class="chip"><input type="radio" name="am" value="0" checked><span>✅ Já está no valor combinado (${P.brl(K0.valor_total)})</span></label><label class="chip"><input type="radio" name="am" value="1"><span>➕ Cobrar a mais</span></label></div>
@@ -109,7 +110,14 @@
       [...f.querySelectorAll('.mc-hw')].forEach((w, i) => { const v = w.querySelector('input').value; w.querySelector('.mc-hn').textContent = `${i + 1}º`; w.classList.toggle('noite', ehNoite(v)); });
       const longe = hs.length > 1 && mm(hs[hs.length - 1]) - mm(hs[0]) > 8 * 60; const noite = hs.some(ehNoite); const av = $('#mc-aviso');
       av.hidden = !(longe || noite); av.innerHTML = `${longe ? `<p>⚠️ <b>Horários longe um do outro</b> (${hs[0]} e ${hs[hs.length - 1]}). Pode, mas o ideal é um perto do outro (ex.: manhã e tarde): o pet fica menos tempo sozinho e a escala fica mais fácil.</p>` : ''}${noite ? `<p>🌙 <b>Horário da noite</b> (a partir das ${esc(AN.desde)}): + ${P.brl0(AN.valor)} por dia no preço do site.</p>` : ''}`;
-      resumoTxt(); pedirPreco(); };
+      resumoTxt(); pedirPreco(); if (typeof conferirPessoa === 'function') conferirPessoa(); };
+    // (v5.8.27) quem vai é decisão sua: aqui só avisa se a pessoa escolhida já tem outro cliente nesses dias e horários
+    let tmL = null; const conferirPessoa = () => { clearTimeout(tmL); tmL = setTimeout(async () => { const box = $('#mc-livre'); const ids = [$('#mc-c1').value, $('#mc-c2').value].filter(Boolean); const ds = datas(), hs = horas();
+      if (!ids.length || !ds.length || !hs.length) { box.hidden = true; return; }
+      try { const r = await P.api('POST', '/admin/escala/conferir-pessoa', { ids, datas: ds, horarios: hs, horas: $('#mc-dur').value, contrato_id: K0 ? K0.id : null });
+        box.hidden = false; box.className = 'mc-livre ' + (r.choques.length ? 'aviso' : 'ok');
+        box.innerHTML = r.choques.length ? `<b>⚠️ Já tem compromisso nesses horários:</b><ul>${r.choques.slice(0, 6).map((x) => `<li>${esc(x)}</li>`).join('')}</ul><small>Você decide: pode trocar o horário, a pessoa, ou marcar mesmo assim.</small>` : '✅ Agenda livre nesses dias e horários para quem você escolheu.'; } catch (e) { box.hidden = true; } }, 400); };
+    f.addEventListener('change', (e) => { if (['mc-c1', 'mc-c2', 'mc-dur'].includes(e.target.id) || e.target.classList.contains('mc-h')) conferirPessoa(); });
     $('#mc-cont').onclick = (e) => { const b = e.target.closest('[data-tira]'); if (b) { sel.delete(b.dataset.tira); resumo(); } };
     f.addEventListener('change', (e) => { const h = e.target.dataset && e.target.dataset.hojeH; if (!h) return; hojeFora = new Set(foraHoje()); if (e.target.checked) hojeFora.delete(h); else hojeFora.add(h); resumo(); });
     f.addEventListener('change', (e) => { if (e.target.name === 'loc') $('#mc-local').hidden = e.target.value !== 'outro'; if (e.target.name === 'pg') { $('#mc-pgx').hidden = e.target.value === 'nao'; $('#mc-vpw').hidden = e.target.value !== 'parcial'; } if (e.target.name === 'am') $('#mc-amw').hidden = e.target.value !== '1'; if (e.target.name === 'pet' || e.target.id === 'mc-dur') pedirPreco(); });
@@ -143,10 +151,21 @@
         const pg = f.querySelector('[name=pg]:checked').value;
         const corpo = { dispensar: foraHoje().map((h) => ({ data: hoje, hora: h })), pets: [...f.querySelectorAll('[name=pet]:checked')].map((i) => Number(i.value)), datas: ds, horarios: hs, horas: $('#mc-dur').value, local: f.querySelector('[name=loc]:checked').value === 'outro' ? $('#mc-local').value : '',
           cuidador_id: $('#mc-c1').value || null, cuidador2_id: $('#mc-c2').value || null, valor_total: $('#mc-total').value || '0', pago: pg, valor_pago: $('#mc-vp').value, forma: pg === 'nao' ? null : $('#mc-forma').value, obs: $('#mc-obs').value, forcar };
-        const r = await P.api('POST', `/admin/clientes/${c.id}/cuidado`, corpo); P.toast(`🗓️ ${r.visitas} visita(s) na escala${r.falta > 0 ? ' · falta pagar ' + P.brl(r.falta) : ' · pago ✅'}`, 6000); if (opc.passos && P.montarDia) P.montarDia(corpo.datas[0]); f.fechar(); }
+        const r = await P.api('POST', `/admin/clientes/${c.id}/cuidado`, corpo); P.toast(`🗓️ ${r.visitas} visita(s) na escala${r.falta > 0 ? ' · falta pagar ' + P.brl(r.falta) : ' · pago ✅'}`, 6000); if (opc.passos && P.montarDia) P.montarDia(corpo.datas[0]); f.fechar();
+        setTimeout(async () => { if (await P.confirmar(`✅ Cuidado criado: ${r.visitas} horário(s). Já aparece para o cliente e para quem vai.\n\nMandar o resumo${r.falta > 0 ? ' e a cobrança (Pix)' : ''} pelo WhatsApp agora?`, '📲 Mandar no WhatsApp')) P.cobrancaZap(r.id); }, 400); }
       catch (e) { if (/cruzando na escala/.test(e.message) && !forcar) { if (await P.confirmar(e.message + '\n\nMarcar mesmo assim?', 'Marcar mesmo assim')) return enviar(true, true); m.textContent = ''; return; } m.className = 'msg erro'; m.textContent = e.message; } };
     $('#mc').onsubmit = (ev) => { ev.preventDefault(); enviar(false, false); };
   };
+  // (v5.8.27) 📲 resumo + cobrança (Pix copia e cola) pronto para mandar no WhatsApp do cliente
+  P.cobrancaZap = async function (kid) { try { const r = await P.api('GET', `/admin/contratos/${kid}/cobranca-zap`);
+      const f = P.folha('📲 Mandar no WhatsApp', `<div class="cz"><p class="sub">Confira a mensagem. Ela vai com os dias, os horários, o valor combinado${r.pix ? ' e o Pix copia e cola' : ''}. Pode mudar o texto antes de mandar.</p>
+        <textarea id="cz-t" rows="14">${esc(r.texto)}</textarea>${r.telefone ? '' : '<p class="msg erro">O cliente está sem WhatsApp no cadastro: copie a mensagem e mande pelo seu.</p>'}
+        <div class="linha-bts">${r.telefone ? '<button type="button" class="bt verde" id="cz-zap">💬 Abrir no WhatsApp</button>' : ''}<button type="button" class="bt claro" id="cz-cop">📋 Copiar</button>${r.pix ? '<button type="button" class="bt claro" id="cz-pix">💠 Copiar só o Pix</button>' : ''}</div>
+        <small class="sub">Quando o cliente pagar e mandar o comprovante, ele aparece em Financeiro para você conferir e marcar como pago.</small></div>`);
+      const t = () => f.querySelector('#cz-t').value; const cop = async (x, ok) => { try { await navigator.clipboard.writeText(x); P.toast(ok); } catch (e) { P.toast('Não deu para copiar: segure no texto e copie.'); } };
+      const z = f.querySelector('#cz-zap'); if (z) z.onclick = () => window.open(P.zap(r.telefone, t()), '_blank', 'noopener');
+      f.querySelector('#cz-cop').onclick = () => cop(t(), '📋 Mensagem copiada'); const px = f.querySelector('#cz-pix'); if (px) px.onclick = () => cop(r.pix, '💠 Pix copiado');
+    } catch (e) { P.toast(e.message); } };
   // (v5.8.24) ➕ atalho: pôr mais dias num cuidado que já existe
   P.maisDias = async function (k, depois) { try { const d = await P.api('GET', '/admin/clientes/' + k.cliente_id); P.montarCuidado(d, null, depois, { contrato: k }); } catch (e) { P.toast(e.message); } };
 })();

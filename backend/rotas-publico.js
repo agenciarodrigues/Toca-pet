@@ -47,7 +47,7 @@ module.exports = function (c) {
     const pets = (Array.isArray(b.especies) ? b.especies : ['cao']).slice(0, 8).map((e) => ({ especie: e === 'gato' ? 'gato' : 'cao' }));
     const inicio = /^\d{4}-\d{2}-\d{2}$/.test(String(b.inicio || '')) ? b.inicio : Precos.somaDias(Precos.iso(new Date()), 2);
     const planos = await cfg('planos');
-    if (b.plano === 'casa') return res.json(Precos.calcularCasa(planos, { pets, horas: b.horas, periodo: b.periodo, chegada: b.chegada, chegadas: Array.isArray(b.chegadas) ? b.chegadas : undefined, inicio, dias_semana: b.dias_semana, saida_cao: !!b.saida_cao, itens_cao: b.itens_cao, itens_gato: b.itens_gato, banho: !!b.banho }));
+    if (b.plano === 'casa') return res.json(Precos.calcularCasa(planos, { datas: Array.isArray(b.datas) && b.datas.length ? b.datas : undefined, pets, horas: b.horas, periodo: b.periodo, chegada: b.chegada, chegadas: Array.isArray(b.chegadas) ? b.chegadas : undefined, inicio, dias_semana: b.dias_semana, saida_cao: !!b.saida_cao, itens_cao: b.itens_cao, itens_gato: b.itens_gato, banho: !!b.banho }));
     if (b.plano === 'passeio' && b.periodos) return res.json(Precos.calcularPasseioHora(planos, { pets, horas: b.horas, periodos: b.periodos, dias_semana: b.dias_semana, semanas: b.semanas, inicio }));
     res.json(Precos.calcular(planos, { ...b, pets, inicio }));
   }));
@@ -69,12 +69,13 @@ module.exports = function (c) {
       }
       return res.json({ inicio, minimo: minIni, periodos_dia: per, calendario: await c.Escala.calendario(ids, minutos, minIni, dias, origem) });
     }
-    let calc; try { calc = Precos.calcularCasa(planos, { pets, horas, periodo: b.periodo, chegada: '12:00', sem_minimo: true, inicio, dias_semana: b.dias_semana }); }
+    const datasL = Array.isArray(b.datas) ? [...new Set(b.datas.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && d >= minIni && d <= Precos.somaDias(hoje, dias)))].sort() : null;   // (v5.8.27) dias livres
+    let calc; try { calc = Precos.calcularCasa(planos, { pets, horas, periodo: b.periodo, chegada: '12:00', sem_minimo: true, inicio: datasL && datasL.length ? datasL[0] : inicio, dias_semana: b.dias_semana, datas: datasL && datasL.length ? datasL : undefined }); }
     catch (e) { throw erro(400, e.message); }
     const ids = await c.Distribuicao.opcoes(pets.map((x) => x.especie), calc.casa.grupo.profissionais);   // (v5.8.20)
     const hs = await c.Escala.horarios(ids, calc.casa.agenda.map((x) => x.data), minutos, origem);
     const nomeDe = {}; for (const e of await c.Distribuicao.equipeAtiva()) nomeDe[e.id] = String(e.nome || '').trim().split(/\s+/)[0];
-    res.json({ inicio, minimo: minIni, dias: [...new Set(calc.casa.agenda.map((x) => x.data))].length, periodos: hs.periodos.map((p) => ({ id: p.id, nome: p.nome, de: p.de, ate: p.ate })),
+    res.json({ inicio: datasL && datasL.length ? datasL[0] : inicio, datas: datasL && datasL.length ? datasL : undefined, minimo: minIni, dias: [...new Set(calc.casa.agenda.map((x) => x.data))].length, periodos: hs.periodos.map((p) => ({ id: p.id, nome: p.nome, de: p.de, ate: p.ate })),
       // (v5.8.20) quem está livre naquele horário (só o primeiro nome): TuTu, CARINA…
       horarios: hs.horarios.map((x) => ({ hora: x.hora, periodo: x.periodo, livre: x.livre, motivo: x.livre ? null : ['fechado', 'ocupado', 'deslocamento'].includes(x.motivo) ? 'ocupado' : x.motivo,
         com: x.livre ? [...new Set((x.quem_todos || []).flat())].map((id) => nomeDe[id]).filter(Boolean).slice(0, 3) : [] })),

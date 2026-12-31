@@ -459,8 +459,20 @@ async function guardarArquivo({ dataUrl, tipo, dono_tipo, dono_id, publico }) {
   const r = await db.get('INSERT INTO arquivos (dono_tipo, dono_id, tipo, publico, mime, dados, tamanho) VALUES (?,?,?,?,?,?,?) RETURNING id', [dono_tipo, dono_id || null, tipo || 'foto', !!publico, mime, buf, buf.length]);
   return r.id;
 }
+// (v5.8.27) ☁️ fotos e vídeos do diário no Cloudflare R2 (se as chaves R2_* estiverem no Render). O banco fica só com o endereço.
+const R2 = require('./r2');
+async function moverParaR2(ids) {
+  if (!R2.ligado()) return 0; let n = 0;
+  for (const id of (Array.isArray(ids) ? ids : [ids]).map(Number).filter(Boolean)) {
+    try { const a = await db.get('SELECT id, mime, dados, r2_chave FROM arquivos WHERE id=?', [id]); if (!a || a.r2_chave || !a.dados) continue;
+      const chave = `pet/diario/${a.id}-${crypto.randomBytes(6).toString('hex')}`; await R2.guardar(chave, a.dados, a.mime);
+      await db.run('UPDATE arquivos SET r2_chave=?, dados=NULL WHERE id=?', [chave, a.id]); n++; } catch (e) { console.warn('[r2] não moveu', id, e.message); }
+  }
+  return n;
+}
+async function apagarDoR2(ids) { if (!R2.ligado()) return; const l = await db.all('SELECT r2_chave FROM arquivos WHERE id = ANY(?::int[]) AND r2_chave IS NOT NULL', [(ids || []).map(Number)]).catch(() => []); for (const x of l) await R2.apagar(x.r2_chave).catch(() => {}); }
 app.get('/api/arquivos/:id', h(async (req, res) => {
-  const a = await db.get('SELECT id, dono_tipo, dono_id, publico, mime, tamanho FROM arquivos WHERE id=?', [Number(req.params.id) || 0]);
+  const a = await db.get('SELECT id, dono_tipo, dono_id, publico, mime, tamanho, r2_chave FROM arquivos WHERE id=?', [Number(req.params.id) || 0]);
   if (!a) return res.status(404).json({ erro: 'Arquivo não encontrado.' });
   if (!a.publico) {
     const p = lerToken(req); const c = p && await contaAtiva(p.t, p.id);
@@ -468,6 +480,7 @@ app.get('/api/arquivos/:id', h(async (req, res) => {
     if (!pode) return res.status(403).json({ erro: 'Sem permissão.' });
     res.setHeader('Cache-Control', 'private, max-age=86400');
   } else res.setHeader('Cache-Control', 'public, max-age=604800');
+  if (a.r2_chave) { if (!R2.ligado()) return res.status(503).json({ erro: 'Arquivo guardado no R2, mas as chaves R2 não estão no servidor.' }); return res.redirect(302, R2.urlAssinada(a.r2_chave, { segundos: 6 * 3600 })); }   // (v5.8.27)
   res.setHeader('Content-Type', a.mime);
   if (req.query.baixar) res.setHeader('Content-Disposition', `attachment; filename="${String(req.query.baixar).replace(/[^\w.-]/g, '').slice(0, 60) || 'arquivo'}"`);
   // (v4.2) vídeo toca no iPhone e no Android: entrega em pedaços (Range), lendo só o pedaço do banco
@@ -609,7 +622,7 @@ require('./recibo')({ app, db, cfg, h, erro, auth: autenticar('equipe'), authCli
 const Ponte = require('./ponte-rodrigues')({ app, db, h, erro, txt, auth: autenticar('equipe'), somenteDono, auditar, avisar, assinar, Bairros, guardarArquivo });   // (v4.7) ponte com o Grupo Rodrigues Freelancers
 ctx.Ponte = Ponte;
 const Rotina = require('./rotina')({ tutuId, app, db, cfg, salvarCfg, h, erro, txt, somenteAdminMapa, janelasHoje, auth: autenticar('equipe'), authCli: autenticar('cliente'), avisar, auditar });
-require('./diario')({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth: autenticar('equipe'), authCli: autenticar('cliente'), guardarArquivo, auditar });
+require('./diario')({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth: autenticar('equipe'), authCli: autenticar('cliente'), guardarArquivo, auditar, moverParaR2, apagarDoR2 });
 // (v4.8) termo de uso com aceite + fluxo simples (ajustar pedido, visita numa tela só, galeria do site)
 ctx.Termos = require('./termos')({ app, db, cfg, salvarCfg, h, erro, txt, auth: autenticar('equipe'), authCli: autenticar('cliente'), auditar });
 require('./v48')(ctx, { rotinaDe: Rotina.rotinaDe, Diario: require('./diario') });
@@ -621,6 +634,7 @@ require('./vitrine')(ctx);   // (v5.7) 🏆 pet shops parceiros no site (página
 ctx.avisarAdmin = require('./avisos-admin')({ ...ctx, AvisosFim, enviarPush: Ponto.enviarPush }).avisarAdmin;
 require('./financeiro-clientes')(ctx);
 { const Cob = require('./cobranca-auto')({ ...ctx, Ponto }); ctx.situacaoEntrada = Cob.situacaoEntrada; ctx.prazoEntrada = Cob.prazoEntrada; }
+require('./inteligencia')({ ...ctx, avisar: Ponto.avisar, enviarPush: Ponto.enviarPush, Ponto });   // (v5.8.27) ☀️ roteiro 7h, 🌙 véspera 20h, 📄 relatório final
 require('./operacao')({ ...ctx, Escala });   // (v5.8.22) 🗺️ roteiro, 🚗 a caminho, 🗓️ semana fixa, 🔁 renovação, 📊 fechamento e 💾 cópia   // (v5.8.22) 💳 75% + restante até o fim do último horário, lembretes automáticos   // (v5.8.21) 💰 financeiro por cliente, painel geral e equipe no mês
 require('./cuidado-manual')({ ...ctx, enviarPush: Ponto.enviarPush });   // (v5.8.16) 🗓️ montar o cuidado pelo perfil do cliente   // (v5.8.2) 🔔 avisos no celular do administrador (ntfy)
 async function lembrarRestantes() {
