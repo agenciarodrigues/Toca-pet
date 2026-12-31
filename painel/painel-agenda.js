@@ -145,12 +145,14 @@
     if (cuidSel === null) cuidSel = P.perfilId() ? String(P.perfilId()) : '';
     const [vis, eq] = await Promise.all([P.api('GET', `/admin/visitas?de=${ini}&ate=${fim}${cuidSel ? '&cuidador=' + cuidSel : ''}`), P.api('GET', '/admin/equipe')]);
     const porDia = {}; vis.forEach((v) => { if (v.status !== 'cancelada') (porDia[v.data] = porDia[v.data] || []).push(v); });
-    const doDia = vis.filter((v) => v.data === diaSel);
+    const fimV = (v) => ['feita', 'dispensada', 'falta'].includes(v.status);   // (v5.8.18) o que terminou fica em "Escalas feitas"
+    const doDia = vis.filter((v) => v.data === diaSel && v.status !== 'cancelada' && !fimV(v)); const nFim = vis.filter((v) => v.data === diaSel && fimV(v)).length;
     el.innerHTML = `<div class="titulo-tela"><h2>${new Date(diaSel + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
         <div class="linha-bts"><a class="bt peq laranja" href="#/escala">🎟️ Escala</a><button class="bt peq claro" data-sem="-7" aria-label="Semana anterior">‹</button><button class="bt peq claro" data-hoje>Hoje</button><button class="bt peq claro" data-sem="7" aria-label="Próxima semana">›</button></div></div>
       <div class="semana">${Array.from({ length: 7 }, (_, i) => { const d = P.somaDias(ini, i); const n = (porDia[d] || []).length; return `<button data-dia="${d}" aria-pressed="${d === diaSel}" class="${d === hoje ? 'hoje' : ''}"><small>${P.DSEM[i]}</small><b>${Number(d.slice(8))}</b><i>${n || ''}</i></button>`; }).join('')}</div>
       <div class="chips" style="margin-bottom:12px"><label class="chip"><input type="radio" name="cuid" value="" ${!cuidSel ? 'checked' : ''}><span>Todos</span></label>${eq.filter((e) => e.ativo).map((e) => `<label class="chip"><input type="radio" name="cuid" value="${e.id}" ${String(cuidSel) === String(e.id) ? 'checked' : ''}><span><i style="width:10px;height:10px;border-radius:50%;background:${esc(e.cor)};display:inline-block"></i>${esc(e.nome.split(' ')[0])}</span></label>`).join('')}</div>
-      <div>${doDia.length ? doDia.map(cardVisita).join('') : P.vazio('Nenhuma visita neste dia.', true)}</div>
+      <div>${doDia.length ? doDia.map(cardVisita).join('') : P.vazio(nFim ? 'Tudo feito neste dia! 🎉' : 'Nenhuma visita neste dia.', true)}</div>
+      ${nFim ? `<a class="fila-feitas" href="#/feitas"><span>📚 ${nFim} já ${nFim > 1 ? 'concluídas' : 'concluída'} neste dia</span><small>ver em Escalas feitas ›</small></a>` : ''}
       <button class="fab" id="nova-visita" aria-label="Marcar visita">${P.ICO.mais_um}</button>`;
     el.onclick = (ev) => {
       const t = ev.target.closest('button'); if (!t) return;

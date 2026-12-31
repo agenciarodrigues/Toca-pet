@@ -62,19 +62,22 @@
   };
 
   // ================================================================ 🐾 visitas de hoje
-  const ST = { agendada: ['Agendada', 'pendente'], em_andamento: ['Em andamento', 'hoje'], feita: ['Feita', 'ativo'], falta: ['Não aconteceu', 'cancelado'], cancelada: ['Cancelada', 'cancelado'] };
+  const ST = { agendada: ['Agendada', 'pendente'], em_andamento: ['Em andamento', 'hoje'], feita: ['Feita', 'ativo'], falta: ['Não aconteceu', 'cancelado'], cancelada: ['Cancelada', 'cancelado'], dispensada: ['Dispensado pelo cliente', 'cancelado'] };
   P.telas.visitas = async (el) => {
     const pf = P.perfilId ? P.perfilId() : null;
     const d = await P.api('GET', '/admin/ponto/hoje' + (pf ? '?perfil=' + pf : '')); if (!el.isConnected) return;
-    const lista = d.hoje || [];
+    // (v5.8.18) a frente mostra só o que falta fazer, na ordem certa (a fila do dia); o que terminou vai para "Escalas feitas"
+    const todas = d.hoje || []; const lista = todas.filter((v) => v.status === 'agendada' || v.status === 'em_andamento').sort((a, b) => (a.status === 'em_andamento' ? -1 : 0) - (b.status === 'em_andamento' ? -1 : 0) || a.ini - b.ini);
+    const nFeitas = todas.filter((v) => v.status === 'feita').length;
     const linha = (v) => { const s = ST[v.status] || [v.status, '']; const pct = v.rotina_total ? Math.round(v.rotina_feitos / v.rotina_total * 100) : 0;
-      return `<button type="button" class="visita-card st-${v.status}" data-v="${v.id}"><span class="vc-hora"><b>${esc(v.inicio)}</b><small>${esc(v.termino)}</small></span>
+      return `<button type="button" class="visita-card st-${v.status}" data-v="${v.id}"><span class="vc-hora"><b>${esc(v.inicio)}</b><small>${esc(String(v.termino || '').replace(/^24:/, '00:'))}</small></span>
         <span class="vc-meio"><b>${esc(v.cliente)}</b><small>${(v.pets || []).map((p) => (p.especie === 'gato' ? '🐱 ' : '🐶 ') + esc(p.nome)).join(' · ')}${v.bairro ? ' · ' + esc(v.bairro) : ''}${v.cuidador && !pf ? ' · ' + esc(String(v.cuidador).split(' ')[0]) : ''}</small>
           ${v.rotina_total ? `<span class="vc-barra"><i style="width:${pct}%"></i></span>` : ''}</span><span class="etq ${s[1]}">${v.status === 'em_andamento' ? '🟢 ' : v.status === 'feita' ? '✅ ' : ''}${s[0]}</span></button>`; };
     const prox = (d.proximas || []).filter((v) => v.data !== d.agora.data);
-    el.innerHTML = `<div class="titulo-tela"><h2>Visitas de hoje</h2><span class="sub">${lista.length} horário${lista.length === 1 ? '' : 's'}</span></div>
+    el.innerHTML = `<div class="titulo-tela"><h2>Sua fila de hoje</h2><span class="sub">${lista.length ? `${lista.length} pela frente` : 'tudo feito'}</span></div>
       <p class="sub" style="margin:-4px 0 12px">Toque na visita: <b>Cheguei</b> → o que fazer → fotos e vídeos → <b>Salvar e sair</b>. O cliente recebe o Diário do pet na hora.</p>
-      <div class="lista-visitas">${lista.length ? lista.map(linha).join('') : P.vazio('Nenhuma visita hoje. 🐾', false)}</div>
+      <div class="lista-visitas fila-dia">${lista.length ? lista.map((v, i) => (i === 0 ? '<small class="fila-prox">' + (v.status === 'em_andamento' ? '● Agora' : '▶ Próxima') + '</small>' : '') + linha(v)).join('') : P.vazio(nFeitas ? 'Tudo feito por hoje! 🎉' : 'Nenhuma visita hoje. 🐾', false)}</div>
+      <a class="fila-feitas" href="#/feitas"><span>📚 Escalas feitas${nFeitas ? ` · <b>${nFeitas} hoje</b>` : ''}</span><small>fotos, recados e ponto ›</small></a>
       ${prox.length ? `<h3 style="margin:22px 0 8px">Próximos dias</h3><div class="lista">${prox.slice(0, 20).map((v) => `<button class="item" data-v="${v.id}"><span class="ava peq" style="background:var(--mel)">${DSEM[new Date(v.data + 'T12:00:00Z').getUTCDay()]}</span><span class="meio"><b>${esc(v.cliente)}</b><small>${P.dataBR(v.data).slice(0, 5)} · ${esc(v.inicio)}–${esc(v.termino)}</small></span></button>`).join('')}</div>` : ''}`;
     el.onclick = (ev) => { const b = ev.target.closest('[data-v]'); if (b) P.abrirVisita(Number(b.dataset.v), () => { if (el.isConnected) P.telas.visitas(el); }); };
     const tm = setInterval(() => { if (!el.isConnected) return clearInterval(tm); if (!document.querySelector('.folha-fundo')) P.telas.visitas(el).catch(() => {}); }, 60000);
@@ -109,10 +112,14 @@
     const temConteudo = () => midias.some((m) => m.status === 'pronto') || $('#vis-txt').value.trim();
     function passo1() {
       const p = $('#p1');
-      if (v.status === 'agendada') p.innerHTML = `<div class="vis-n"><span>1</span><h3>Chegou na casa?</h3></div><button class="bt verde cheio vis-grande" id="cheguei">🟢 Cheguei<small>bate o ponto de entrada e avisa o cliente</small></button>`;
+      if (v.status === 'agendada') p.innerHTML = `<div class="vis-n"><span>1</span><h3>Chegou na casa?</h3></div><button class="bt verde cheio vis-grande" id="cheguei">🟢 Cheguei<small>bate o ponto de entrada e avisa o cliente</small></button>
+        <button type="button" class="bt borda cheio vis-dispensa" id="dispensou">🙅 O cliente dispensou este horário<small>ele pediu para não ir agora · já está pago, o valor não muda</small></button>`;
       else if (v.status === 'em_andamento') p.innerHTML = `<div class="vis-n feito"><span>✓</span><h3>Chegou às ${horaDe(v.checkin_em)}</h3></div><p class="sub" style="margin:0">O cliente já recebeu o aviso de chegada.</p>`;
       else if (v.status === 'feita') p.innerHTML = `<div class="vis-n feito"><span>✓</span><h3>Visita concluída</h3></div><p class="sub" style="margin:0">Chegou ${horaDe(v.checkin_em)} · saiu ${horaDe(v.checkout_em)}. Dá para mandar mais fotos no diário.</p>`;
       else p.innerHTML = `<div class="vis-n"><span>!</span><h3>${esc((ST[v.status] || [v.status])[0])}</h3></div>`;
+      const bd = $('#dispensou'); if (bd) bd.onclick = async () => {   // (v5.8.18)
+        if (!(await P.confirmar(`O cliente pediu para não ir no horário das ${P.horaDe(v.horario)}?\n\nO horário sai da sua fila e vai para "Escalas feitas". O cliente e o Administrador recebem o aviso. O valor não muda.`, 'Sim, ele dispensou'))) return;
+        try { await P.api('POST', `/admin/escala/visitas/${v.id}/dispensar`); P.toast('🙅 Horário dispensado pelo cliente. Saiu da sua fila.', 6000); f.fechar(); } catch (e) { P.toast(e.message, 7000); } };
       const b = $('#cheguei'); if (b) b.onclick = async () => { b.disabled = true; b.firstChild.textContent = 'Registrando…';
         try { const x = await P.pontoEntrada(v.id); v.status = 'em_andamento'; v.checkin_em = new Date().toISOString(); P.toast(`Ponto de entrada ${x.hora} 🟢 O cliente foi avisado.`); passo1(); passo2(); rodape(); }
         catch (e) { b.disabled = false; b.firstChild.textContent = '🟢 Cheguei'; P.toast(e.message, 7000); } };
@@ -162,7 +169,7 @@
       try {
         const saiu = await P.baterSaidaPonto(v.id); if (!saiu) { b.disabled = false; return; }
         let foi = false; try { foi = await publicar(false); } catch (e) { P.toast('Saída registrada, mas o diário não foi: ' + e.message, 8000); }
-        P.toast(foi ? `Visita concluída ✅ O Diário de ${nomes.join(' e ') || 'seu pet'} já chegou para o cliente.` : 'Visita concluída ✅ O cliente foi avisado da saída.', 6000);
+        P.toast((foi ? `Visita concluída ✅ O Diário de ${nomes.join(' e ') || 'seu pet'} já chegou para o cliente.` : 'Visita concluída ✅ O cliente foi avisado da saída.') + ' Ela foi para "Escalas feitas".', 6000);
         f.fechar();
       } catch (e) { b.disabled = false; P.toast(e.message); }
     }

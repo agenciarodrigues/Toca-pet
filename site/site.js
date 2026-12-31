@@ -90,7 +90,7 @@
   const DSEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const HOR = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite' };
-  const ST_VIS = { agendada: 'Agendada', em_andamento: 'Acontecendo agora', feita: 'Feita', cancelada: 'Cancelada', falta: 'Não aconteceu' };
+  const ST_VIS = { agendada: 'Agendada', em_andamento: 'Acontecendo agora', feita: 'Feita', cancelada: 'Cancelada', falta: 'Não aconteceu', dispensada: 'Dispensado por você' };
   const ST_PAG = { pendente: 'Aguardando pagamento', em_analise: 'Comprovante em análise', pago: 'Pago', cancelado: 'Cancelado' };
   const ST_CT = { em_analise: 'Esperando confirmação', recusado: 'Não deu desta vez', aguardando_pagamento: 'Aguardando pagamento', ativo: 'Ativo', pausado: 'Pausado', concluido: 'Concluído', cancelado: 'Cancelado' };
   const PERSONALIDADE = ['Brincalhão', 'Dócil', 'Tímido', 'Medroso', 'Agitado', 'Calmo', 'Carente', 'Independente', 'Late/mia muito', 'Puxa na guia', 'Foge', 'Ciumento', 'Come rápido', 'Destrói coisas', 'Bravo com estranhos'];

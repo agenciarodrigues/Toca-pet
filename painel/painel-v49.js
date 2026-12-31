@@ -170,18 +170,30 @@
   const cartaoPedido = (k) => `<button type="button" class="nf-card pedido" data-nf-ir="pedidos"><span class="nf-capa ped">${P.ava(k.cliente, k.cliente_foto)}<i class="nf-st">${k.plano === 'passeio' ? 'Passeio' : 'Em casa'}</i></span><span class="nf-legenda"><b>${esc(nome1(k.cliente))}</b><small>a partir de ${esc(P.dataBR ? P.dataBR(k.inicio) : k.inicio)}${k.valor_total ? ' · ' + (P.brl0 ? P.brl0(k.valor_total) : k.valor_total) : ''}</small></span></button>`;
   const ATALHOS = [['agenda', '🗓️', 'Agenda', '#FF8A3D,#FFC94A'], ['clientes', '🏡', 'Clientes', '#9B7BD8,#E85D75'], ['visitas', '🐾', 'Visitas de hoje', '#2FA37A,#7BD3A8'], ['diario', '📸', 'Diário', '#4C9BE8,#9AD0FF'],
     ['financeiro', '💰', 'Dinheiro', '#C9A227,#FFE08A'], ['valores', '💲', 'Valores', '#FFC94A,#FF8A3D'], ['galeria', '🖼️', 'Galeria do site', '#E85D75,#FFB4C0'], ['site', '🌐', 'Editar o site', '#7A5C48,#D9B79A'], ['meuperfil', '👤', 'Meu perfil', '#FF8A3D,#E85D75'],
-    ['equipe', '👥', 'Perfis e equipe', '#4C9BE8,#9B7BD8'], ['ponto', '⏱️', 'Folha de ponto', '#2FA37A,#4C9BE8'], ['termos', '📜', 'Termo de uso', '#9B7BD8,#CDB8FF']];
+    ['equipe', '👥', 'Perfis e equipe', '#4C9BE8,#9B7BD8'], ['ponto', '⏱️', 'Folha de ponto', '#2FA37A,#4C9BE8'], ['termos', '📜', 'Termo de uso', '#9B7BD8,#CDB8FF'], ['montar', '🗓️', 'Montar escala', '#FF8A3D,#E85D75'], ['feitas', '📚', 'Escalas feitas', '#2FA37A,#9AD0FF']];
+  // (v5.8.18) Administrador: o destaque é a escala da empresa (não uma visita para fazer)
+  function heroiAdmin(todas, d) {
+    const agoraMin = (d.agora && d.agora.min) || 0; const andando = todas.filter((v) => v.status === 'em_andamento').length; const feitas = todas.filter((v) => v.status === 'feita').length;
+    const atras = todas.filter((v) => v.status === 'agendada' && v.ini != null && v.ini + 15 < agoraMin).length; const total = todas.length;
+    return `<section class="nf-heroi"><div class="nf-arte" aria-hidden="true">${Ilustra.cao}</div><div class="nf-txt"><small class="nf-rot">🛠 ESCALA DE HOJE</small>
+      <h2>${total ? `${total} horário${total > 1 ? 's' : ''} · ${feitas} feito${feitas === 1 ? '' : 's'}` : 'Nenhum horário hoje'}</h2>
+      <p>${andando ? `● ${andando} acontecendo agora` : 'Ninguém em visita agora'}${atras ? ` · ⚠️ ${atras} sem ponto de entrada` : ''}</p>
+      <div class="nf-bts"><button type="button" class="nf-play" data-nf-ir="montar">▶ Abrir Montar escala</button><button type="button" class="nf-info" data-nf-ir="feitas">📚 Escalas feitas</button></div></div></section>`;
+  }
   async function montarNetflix(el) {
     if (!el.isConnected || el.querySelector('.nf')) return;
     const pf = P.perfilId ? P.perfilId() : null;
     const temPed = P.MENU.some((m) => m.k === 'pedidos');
-    const [d, ped] = await Promise.all([P.api('GET', '/admin/ponto/hoje' + (pf ? '?perfil=' + pf : '')).catch(() => ({ hoje: [], proximas: [] })), temPed ? P.api('GET', '/admin/pedidos?status=em_analise').catch(() => []) : Promise.resolve([])]);
+    let [d, ped] = await Promise.all([P.api('GET', '/admin/ponto/hoje' + (pf ? '?perfil=' + pf : '')).catch(() => ({ hoje: [], proximas: [] })), temPed ? P.api('GET', '/admin/pedidos?status=em_analise').catch(() => []) : Promise.resolve([])]);
     if (!el.isConnected || el.querySelector('.nf')) return;
-    const hoje = d.hoje || []; const prox = (d.proximas || []).filter((v) => !d.agora || v.data !== d.agora.data).slice(0, 14);
+    // (v5.8.18) a frente mostra só o que falta fazer hoje, na ordem; o que terminou vai para "Escalas feitas"
+    const todas = d.hoje || []; const hoje = todas.filter((v) => v.status === 'agendada' || v.status === 'em_andamento'); d = { ...d, hoje };
+    const adm = !!(P.modoPainel && P.modoPainel() === 'admin');
+    const prox = (d.proximas || []).filter((v) => !d.agora || v.data !== d.agora.data).slice(0, 14);
     const atalhos = ATALHOS.filter(([k]) => P.MENU.some((m) => m.k === k) || (k === 'visitas' && P.telas.visitas)).map(([k, e, n, g]) => `<button type="button" class="nf-atalho" data-nf-ir="${k}" style="--g1:${g.split(',')[0]};--g2:${g.split(',')[1]}"><i aria-hidden="true">${e}</i><b>${esc(n)}</b></button>`).join('');
     const box = document.createElement('div'); box.className = 'nf';
-    box.innerHTML = heroi(d, ped || []) + fila('Hoje', hoje.length ? hoje.map(cartaoHoje).join('') : '', 'visitas') + fila(P.eu && P.eu.perfil_restrito ? 'Pedidos que o Administrador passou para você' : 'Esperando você', (ped || []).length ? ped.slice(0, 12).map(cartaoPedido).join('') : '', 'pedidos')
-      + fila('Próximos dias', prox.length ? prox.map(cartaoProx).join('') : '', 'agenda') + fila('Atalhos', atalhos, null);
+    box.innerHTML = (adm ? heroiAdmin(todas, d) : heroi(d, ped || [])) + (adm ? fila('Escala de hoje', hoje.length ? hoje.map((v) => cartaoHoje(v).replace(/data-nf-visita="\d+"/, 'data-nf-ir="montar"')).join('') : '', 'montar') : fila('Sua fila de hoje', hoje.length ? hoje.map(cartaoHoje).join('') : '', 'visitas')) + fila(P.eu && P.eu.perfil_restrito ? 'Pedidos que o Administrador passou para você' : 'Esperando você', (ped || []).length ? ped.slice(0, 12).map(cartaoPedido).join('') : '', 'pedidos')
+      + fila('Próximos dias', prox.length ? prox.map((v) => adm ? cartaoProx(v).replace(/data-nf-visita="\d+"/, 'data-nf-ir="montar"') : cartaoProx(v)).join('') : '', adm ? 'montar' : 'agenda') + fila('Atalhos', atalhos, null);
     el.prepend(box);
     box.querySelectorAll('.nf-trilho-box').forEach((tb) => { const t = tb.querySelector('.nf-trilho'); const at = () => { tb.classList.toggle('no-inicio', t.scrollLeft < 8); tb.classList.toggle('no-fim', t.scrollLeft + t.clientWidth >= t.scrollWidth - 8); }; t.addEventListener('scroll', at, { passive: true }); at(); });
     box.addEventListener('click', (ev) => {

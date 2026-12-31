@@ -25,19 +25,35 @@
 
   // ---------------- menu: o Administrador ganha "Montar escala" e perde Agenda / Visitas (essas ficam nos perfis de quem trabalha)
   P.ICO.montar = P.ICO.montar || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M8 2.5v4M16 2.5v4M3 10h18M12 13.5v4M10 15.5h4"/></svg>';
+  P.ICO.feitas = P.ICO.feitas || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="m9 10 2 2 4-4"/></svg>';
+  const itemFeitas = { k: 'feitas', n: 'Escalas feitas', i: 'feitas', cor: '#D8F3E6' };
   function ajustarMenu() {
     if (!Array.isArray(P.MENU)) return;
-    if (!ehAdmin()) { P.MENU = P.MENU.filter((m) => m.k !== 'montar'); return; }
-    P.MENU = P.MENU.filter((m) => !['agenda', 'visitas'].includes(m.k));
+    if (!ehAdmin()) {   // perfis de trabalho (TuTu, CARINA, freelancers): o que terminou fica em "Escalas feitas"
+      P.MENU = P.MENU.filter((m) => m.k !== 'montar');
+      if (P.MENU.some((m) => ['agenda', 'visitas'].includes(m.k)) && !P.MENU.some((m) => m.k === 'feitas')) { const i = P.MENU.findIndex((m) => m.k === 'diario'); P.MENU.splice(i >= 0 ? i + 1 : P.MENU.length, 0, { ...itemFeitas }); }
+      return; }
+    // (v5.8.18) Administrador = só administração: nada de agenda, visitas, diário ou "meu perfil" de alguém
+    P.MENU = P.MENU.filter((m) => !['agenda', 'visitas', 'diario'].includes(m.k));
     if (!P.MENU.some((m) => m.k === 'montar')) P.MENU.splice(1, 0, { k: 'montar', n: 'Montar escala', i: 'montar', base: true, cor: '#FFD9B8' });
+    if (!P.MENU.some((m) => m.k === 'feitas')) P.MENU.splice(P.MENU.findIndex((m) => m.k === 'montar') + 1, 0, { ...itemFeitas });
     const e = P.MENU.find((m) => m.k === 'escala'); if (e && (!e.n0 || e.n0 === 'Escala')) { e.n = 'Horários do site'; e.n0 = 'Horários do site'; }
+    const mp = P.MENU.find((m) => m.k === 'meuperfil'); if (mp && (!mp.n0 || mp.n0 === 'Meu perfil')) { mp.n = 'Perfis no site'; mp.n0 = 'Perfis no site'; }
   }
   const aplicarModoOrig = P.aplicarModo;
   if (aplicarModoOrig) P.aplicarModo = function () { const r = aplicarModoOrig.apply(this, arguments); ajustarMenu(); return r; };
   const desenharOrig = P.desenharMenus;
   if (desenharOrig) P.desenharMenus = function () { ajustarMenu(); return desenharOrig.apply(this, arguments); };
+  // Horários do site no Administrador: sem o botão "Só a minha" (o Administrador não tem agenda própria)
+  { const o = P.telas.escala; if (o) { const n = async function (el) { const r = await o.apply(this, arguments); if (ehAdmin()) { const b = el.querySelector('#esc-perfil'); if (b) b.remove(); const h = el.querySelector('.titulo-tela h2'); if (h) h.textContent = 'Horários do site'; } return r; }; n.titulo = o.titulo; P.telas.escala = n; } }
+  // Início do Administrador: painel da empresa (sem "Em serviço", sem abrir visita como se fosse de quem trabalha)
+  { const o = P.telas.inicio; if (o) { const n = async function (el) { const r = await o.apply(this, arguments); if (ehAdmin() && el.isConnected) {
+      el.querySelectorAll('.servico').forEach((x) => x.remove());
+      el.querySelectorAll('[data-visita]').forEach((x) => { x.removeAttribute('data-visita'); x.dataset.ir = 'montar'; });
+      el.querySelectorAll('[data-ir="agenda"]').forEach((x) => { x.dataset.ir = 'montar'; if (/^\s*Agenda\s*$/.test(x.textContent)) x.textContent = 'Montar escala'; });
+      el.querySelectorAll('[data-ir="meuperfil"], [data-atalho="meuperfil"]').forEach((x) => x.remove()); } return r; }; n.titulo = o.titulo; n.nf = o.nf; P.telas.inicio = n; } }
   // links antigos (Início › Próximos dias, atalhos) para a agenda ou as visitas: no Administrador abrem a escala
-  for (const k of ['agenda', 'visitas']) { const orig = P.telas[k]; if (!orig) continue;
+  for (const k of ['agenda', 'visitas', 'diario']) { const orig = P.telas[k]; if (!orig) continue;
     const novo = function (el) { if (ehAdmin()) { location.replace('#/montar'); return; } return orig.apply(this, arguments); }; novo.titulo = orig.titulo; P.telas[k] = novo; }
 
   // ---------------- tela
@@ -47,6 +63,7 @@
     const hoje = P.hoje(); const passou = v.data < hoje || (v.data === hoje && mins(v.horario) + (Number(v.duracao_min) || 60) < (new Date().getHours() * 60 + new Date().getMinutes()));
     if (v.status === 'feita') return ['feita', 'Feita ✓'];
     if (v.status === 'falta') return ['falta', 'Faltou'];
+    if (v.status === 'dispensada') return ['dispensada', 'Cliente dispensou'];
     if (v.status === 'em_andamento') return ['agora', 'Agora'];
     if (passou && !v.checkin_em) return ['semponto', 'Sem ponto'];
     return ['agendada', 'Agendada'];
@@ -61,7 +78,7 @@
     const vis = lista.filter((v) => v.status !== 'cancelada');
     const doDia = vis.filter((v) => v.data === diaSel);
     const hoje = P.hoje(); const vHoje = vis.filter((v) => v.data === hoje);
-    const semPonto = vis.filter((v) => situacao(v)[0] === 'semponto').length; const semNinguem = vis.filter((v) => !v.cuidador_id && v.data >= hoje).length;
+    const semPonto = vis.filter((v) => situacao(v)[0] === 'semponto').length; const semNinguem = vis.filter((v) => !v.cuidador_id && v.data >= hoje && v.status === 'agendada').length;
     const pessoas = eq.filter((e) => vis.some((v) => v.cuidador_id === e.id || v.cuidador2_id === e.id) || e.papel !== 'freelancer');
     const filtra = (v) => quemSel === 'todos' ? true : quemSel === 'ninguem' ? !v.cuidador_id : (v.cuidador_id === Number(quemSel) || v.cuidador2_id === Number(quemSel));
     const grupos = []; const usados = new Set();
@@ -70,7 +87,7 @@
     const d0 = new Date(diaSel + 'T12:00:00Z');
     el.innerHTML = `<div class="me">
       <section class="me-topo"><div><h2>Montar escala</h2><p>Você monta e acerta. Quem vai atender e o cliente recebem o aviso na hora.</p></div>
-        <button class="bt laranja me-nova" id="me-nova">＋ Nova escala</button></section>
+        <div class="me-acoes"><button class="bt laranja me-nova" id="me-nova">＋ Nova escala</button><a class="bt claro me-hist" href="#/feitas">📚 Escalas feitas</a></div></section>
       <div class="me-numeros"><div><b>${vHoje.length}</b><span>horários hoje</span></div><div class="${semPonto ? 'alerta' : ''}"><b>${semPonto}</b><span>sem ponto na semana</span></div><div class="${semNinguem ? 'alerta' : ''}"><b>${semNinguem}</b><span>sem ninguém escalado</span></div></div>
       <div class="me-semana"><button class="ico-bt" data-sem="-7" aria-label="Semana anterior">‹</button><div class="me-dias">${[0, 1, 2, 3, 4, 5, 6].map((i) => { const d = P.somaDias(ini, i); const n = vis.filter((v) => v.data === d).length;
         const alerta = vis.some((v) => v.data === d && situacao(v)[0] === 'semponto');
@@ -135,7 +152,8 @@
         <div class="grade g2"><label class="campo"><span>Chegou às</span><input type="time" id="ed-ent" value="${horaSP(v.checkin_em)}"></label><label class="campo"><span>Saiu às</span><input type="time" id="ed-sai" value="${horaSP(v.checkout_em)}"></label></div>
         <label class="campo"><span>Motivo</span><select id="ed-mot"><option>sem internet no local</option><option>celular sem bateria</option><option>esqueceu de bater o ponto</option><option>o app não abriu</option><option>outro motivo</option></select></label>
         ${v.ponto_obs ? `<small class="sub">${esc(v.ponto_obs)}</small>` : ''}</div>
-      <div class="mc-bloco"><b>Situação</b><div class="chips">${[['agendada', 'Agendada'], ['feita', 'Feita'], ['falta', 'Faltou']].map(([k, n]) => `<label class="chip"><input type="radio" name="ed-st" value="${k}" ${(v.status === k || (k === 'agendada' && v.status === 'em_andamento')) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></div>
+      <div class="mc-bloco"><b>Situação</b><div class="chips">${[['agendada', 'Agendada'], ['feita', 'Feita'], ['dispensada', '🙅 Cliente dispensou'], ['falta', 'Faltou']].map(([k, n]) => `<label class="chip"><input type="radio" name="ed-st" value="${k}" ${(v.status === k || (k === 'agendada' && v.status === 'em_andamento')) ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div></div>
+      <small class="sub" style="margin-top:-6px">"Cliente dispensou" = ele pediu para a equipe não ir nesse horário. Já está pago e o valor não muda.</small>
       <div class="msg" id="ed-msg"></div><button class="bt laranja cheio">Salvar e avisar</button><button type="button" class="bt borda cheio perigo" id="ed-cancel">Cancelar este horário</button></form>`, { aoFechar: depois });
     const $ = (q) => f.querySelector(q);
     const enviar = async (corpo, forcar) => { const m = $('#ed-msg'); m.className = 'msg'; m.textContent = 'Salvando…';
@@ -149,5 +167,56 @@
       const st = f.querySelector('[name=ed-st]:checked'); if (st && !('entrada' in corpo) && st.value !== (v.status === 'em_andamento' ? 'agendada' : v.status)) corpo.status = st.value;
       if (!Object.keys(corpo).length) { f.fechar(); return; } enviar(corpo, false); };
     $('#ed-cancel').onclick = async () => { if (await P.confirmar(`Cancelar o horário de ${P.dataBR(v.data)} às ${hm(v.horario)}? O cliente e quem ia atender recebem o aviso.`, 'Cancelar horário', true)) enviar({ status: 'cancelada' }, true); };
+  }
+
+  // ====================================================================
+  // (v5.8.18) 📚 ESCALAS FEITAS — o histórico
+  //  O que terminou sai da frente de quem trabalha e fica aqui: fotos, recado, rotina e o ponto (chegou / saiu).
+  //  Perfil de trabalho vê o dele; o Administrador vê o de todo mundo, com filtro por pessoa.
+  // ====================================================================
+  const ROT_ST = { feita: ['feita', 'Feita ✓'], dispensada: ['dispensada', 'Cliente dispensou'], falta: ['falta', 'Não aconteceu'] };
+  const diaTitulo = (iso) => { const hoje = P.hoje(); if (iso === hoje) return 'Hoje'; if (iso === P.somaDias(hoje, -1)) return 'Ontem'; const d = new Date(iso + 'T12:00:00Z'); return `${SEM[d.getUTCDay()]}, ${d.getUTCDate()} de ${MES[d.getUTCMonth()]}${iso.slice(0, 4) !== hoje.slice(0, 4) ? ' de ' + iso.slice(0, 4) : ''}`; };
+  let hQuem = '', hBusca = '';
+  P.telas.feitas = async function (el) {
+    const adm = ehAdmin(); const eq = adm ? await carregarEquipe() : [];
+    el.innerHTML = `<div class="hf"><section class="hf-topo"><div><h2>Escalas feitas</h2><p>${adm ? 'Tudo o que a equipe já concluiu, com fotos, recado e ponto.' : 'O que você já concluiu sai da frente e fica guardado aqui, com fotos e recado.'}</p></div></section>
+      <input type="search" id="hf-busca" class="hf-busca" placeholder="Buscar cliente ou pet" value="${esc(hBusca)}">
+      ${adm ? `<div class="chips me-quem">${[['', 'Todos'], ...eq.map((e) => [String(e.id), nome1(e.nome)])].map(([k, n]) => `<button class="chip-bt ${hQuem === k ? 'sel' : ''}" data-hq="${k}">${esc(n)}</button>`).join('')}</div>` : ''}
+      <div id="hf-lista"><p class="sub">Carregando…</p></div></div>`;
+    const lista = el.querySelector('#hf-lista'); let itens = []; let proximo = null;
+    const card = (v) => { const [st, stN] = ROT_ST[v.status] || [v.status, v.status]; const a = mins(v.horario), z = a + (Number(v.duracao_min) || 60);
+      const pets = (v.pets || []).map((p) => (p.especie === 'gato' ? '🐱 ' : '🐶 ') + esc(p.nome)).join(' · ');
+      return `<button class="hf-item st-${st}" data-hf="${v.id}"><span class="hf-capa">${v.capa ? `<img src="${P.img(v.capa)}" alt="" loading="lazy">` : `<i>${((v.pets || [])[0] || {}).especie === 'gato' ? '🐱' : '🐶'}</i>`}${v.midias ? `<em>📷 ${v.midias}</em>` : ''}</span>
+        <span class="hf-meio"><b>${esc(v.cliente)}</b>${pets ? `<small>${pets}</small>` : ''}<small>${hh(a)}–${hh(z)}${adm && v.cuidador ? ' · ' + esc(nome1(v.cuidador)) + (v.cuidador2 ? ' + ' + esc(nome1(v.cuidador2)) : '') : ''}</small>
+          ${v.entrada || v.saida ? `<small>🟢 ${v.entrada || '—'} · 🔴 ${v.saida || '—'}${v.ponto_ajustado ? ' · <em>acertado</em>' : ''}</small>` : ''}${v.recado ? `<small class="hf-rec">“${esc(String(v.recado).slice(0, 90))}${String(v.recado).length > 90 ? '…' : ''}”</small>` : ''}</span>
+        <span class="me-st">${stN}</span></button>`; };
+    const desenhar = () => { if (!itens.length) { lista.innerHTML = `<div class="me-vazio"><b>${hBusca ? 'Nada encontrado.' : 'Nenhuma escala concluída ainda.'}</b><p>${hBusca ? 'Tente outro nome.' : 'Quando uma visita termina (ponto de saída), ela vem para cá.'}</p></div>`; return; }
+      const g = {}; itens.forEach((v) => (g[v.data] = g[v.data] || []).push(v));
+      lista.innerHTML = Object.keys(g).sort().reverse().map((d) => `<section class="hf-dia"><h3>${diaTitulo(d)} <small>${g[d].length}</small></h3>${g[d].map(card).join('')}</section>`).join('') + (proximo ? '<button class="bt claro cheio" id="hf-mais">Ver mais antigas</button>' : ''); };
+    const carregar = async (antes) => { const q = new URLSearchParams(); if (hQuem) q.set('quem', hQuem); if (hBusca) q.set('busca', hBusca); if (antes) q.set('antes', antes);
+      const r = await P.api('GET', '/admin/escala/feitas?' + q); if (!el.isConnected) return; itens = antes ? itens.concat(r.itens) : r.itens; proximo = r.proximo; desenhar(); };
+    await carregar();
+    let tm = null; el.querySelector('#hf-busca').oninput = (e) => { clearTimeout(tm); tm = setTimeout(() => { hBusca = e.target.value.trim(); carregar().catch((x) => P.toast(x.message)); }, 300); };
+    el.onclick = (ev) => { const t = ev.target.closest('button'); if (!t) return;
+      if (t.dataset.hq !== undefined) { hQuem = t.dataset.hq; return P.telas.feitas(el); }
+      if (t.id === 'hf-mais') return carregar(proximo).catch((x) => P.toast(x.message));
+      if (t.dataset.hf) abrirFeita(Number(t.dataset.hf)).catch((x) => P.toast(x.message)); };
+  };
+  P.telas.feitas.titulo = 'Escalas feitas';
+  async function abrirFeita(id) {
+    const r = await P.api('GET', '/admin/visita/' + id); const v = r.visita, c = r.cliente || {}; const d = r.diario; const midias = (d && d.midias || []).filter((m) => m.status === 'pronto');
+    const [st, stN] = ROT_ST[v.status] || [v.status, v.status]; const a = mins(v.horario), z = a + (Number(v.duracao_min) || 60);
+    const rot = r.rotina || []; const feitos = rot.filter((x) => x.ok);
+    P.folha(`${c.nome || 'Visita'} · ${P.dataBR(v.data)}`, `<div class="hf-det">
+      <div class="hf-cab st-${st}"><div><b>${hh(a)}–${hh(z)}</b><small>${esc((r.pets || []).map((p) => p.nome).join(', ') || 'sem pets cadastrados')}</small></div><span class="me-st">${stN}</span></div>
+      <div class="dados">${[['Quem foi', [v.cuidador, v.cuidador2].filter(Boolean).map(nome1).join(' + ') || '—'], ['Chegou', horaSP(v.checkin_em) || '—'], ['Saiu', horaSP(v.checkout_em) || '—'], ['Local', v.local || [c.rua, c.numero, c.bairro].filter(Boolean).join(', ') || '—']]
+        .map(([k, x]) => `<div class="linha-dado"><span>${k}</span><b>${esc(x)}</b></div>`).join('')}</div>
+      ${v.ponto_obs ? `<p class="sub">ℹ️ ${esc(v.ponto_obs)}</p>` : ''}
+      ${rot.length ? `<h3>O que foi feito <small class="sub">${feitos.length}/${rot.length}</small></h3><ul class="hf-rot">${rot.map((x) => `<li class="${x.ok ? 'ok' : ''}">${x.ok ? '✅' : '⬜'} ${esc(x.t)}</li>`).join('')}</ul>` : ''}
+      ${d && d.texto ? `<h3>Recado para o cliente</h3><p class="hf-recado">${esc(d.texto)}</p>` : ''}
+      <h3>Fotos e vídeos ${midias.length ? `<small class="sub">${midias.length}</small>` : ''}</h3>
+      ${midias.length ? `<div class="hf-fotos">${midias.map((m) => m.tipo === 'video' ? `<video controls preload="none" playsinline ${m.capa_id ? `poster="${P.img(m.capa_id)}"` : ''} src="${P.img(m.arquivo_id)}"></video>` : `<a href="${P.img(m.arquivo_id)}" target="_blank" rel="noopener"><img src="${P.img(m.arquivo_id)}" alt="" loading="lazy"></a>`).join('')}</div>
+        ${d.expira_em ? `<small class="sub">As fotos e vídeos ficam guardados até ${P.dataBR(String(d.expira_em).slice(0, 10))}.</small>` : ''}` : `<p class="sub">${v.status === 'dispensada' ? 'Horário dispensado pelo cliente: ninguém precisou ir.' : 'Nenhuma foto nesta visita.'}</p>`}
+    </div>`);
   }
 })();

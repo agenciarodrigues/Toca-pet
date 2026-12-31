@@ -46,11 +46,15 @@ module.exports = function (c) {
       const ex = await db.all(`SELECT v.data::text AS data, v.horario, v.duracao_min, c.nome AS cliente, e.nome AS cuidador FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e ON e.id IN (v.cuidador_id, v.cuidador2_id)
         WHERE v.data = ANY(?::date[]) AND v.status NOT IN ('cancelada','falta') AND (v.cuidador_id = ANY(?::int[]) OR v.cuidador2_id = ANY(?::int[])) AND e.id = ANY(?::int[])`, [datas, [c1, c2].filter(Boolean), [c1, c2].filter(Boolean), [c1, c2].filter(Boolean)]);
       const choques = [];
-      for (const d of datas) for (const hh of horas) { const a = mins(hh), z = a + dur;
+      const dispK = new Set((Array.isArray(b.dispensar) ? b.dispensar : []).map((x) => `${x && x.data} ${x && x.hora}`));
+      for (const d of datas) for (const hh of horas) { if (dispK.has(d + ' ' + hh)) continue; const a = mins(hh), z = a + dur;
         for (const v of ex.filter((x) => x.data === d)) { const va = mins(v.horario); if (va == null) continue; const vz = va + (Number(v.duracao_min) || 60); if (a < vz + 30 && va < z + 30) choques.push(`${dataBR(d)} ${hh}: ${String(v.cuidador || '').split(' ')[0]} já está com ${v.cliente} (${v.horario})`); } }
       if (choques.length) { const e = erro(409, 'Tem horário cruzando na escala:\n' + [...new Set(choques)].slice(0, 8).join('\n')); e.extra = { conflitos: [...new Set(choques)] }; throw e; }
     }
     const agenda = []; for (const d of datas) for (const hh of horas) agenda.push({ data: d, hora: hh, minutos: dur });
+    // (v5.8.18) "Hoje são os 2 horários ou só um?": o horário que o cliente dispensou fica registrado (pago, sem desconto) e não ocupa a escala
+    const dispensar = new Set((Array.isArray(b.dispensar) ? b.dispensar : []).map((x) => `${x && x.data} ${x && x.hora}`).filter((k) => agenda.some((a) => a.data + ' ' + a.hora === k)));
+    if (dispensar.size >= agenda.length) throw erro(400, 'Deixe pelo menos um horário para a equipe ir.');
     const nVis = agenda.length; const vVis = nVis ? Math.round((total / nVis) * 100) / 100 : 0;
     const desc = `Cuidado em casa · ${nVis} visita${nVis > 1 ? 's' : ''} de ${String(dur / 60).replace('.', ',')}h · ${datas.length > 1 ? `${dataBR(datas[0])} a ${dataBR(datas[datas.length - 1])}` : dataBR(datas[0])}`;
     const r = await db.tx(async (t) => {
@@ -58,7 +62,9 @@ module.exports = function (c) {
         VALUES (?,?, 'casa', 'avulso', ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, [cli.id, JSON.stringify(pets.map((p) => p.id)), datas[0], horas[0], nVis, vVis, total,
         JSON.stringify({ pelo_painel: true, manual: true, plano: { nome: 'Cuidado em casa (montado pelo painel)' }, recorrencia: { nome: 'Avulso' }, casa: { agenda, horas: dur / 60, visitas_dia: horas.length }, local, pets_pendentes: !pets.length }),
         c1, c2, pago === 'nao' ? 'aguardando_pagamento' : 'ativo', txt(b.obs, 500)]);
-      for (const a of agenda) await t.run('INSERT INTO visitas (contrato_id, cliente_id, data, horario, cuidador_id, cuidador2_id, tipo, duracao_min, local) VALUES (?,?,?,?,?,?,?,?,?)', [ct.id, cli.id, a.data, a.hora, c1, c2, 'visita', dur, local]);
+      for (const a of agenda) { const disp = dispensar.has(a.data + ' ' + a.hora);
+        await t.run('INSERT INTO visitas (contrato_id, cliente_id, data, horario, cuidador_id, cuidador2_id, tipo, duracao_min, local, status, ponto_obs) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+          [ct.id, cli.id, a.data, a.hora, c1, c2, 'visita', dur, local, disp ? 'dispensada' : 'agendada', disp ? 'Dispensado pelo cliente (já pago, o valor não muda)' : null]); }
       const forma = txt(b.forma, 30) || null;
       if (vPago > 0) { const p = await t.get("INSERT INTO pagamentos (cliente_id, contrato_id, descricao, valor, vencimento, status, pago_em, forma, obs, parcela) VALUES (?,?,?,?,?, 'pago', NOW(), ?, 'Lançado pelo painel', ?) RETURNING id",
         [cli.id, ct.id, (pago === 'parcial' ? 'Entrada · ' : '') + desc, vPago, hojeSP(), forma, pago === 'parcial' ? 'entrada' : null]); await t.run('UPDATE pagamentos SET txid=? WHERE id=?', ['PET' + p.id, p.id]); }
@@ -67,10 +73,11 @@ module.exports = function (c) {
         [cli.id, ct.id, (pago === 'parcial' ? 'Restante · ' : '') + desc, falta, venc, pago === 'parcial' ? 'restante' : null]); await t.run('UPDATE pagamentos SET txid=? WHERE id=?', ['PET' + p.id, p.id]); }
       return { id: ct.id, visitas: nVis, falta };
     });
-    avisar(cli.id, '🗓️ Seu cuidado foi agendado', `${nVis} visita${nVis > 1 ? 's' : ''} a partir de ${dataBR(datas[0])}.${r.falta > 0 ? ` Falta pagar ${brl(r.falta)}: é só abrir Pagamentos.` : ' Pagamento confirmado ✅'}`, '#/area');
-    pushEquipe([c1, c2], { titulo: '🗓️ Escala nova: ' + cli.nome, texto: `${nVis} visita${nVis > 1 ? 's' : ''} · a partir de ${dataBR(datas[0])} às ${horas[0]}${local ? ' · ' + local : ''}`, link: '#/agenda', tag: 'escala-' + r.id });
+    const nVai = nVis - dispensar.size;
+    avisar(cli.id, '🗓️ Seu cuidado foi agendado', `${nVai} visita${nVai > 1 ? 's' : ''} a partir de ${dataBR(datas[0])}.${dispensar.size ? ` ${dispensar.size === 1 ? 'O horário' : 'Os horários'} de ${[...dispensar].map((k) => k.split(' ')[1]).join(' e ')} hoje ${dispensar.size === 1 ? 'fica dispensado' : 'ficam dispensados'}, como você pediu (o valor não muda).` : ''}${r.falta > 0 ? ` Falta pagar ${brl(r.falta)}: é só abrir Pagamentos.` : ' Pagamento confirmado ✅'}`, '#/area');
+    pushEquipe([c1, c2], { titulo: '🗓️ Escala nova: ' + cli.nome, texto: `${nVai} horário${nVai > 1 ? 's' : ''} · a partir de ${dataBR(datas[0])} às ${(agenda.find((a) => !dispensar.has(a.data + ' ' + a.hora)) || {}).hora || horas[0]}${local ? ' · ' + local : ''}`, link: '#/agenda', tag: 'escala-' + r.id });
     await auditar(req, 'Montou um cuidado pelo painel', `${cli.nome} · ${nVis} visita(s) · ${brl(total)} · ${pago === 'sim' ? 'pago' : pago === 'parcial' ? 'pagou ' + brl(vPago) : 'a pagar'}`);
-    res.json({ ok: true, ...r, pets: pets.map((p) => p.nome) });
+    res.json({ ok: true, ...r, dispensados: dispensar.size, pets: pets.map((p) => p.nome) });
   }));
 
   // ====================================================================
@@ -91,7 +98,8 @@ module.exports = function (c) {
     if (b.horas !== undefined) o.duracao_min = Math.round(Math.max(0.5, Math.min(12, Number(String(b.horas).replace(',', '.')) || 1)) * 60);
     if (b.local !== undefined) o.local = txt(b.local, 300) || null;
     for (const k of ['cuidador_id', 'cuidador2_id']) if (b[k] !== undefined) { const n = b[k] ? Number(b[k]) : null; if (n && !(await db.get('SELECT 1 AS x FROM equipe WHERE id=? AND ativo', [n]))) throw erro(400, 'Pessoa da equipe não encontrada.'); o[k] = n; }
-    if (b.status !== undefined) { if (!['agendada', 'em_andamento', 'feita', 'falta', 'cancelada'].includes(b.status)) throw erro(400, 'Situação inválida.'); o.status = b.status; }
+    if (b.status !== undefined) { if (!['agendada', 'em_andamento', 'feita', 'falta', 'cancelada', 'dispensada'].includes(b.status)) throw erro(400, 'Situação inválida.'); o.status = b.status;
+      if (b.status === 'dispensada' && v.status !== 'dispensada') o.ponto_obs = 'Dispensado pelo cliente (já pago, o valor não muda)'; }
     if (b.recado !== undefined) o.recado = txt(b.recado, 1000) || null;
     const dia = o.data || v.data; let ajustou = false;
     // ponto acertado à mão
@@ -109,7 +117,7 @@ module.exports = function (c) {
     // conflito: mesmo dia, mesma pessoa, horário que se cruza (pode marcar mesmo assim)
     const hNovo = o.horario || LEG[v.horario] || v.horario, durN = o.duracao_min || Number(v.duracao_min) || 60;
     const quem = [('cuidador_id' in o ? o.cuidador_id : v.cuidador_id), ('cuidador2_id' in o ? o.cuidador2_id : v.cuidador2_id)].filter(Boolean);
-    if (!b.forcar && quem.length && (o.data || o.horario || o.duracao_min || 'cuidador_id' in o || 'cuidador2_id' in o) && (o.status || v.status) !== 'cancelada') {
+    if (!b.forcar && quem.length && (o.data || o.horario || o.duracao_min || 'cuidador_id' in o || 'cuidador2_id' in o) && !['cancelada', 'dispensada'].includes(o.status || v.status)) {
       const ex = await db.all(`SELECT v.id, v.horario, v.duracao_min, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id WHERE v.data=? AND v.id<>? AND v.status NOT IN ('cancelada','falta') AND (v.cuidador_id = ANY(?::int[]) OR v.cuidador2_id = ANY(?::int[]))`, [dia, id, quem, quem]);
       const a = mins(hNovo), z = a + durN; const ch = ex.filter((x) => { const va = mins(x.horario); return va != null && a < va + (Number(x.duracao_min) || 60) + 30 && va < z + 30; });
       if (ch.length) throw erro(409, 'Tem horário cruzando na escala:\n' + ch.map((x) => `${dataBR(dia)}: já está com ${x.cliente} (${LEG[x.horario] || x.horario})`).join('\n'));
@@ -119,7 +127,8 @@ module.exports = function (c) {
     const mudouAgenda = (o.data && o.data !== v.data) || (o.horario && o.horario !== v.horario) || (o.duracao_min && o.duracao_min !== Number(v.duracao_min));
     const mudouPessoa = ('cuidador_id' in o && o.cuidador_id !== v.cuidador_id) || ('cuidador2_id' in o && o.cuidador2_id !== v.cuidador2_id);
     const quando = `${dataBR(dia)} às ${hNovo}`;
-    if (o.status === 'cancelada' && v.status !== 'cancelada') {
+    if (o.status === 'dispensada' && v.status !== 'dispensada') await avisoDispensa(v);
+    else if (o.status === 'cancelada' && v.status !== 'cancelada') {
       avisar(v.cliente_id, '❌ Horário cancelado', `O horário de ${dataBR(v.data)} às ${LEG[v.horario] || v.horario} foi cancelado. Qualquer dúvida, fale com a gente.`, '#/area');
       pushEquipe([v.cuidador_id, v.cuidador2_id], { titulo: '❌ Saiu da sua escala: ' + v.cliente, texto: `${dataBR(v.data)} às ${LEG[v.horario] || v.horario}`, link: '#/agenda', tag: 'visita-' + id });
     } else if (mudouAgenda || mudouPessoa || 'local' in o) {
@@ -132,5 +141,54 @@ module.exports = function (c) {
     await auditar(req, 'Editou um horário da escala', `#${id} ${v.cliente} · ${ks.join(', ')}`);
     const nv = await db.get('SELECT v.*, v.data::text AS data FROM visitas v WHERE v.id=?', [id]);
     res.json({ ok: true, visita: { ...nv, entrada: horaSP(nv.checkin_em), saida: horaSP(nv.checkout_em) } });
+  }));
+
+  // ====================================================================
+  // (v5.8.18) 🙅 HORÁRIO DISPENSADO PELO CLIENTE
+  //  O cliente pagou os 2 horários, mas pediu para não irmos num deles: a escolha é dele, o valor não muda.
+  //  O horário sai da frente de quem trabalha, libera a agenda e fica no histórico como "Dispensado pelo cliente".
+  // ====================================================================
+  async function avisoDispensa(v, quem) {
+    const h0 = LEG[v.horario] || v.horario;
+    avisar(v.cliente_id, '👍 Combinado', `O horário de ${dataBR(v.data)} às ${h0} fica dispensado, como você pediu. O valor do cuidado não muda.`, '#/area');
+    pushEquipe([v.cuidador_id, v.cuidador2_id].filter((x) => x && Number(x) !== Number(quem)), { titulo: '🙅 Não precisa ir: ' + v.cliente, texto: `O cliente dispensou ${dataBR(v.data)} às ${h0} (valor mantido).`, link: '#/visitas', tag: 'visita-' + v.id });
+    if (quem && c.avisarAdmin) c.avisarAdmin('pedido', '🙅 Horário dispensado pelo cliente', `${v.cliente} · ${dataBR(v.data)} às ${h0} (valor mantido).`);
+  }
+  app.post('/api/admin/escala/visitas/:id/dispensar', auth, h(async (req, res) => {
+    const id = Number(req.params.id);
+    const v = await db.get('SELECT v.*, v.data::text AS data, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id WHERE v.id=?', [id]); if (!v) throw erro(404, 'Horário não encontrado.');
+    const meu = [v.cuidador_id, v.cuidador2_id].map(Number).includes(Number(req.usuario.id));
+    if (!meu && !(req.usuario.papel === 'dono')) throw erro(403, 'Este horário é de outra pessoa da equipe.');
+    if (v.status !== 'agendada') throw erro(400, v.status === 'dispensada' ? 'Este horário já está dispensado.' : 'Só dá para dispensar um horário que ainda não começou.');
+    await db.run("UPDATE visitas SET status='dispensada', ponto_obs=? WHERE id=?", [`Dispensado pelo cliente (já pago, o valor não muda) · registrado por ${String(req.usuario.nome || '').split(' ')[0]}`, id]);
+    await avisoDispensa(v, req.usuario.id);
+    await auditar(req, 'Horário dispensado pelo cliente', `#${id} ${v.cliente} · ${dataBR(v.data)} ${LEG[v.horario] || v.horario}`);
+    res.json({ ok: true });
+  }));
+
+  // ====================================================================
+  // (v5.8.18) 📚 ESCALAS FEITAS (histórico)
+  //  O que já terminou (feita, dispensada pelo cliente, não aconteceu) sai da frente e fica aqui, com fotos, recado e ponto.
+  //  Perfil de trabalho: só o dele. Administrador: de todo mundo (com filtro por pessoa).
+  // ====================================================================
+  app.get('/api/admin/escala/feitas', auth, h(async (req, res) => {
+    const admin = req.usuario.papel === 'dono';
+    const quem = admin ? (req.query.quem ? Number(req.query.quem) : null) : Number(req.usuario.id);
+    const antes = /^\d{4}-\d{2}-\d{2}$/.test(req.query.antes || '') ? req.query.antes : null;
+    const q = String(req.query.busca || '').trim().toLowerCase();
+    const p = []; let onde = "v.status IN ('feita','dispensada','falta')";
+    if (quem) { onde += ' AND (v.cuidador_id=? OR v.cuidador2_id=?)'; p.push(quem, quem); }
+    if (antes) { onde += ' AND v.data < ?'; p.push(antes); }
+    if (q) { onde += ' AND (lower(c.nome) LIKE ? OR EXISTS (SELECT 1 FROM pets x WHERE x.cliente_id=c.id AND lower(x.nome) LIKE ?))'; p.push('%' + q + '%', '%' + q + '%'); }
+    const l = await db.all(`SELECT v.id, v.data::text AS data, v.horario, v.duracao_min, v.status, v.checkin_em, v.checkout_em, v.ponto_obs, v.ponto_ajustado, v.local, v.cuidador_id, v.cuidador2_id,
+        c.nome AS cliente, c.foto AS cliente_foto, c.bairro, e.nome AS cuidador, e2.nome AS cuidador2,
+        (SELECT json_agg(json_build_object('nome', x.nome, 'especie', x.especie) ORDER BY x.id) FROM pets x WHERE x.cliente_id=c.id AND x.ativo) AS pets,
+        d.texto AS recado, (SELECT COUNT(*) FROM diario_midias m WHERE m.diario_id=d.id AND m.status='pronto')::int AS midias,
+        (SELECT COALESCE(m.capa_id, m.arquivo_id) FROM diario_midias m WHERE m.diario_id=d.id AND m.status='pronto' ORDER BY m.ordem, m.id LIMIT 1) AS capa
+      FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e ON e.id=v.cuidador_id LEFT JOIN equipe e2 ON e2.id=v.cuidador2_id
+      LEFT JOIN LATERAL (SELECT id, texto FROM diario WHERE visita_id=v.id ORDER BY id DESC LIMIT 1) d ON TRUE
+      WHERE ${onde} ORDER BY v.data DESC, v.horario DESC, v.id DESC LIMIT 61`, p);
+    const mais = l.length > 60; const itens = l.slice(0, 60).map((x) => ({ ...x, entrada: horaSP(x.checkin_em), saida: horaSP(x.checkout_em) }));
+    res.json({ itens, mais, proximo: mais ? itens[itens.length - 1].data : null });
   }));
 };

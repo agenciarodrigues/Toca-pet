@@ -64,7 +64,7 @@ module.exports = function ({ app, db, h, erro, txt, cfg, salvarCfg, cifrar, deci
 
   // gancho: depois que a resposta sai com sucesso, avisa (não atrasa nada para o cliente)
   const ROTAS = [
-    [/^\/api\/flow\/cadastro$/, (q) => ['flow', '📺 Flow: novo cadastro', `${nome1(q.body.nome)} criou a conta no app Flow.`]],
+    [/^\/api\/flow\/cadastro$/, (q) => ['flow', '📺 Flow: novo cadastro', `${nome1(q.body.nome)} criou a conta no app Flow${String(q.body.whatsapp || '').replace(/\D/g, '').length >= 4 ? ' · WhatsApp final ' + String(q.body.whatsapp).replace(/\D/g, '').slice(-4) : ''}. Se ainda não tem usuário, crie no painel IPTV e cole em Flow IPTV › 🔄 Painel IPTV.`]],   // (v5.8.18) aviso com mais detalhe
     [/^\/api\/flow\/teste$/, (q) => ['flow', '🎁 Flow: pedido de TESTE GRÁTIS', `${nome1(q.body.nome)} quer testar${q.body.app ? ' no ' + corta(q.body.app, 30) : ''}. Responda em Flow IPTV › Esqueci / teste.`]],
     [/^\/api\/flow\/esqueci$/, (q) => ['flow', '🔑 Flow: pedido de "esqueci"', `${nome1(q.body.nome) || 'Um cliente'} esqueceu ${({ usuario: 'o usuário do IPTV', senha_iptv: 'a senha do IPTV', senha_app: 'a senha do app' })[q.body.oque] || 'o acesso'}.`]],
     [/^\/api\/flow\/renovar$/, (q) => ['flow', q.body.paguei ? '✅ Flow: cliente disse que JÁ PAGOU' : '🔄 Flow: pedido de renovação', `${nome1(q.flow && q.flow.nome)} · ${MESES(q.body.meses)}${q.body.paguei ? ' · confira e confirme no painel' : ' · aguardando o Pix'}.`]],

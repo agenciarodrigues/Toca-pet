@@ -397,6 +397,8 @@ async function limiteFreela(req) {
   if (/^\/api\/admin\/ponto\/(hoje|folha)$/.test(u)) { req.query.perfil = String(id); return null; }
   if ((x = /^\/api\/admin\/ponto\/(\d+)\/(entrada|saida)$/.exec(u))) return (await minha(x[1])) ? null : nao();
   if (u === '/api/admin/visitas' && m === 'GET') { req.query.cuidador = String(id); return null; }
+  if (u === '/api/admin/escala/feitas' && m === 'GET') { req.query.quem = String(id); return null; }   // (v5.8.18) 📚 Escalas feitas: só as dele
+  if ((x = /^\/api\/admin\/escala\/visitas\/(\d+)\/dispensar$/.exec(u)) && m === 'POST') return (await minha(x[1])) ? null : nao();   // (v5.8.18) 🙅 cliente dispensou
   if ((x = /^\/api\/admin\/visitas\/(\d+)(\/checkin|\/checkout|\/rotina|\/rotina\/item|\/rotina\/[0-9a-f]{8})?$/.exec(u)) && ['GET', 'POST', 'DELETE'].includes(m)) return (await minha(x[1])) ? null : nao();
   if ((x = /^\/api\/admin\/visita\/(\d+)(\/diario)?$/.exec(u)) && ['GET', 'POST'].includes(m)) return (await minha(x[1])) ? null : nao();   // (v5.1) a visita numa tela só (Cheguei → o que fazer → fotos → salvar)
   if (u === '/api/admin/rotinas' && m === 'GET') return null;

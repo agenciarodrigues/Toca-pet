@@ -85,7 +85,7 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
 
   app.get('/api/admin/ponto/hoje', auth, h(async (req, res) => {
     const ag = agoraSP(); const pf = req.query.perfil;
-    const hoje = (await db.all(SEL + ` WHERE v.data=? AND v.status NOT IN ('cancelada','falta')` + doPerfil(pf), [ag.data, ...valsPerfil(pf)])).map(comJanela).sort((a, b) => a.ini - b.ini);
+    const hoje = (await db.all(SEL + ` WHERE v.data=? AND v.status NOT IN ('cancelada','falta','dispensada')` + doPerfil(pf), [ag.data, ...valsPerfil(pf)])).map(comJanela).sort((a, b) => a.ini - b.ini);
     const prox = (await db.all(`SELECT v.id, v.data::text AS data, v.horario, v.duracao_min, v.status, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id
       WHERE v.data BETWEEN ?::date AND ?::date + 7 AND v.status IN ('agendada','em_andamento')` + doPerfil(pf), [ag.data, ag.data, ...valsPerfil(pf)])).map(comJanela);
     res.json({ agora: ag, conf: await conf(), hoje, proximas: prox.map((v) => ({ id: v.id, data: v.data, inicio: v.inicio, termino: v.termino, cliente: v.cliente, status: v.status })) });
@@ -128,7 +128,7 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
       return { id: v.id, data: v.data, cliente: v.cliente, cuidador: v.cuidador, previsto: `${v.inicio}–${v.termino_previsto}`, termino_real: v.termino, entrada: en, saida: sa, minutos: dur, atraso_min: atraso, saiu_cedo_min: cedo, status: v.status, obs: v.ponto_obs,
         dist_entrada_m: v.checkin_dist_m, dist_saida_m: v.checkout_dist_m, rotina: v.rotina_total ? `${v.rotina_feitos}/${v.rotina_total}` : null }; });
     const tot = linhas.reduce((a, x) => a + (x.minutos || 0), 0);
-    res.json({ mes, conf: await conf(), linhas, total_min: tot, visitas: linhas.length, sem_ponto: linhas.filter((x) => !x.entrada && x.data < agoraSP().data).length });
+    res.json({ mes, conf: await conf(), linhas, total_min: tot, visitas: linhas.length, sem_ponto: linhas.filter((x) => !x.entrada && x.status !== 'dispensada' && x.data < agoraSP().data).length });
   }));
   app.put('/api/admin/ponto-config', auth, h(async (req, res) => {
     const b = req.body || {}; const atual = await conf();
