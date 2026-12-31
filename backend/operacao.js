@@ -49,7 +49,8 @@ module.exports = (c) => {
   }));
 
   // ------------------------------------------------ 🚗 estou a caminho
-  app.post('/api/admin/visitas/:id/a-caminho', auth, h(async (req, res) => {
+  // (v5.8.30) a mesma regra serve para o botão do painel e para o Central TuTu (comando de voz)
+  const aCaminhoH = async (req) => {
     const v = await db.get(`SELECT v.id, v.data::text AS data, v.status, v.horario, v.cliente_id, v.cuidador_id, v.cuidador2_id, v.a_caminho_em, c.lat, c.lng, c.bairro FROM visitas v JOIN clientes c ON c.id=v.cliente_id WHERE v.id=?`, [Number(req.params.id)]);
     if (!v) throw erro(404, 'Horário não encontrado.');
     if (!ehDono(req) && !meu(req, v)) throw erro(403, 'Este horário é de outra pessoa da equipe.');
@@ -65,8 +66,9 @@ module.exports = (c) => {
     await db.run('UPDATE visitas SET a_caminho_em=NOW(), a_caminho_min=? WHERE id=?', [eta, v.id]);
     await avisar(v.cliente_id, `🚗 ${nome} está a caminho`, `Chega em uns ${eta} min (por volta das ${chega}). O tempo do cuidado conta a partir da chegada.`, '#/area');
     await auditar(req, 'Estou a caminho', `Visita #${v.id} · ~${eta} min`);
-    res.json({ ok: true, minutos: eta, chega });
-  }));
+    return { ok: true, minutos: eta, chega };
+  };
+  app.post('/api/admin/visitas/:id/a-caminho', auth, h(async (req, res) => res.json(await aCaminhoH(req))));
 
   // ------------------------------------------------ 💳 lembrar o pagamento agora (quem está na casa)
   app.post('/api/admin/visitas/:id/lembrar-pagamento', auth, h(async (req, res) => {
@@ -193,4 +195,5 @@ module.exports = (c) => {
     const numeros = (((S.contato || {}).numeros) || []).filter((n) => n && n.numero).slice(0, 3).map((n) => ({ nome: n.nome || '', numero: n.numero }));
     res.json({ site, qr, marca: ((S.marca || {}).nome) || 'Pata & Lar', logo: (S.marca || {}).logo || null, numeros, niveis: c.NIVEIS_PET || [], cartoes: out });
   }));
+  return { aCaminhoH };
 };

@@ -18,7 +18,11 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
     return chaves;
   }
   async function enviarPush(onde, valores, dados) {
-    const subs = await db.all(`SELECT id, endpoint, chaves FROM push_inscricoes WHERE ${onde}`, valores); if (!subs.length) return 0;
+    const subs = await db.all(`SELECT id, endpoint, chaves, equipe_id FROM push_inscricoes WHERE ${onde}`, valores);
+    // (v5.8.31) 📲 o mesmo aviso fica no feed do Central TuTu de cada pessoa da equipe (avisos do Administrador vão no feed do Administrador)
+    if (dados && !String(dados.tag || '').startsWith('adm-')) { const ids = [...new Set(subs.map((x) => x.equipe_id).filter(Boolean))];
+      for (const id of ids) db.run('INSERT INTO central_avisos (alvo, titulo, texto, link) VALUES (?,?,?,?)', ['eq:' + id, String(dados.titulo || 'Pata & Lar').slice(0, 160), dados.texto ? String(dados.texto).slice(0, 400) : null, dados.link || null]).catch(() => {}); }
+    if (!subs.length) return 0;
     await vapid(); let n = 0;
     await Promise.all(subs.map(async (s) => {
       try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.chaves }, JSON.stringify(dados), { TTL: 86400, urgency: 'high' }); n++; }

@@ -178,6 +178,8 @@ ALTER TABLE visitas ADD COLUMN IF NOT EXISTS checkin_dist_m INTEGER;
 ALTER TABLE visitas ADD COLUMN IF NOT EXISTS checkout_dist_m INTEGER;
 ALTER TABLE clientes ADD COLUMN IF NOT EXISTS rotina_extra JSONB NOT NULL DEFAULT '[]';
 CREATE TABLE IF NOT EXISTS push_inscricoes (id SERIAL PRIMARY KEY, cliente_id INTEGER REFERENCES clientes(id) ON DELETE CASCADE, equipe_id INTEGER, endpoint TEXT NOT NULL UNIQUE, chaves JSONB NOT NULL, aparelho TEXT, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW());
+CREATE TABLE IF NOT EXISTS central_avisos (id SERIAL PRIMARY KEY, alvo TEXT NOT NULL, titulo TEXT NOT NULL, texto TEXT, link TEXT, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW());
+CREATE INDEX IF NOT EXISTS central_avisos_alvo ON central_avisos (alvo, id);
 CREATE TABLE IF NOT EXISTS escala_bloqueios (id SERIAL PRIMARY KEY, cuidador_id INTEGER, data DATE NOT NULL, de TEXT, ate TEXT, motivo TEXT, criado_em TIMESTAMPTZ DEFAULT NOW());
 CREATE INDEX IF NOT EXISTS escala_bloqueios_data ON escala_bloqueios (data);
 ALTER TABLE contratos ADD COLUMN IF NOT EXISTS analisado_em TIMESTAMPTZ;

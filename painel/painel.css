@@ -1573,3 +1573,4 @@ html[data-tema="claro"] .dh-resumo .ok{ color:#165A3D; } html[data-tema="claro"]
 .dh-h.vis{ background:rgba(255,201,74,.14); border-color:rgba(255,201,74,.5); color:inherit; cursor:default; opacity:1; }
 .dh-h:disabled:not(.vis){ opacity:.5; } .dh-mais summary{ cursor:pointer; font-weight:700; margin-bottom:8px; } .dh-aviso{ border-left:4px solid #E85D75; }
 .mag code{ font-size:12px; padding:1px 5px; border-radius:5px; background:rgba(255,201,74,.14); } .mag-dica summary{ cursor:pointer; font-weight:700; }
+.mag-acoes{ border-top:1px dashed rgba(255,201,74,.35); padding-top:12px; margin-top:4px; }

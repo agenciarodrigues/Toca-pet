@@ -53,7 +53,9 @@ module.exports = function ({ app, db, h, erro, txt, cfg, salvarCfg, cifrar, deci
   // envia (nunca derruba o pedido do cliente se o aviso falhar)
   async function avisarAdmin(cat, titulo, texto, opc, detalhe) {
     try {
-      const C = await conf(); const t = topicoDe(C); if (!C.ligado || C.cats[cat] === false) return detalhe ? { ok: false, motivo: 'avisos desligados' } : false;
+      const C = await conf(); const t = topicoDe(C);
+      if (C.cats[cat] !== false) db.run('INSERT INTO central_avisos (alvo, titulo, texto, link) VALUES (?,?,?,?)', ['adm', corta(titulo, 160), corta(texto || '', 400) || null, cat === 'flow' ? '#/flow' : '#/']).catch(() => {});   // (v5.8.31) 📲 feed do Central TuTu (Administrador)
+      if (!C.ligado || C.cats[cat] === false) return detalhe ? { ok: false, motivo: 'avisos desligados' } : false;
       const k = (opc && opc.freio) || ''; if (k) { const ult = freio.get(k) || 0; if (Date.now() - ult < 120e3) return false; freio.set(k, Date.now()); if (freio.size > 2000) freio.clear(); }
       const [n, a] = await Promise.all([t ? viaNtfy(C, t, cat, titulo, texto) : Promise.resolve({ ok: false, motivo: 'sem canal' }), viaAparelho(cat, titulo, texto)]);
       ULT.ntfy = { ...n, em: new Date().toISOString() };

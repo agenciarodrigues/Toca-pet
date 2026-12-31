@@ -159,7 +159,7 @@
 
   // ================================================================== 🔄 servidor ainda atualizando?
   //  O painel (Cloudflare) atualiza em 1 minuto; o servidor (Render) leva 3 a 5. Enquanto isso, um aviso claro em vez de "Endereço não encontrado".
-  const BUILD = '5.8.30';
+  const BUILD = '5.8.31';
   async function conferirServidor(tent) {
     try { const base = P.api_base ? P.api_base() : ''; const r = await fetch(base.replace(/\/$/, '') + '/versao-sistema', { cache: 'no-store' }); const j = r.ok ? await r.json() : null;
       const ok = j && String(j.build || '') >= BUILD; let b = document.getElementById('aviso-servidor');
@@ -284,15 +284,46 @@
           <a class="bt claro" href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent(L.webcal)}" target="_blank" rel="noopener">➕ Pôr no Google Agenda</a></div>
         <details class="mag-dica"><summary>Lembretes e despertador</summary><p class="sub" style="margin:6px 0">Já vem com lembrete <b>1 hora</b> e <b>15 minutos</b> antes. Para outros, acrescente no fim do link, por exemplo <code>?lembretes=240,180,60,15</code> (4 h, 3 h, 1 h e 15 min antes).
           No link em lista, cada dia com escala de manhã traz um <b>despertador sugerido</b> (1h30 antes da primeira escala; mude com <code>&acordar=120</code>).</p></details>
-        <div class="linha-bts" style="justify-content:space-between;align-items:center"><small class="sub">🔒 O link funciona como uma senha: não mande para ninguém. Vazou? Troque.</small><button type="button" class="bt peq perigo" data-mag="trocar">🔄 Trocar link</button></div>`; };
+        <div class="linha-bts" style="justify-content:space-between;align-items:center"><small class="sub">🔒 O link funciona como uma senha: não mande para ninguém. Vazou? Troque.</small><button type="button" class="bt peq perigo" data-mag="trocar">🔄 Trocar link</button></div>
+        <div class="mag-acoes"><h3 style="margin:0">🎙️ Comandos pelo Central TuTu</h3>
+          <p class="sub" style="margin:4px 0 8px">Com o código de ações, o Central TuTu (voz ou botão) pode: <b>avisar o cliente "estou a caminho"</b>, <b>fechar ou abrir um horário seu</b>, dizer seus <b>horários livres</b> e o <b>resumo do dia</b>. Mexe só no que é seu.</p>
+          ${A && A.ligado ? `<label class="campo"><span>Código de ações (termina em …${esc(A.codigo_fim)})</span><input type="text" readonly value="${esc(A.base)}" onclick="this.select()"></label>
+            <div class="linha-bts"><button type="button" class="bt laranja" data-mag="acao-copiar">📋 Copiar código de ações</button><button type="button" class="bt claro" data-mag="acao-trocar">🔄 Trocar</button><button type="button" class="bt peq perigo" data-mag="acao-desligar">Desligar</button></div>`
+            : '<button type="button" class="bt laranja" data-mag="acao-ligar">🎙️ Ligar comandos pelo Central TuTu</button>'}</div>`; };
+      let A = null; try { A = await P.api('GET', '/admin/minha-agenda/acoes'); } catch (e) { A = null; }
       desenhar(); el.appendChild(box);
       const copiar = async (t) => { try { await navigator.clipboard.writeText(t); P.toast('Link copiado ✅'); } catch (e) { const i = box.querySelector('#mag-ics'); i.value = t; i.select(); document.execCommand('copy'); P.toast('Link copiado ✅'); i.value = L.ics; } };
       box.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-mag]'); if (!b) return;
         if (b.dataset.mag === 'copiar') return copiar(L.ics);
         if (b.dataset.mag === 'json') return copiar(L.json);
+        if (b.dataset.mag === 'acao-copiar') return copiar(A.base);
+        if (['acao-ligar', 'acao-trocar', 'acao-desligar'].includes(b.dataset.mag)) {
+          if (b.dataset.mag !== 'acao-ligar' && !(await P.confirmar(b.dataset.mag === 'acao-desligar' ? 'Desligar os comandos? O Central TuTu para de conseguir avisar e fechar horários.' : 'Trocar o código? O antigo para de funcionar e você cola o novo no Central TuTu.', b.dataset.mag === 'acao-desligar' ? 'Desligar' : 'Trocar', true))) return;
+          try { A = await P.api('POST', '/admin/minha-agenda/acoes', { desligar: b.dataset.mag === 'acao-desligar' }); desenhar(); P.toast(A.ligado ? '🎙️ Comandos ligados: copie o código e cole no Central TuTu' : 'Comandos desligados'); } catch (e) { P.toast(e.message); } return; }
         if (b.dataset.mag === 'trocar') { if (!(await P.confirmar('Trocar o link? O link antigo para de funcionar e você cola o novo no Central TuTu / Google Agenda.', 'Trocar', true))) return;
           try { L = await P.api('POST', '/admin/minha-agenda/trocar'); desenhar(); P.toast('Link trocado ✅ Cole o novo onde usava o antigo.'); } catch (e) { P.toast(e.message); } } });
     };
     novo.agenda = true; novo.titulo = orig.titulo || 'Meu perfil'; P.telas.meuperfil = novo;
+  })();
+  // (v5.8.31) 🛠️ Administrador › Configurações: o CÓDIGO DO ADMINISTRADOR para o Central TuTu (operação, pedidos, 💰 financeiro e avisos)
+  (function () {
+    const orig = P.telas.config; if (!orig || orig.central) return;
+    const novo = async function (el, partes) {
+      await orig.call(this, el, partes); if (!el.isConnected || !(P.modoPainel && P.modoPainel() === 'admin')) return;
+      let K; try { K = await P.api('GET', '/admin/central-adm'); } catch (e) { return; } if (!el.isConnected || el.querySelector('#cadm')) return;
+      const box = document.createElement('div'); box.className = 'cartao grade mag'; box.id = 'cadm';
+      const desenhar = () => { box.innerHTML = `<h2 style="margin:0">📲 Central TuTu (Administrador)</h2>
+        <p class="sub" style="margin:0">Com este código, o Central TuTu responde <b>"como está a operação hoje"</b>, <b>"tem pedido novo"</b>, <b>"quanto entrou hoje/no mês"</b>, <b>"tem pagamento atrasado"</b> e toca os <b>avisos do Administrador</b> (os mesmos do sininho). O financeiro fica só aqui: o código da CARINA e o do TuTu (perfis) não veem dinheiro.</p>
+        ${K.ligado ? `<label class="campo"><span>Código do Administrador (termina em …${esc(K.codigo_fim)})</span><input type="text" readonly value="${esc(K.base)}" onclick="this.select()"></label>
+          <div class="linha-bts"><button type="button" class="bt laranja" data-cadm="copiar">📋 Copiar código</button><button type="button" class="bt claro" data-cadm="trocar">🔄 Trocar</button><button type="button" class="bt peq perigo" data-cadm="desligar">Desligar</button></div>`
+          : '<button type="button" class="bt laranja" data-cadm="ligar">📲 Ligar o Central TuTu do Administrador</button>'}
+        <small class="sub">🔒 Este código mostra o financeiro: é como uma senha. Não mande para ninguém. Vazou? Troque.</small>`; };
+      desenhar(); el.appendChild(box);
+      box.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-cadm]'); if (!b) return; const a = b.dataset.cadm;
+        if (a === 'copiar') { try { await navigator.clipboard.writeText(K.base); } catch (e) { const i = box.querySelector('input'); i.select(); document.execCommand('copy'); } return P.toast('Código copiado ✅'); }
+        if (a !== 'ligar' && !(await P.confirmar(a === 'desligar' ? 'Desligar? O Central TuTu para de ver a operação, os pedidos e o financeiro.' : 'Trocar o código? O antigo para de funcionar.', a === 'desligar' ? 'Desligar' : 'Trocar', true))) return;
+        try { K = await P.api('POST', '/admin/central-adm', { desligar: a === 'desligar' }); desenhar(); P.toast(K.ligado ? '📲 Ligado: copie o código e cole no Central TuTu' : 'Desligado'); } catch (e) { P.toast(e.message); } });
+    };
+    novo.central = true; novo.titulo = orig.titulo; P.telas.config = novo;
   })();
 })();

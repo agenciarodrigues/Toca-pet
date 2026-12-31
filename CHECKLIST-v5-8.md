@@ -118,3 +118,10 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 - [x] 🔤 Check-up das letras nos 5 temas (robô de contraste): níveis bloqueados, cartão do pet, "hoje", noturno, estrelas e "ver ›" mais legíveis
 - [x] ✨ Site premium: linhas de neon girando nas peças principais, risquinho brilhante nos títulos, aurora leve no fundo, reflexo nos cartões dos pets; tudo nas cores do tema e desliga com "reduzir movimento"
 - [x] Testes: v5830 31/31 · v5830b 16/16 · v5830c 14/14 · v5829 9/9 · v5829b 4/4 · v5829c 11/11 · v5828 17/17 · v5827_site 10/10 · v5825_datas 13/13 · v5824_site 10/10 · v5824_api 16/16
+
+## v5.8.31 — 🎙️ Central TuTu age (não só lê): comandos por voz, avisos, Administrador com financeiro e painel Flow
+- [x] Meu perfil (TuTu / CARINA): "🎙️ Comandos pelo Central TuTu" liga um CÓDIGO DE AÇÕES (separado do link da agenda): próxima escala, resumo do dia, horários livres, "estou a caminho" (avisa o cliente), fechar e abrir horário, avisos e a lista de falas (/comandos). Só mexe no que é da pessoa; 30 ações por minuto; trocar/desligar
+- [x] O "estou a caminho" do Central TuTu usa a MESMA regra do botão do painel (entrada de 75%, só hoje, não repete em 10 min)
+- [x] Feed de avisos do Central TuTu: o mesmo aviso que chega no celular da pessoa (escala nova, mudança…) fica guardado 7 dias para o Central TuTu tocar/falar
+- [x] Administrador › Configurações: "📲 Central TuTu (Administrador)": operação de hoje, pedidos do site, 💰 financeiro (hoje, mês, a receber, atrasados, comprovantes) e 📺 painel Flow (vencem hoje/7 dias, vencidos, "paguei" para confirmar, testes, renovações do mês) + avisos do Administrador. Perfis não veem dinheiro
+- [x] Testes: v5831 29/29 · v5830 31/31 · v5830b 16/16 · v5830c 14/14 · v5829 9/9 · v5829c 11/11 · v5828 17/17 · v5824_api 16/16

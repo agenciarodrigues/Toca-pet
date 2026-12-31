@@ -426,6 +426,7 @@ async function limiteFreela(req) {
   if ((x = /^\/api\/admin\/escala\/visitas\/(\d+)\/ponto$/.exec(u)) && m === 'PUT' && ePerfil) return (await minha(x[1])) ? null : nao();   // (v5.8.20) ⏱️ TuTu e CARINA corrigem o próprio ponto
   if (u === '/api/admin/minha-agenda/link' && m === 'GET') return null;   // (v5.8.30) 📅 o link da PRÓPRIA agenda
   if (u === '/api/admin/minha-agenda/trocar' && m === 'POST') return null;
+  if (u === '/api/admin/minha-agenda/acoes' && ['GET', 'POST'].includes(m)) return null;   // (v5.8.31) 🎙️ código de ações do Central TuTu
   if ((x = /^\/api\/admin\/pets\/(\d+)\/cores$/.exec(u)) && m === 'POST') { const pt = await db.get('SELECT cliente_id FROM pets WHERE id=?', [Number(x[1])]); return pt && (await meuCliente(pt.cliente_id)) ? null : nao(); }   // (v5.8.30) 🐱 cores do personagem do pet que a pessoa atende
   if ((x = /^\/api\/admin\/escala\/visitas\/(\d+)\/dispensar$/.exec(u)) && m === 'POST') return (await minha(x[1])) ? null : nao();   // (v5.8.18) 🙅 cliente dispensou
   if ((x = /^\/api\/admin\/visitas\/(\d+)(\/checkin|\/checkout|\/rotina|\/rotina\/item|\/rotina\/[0-9a-f]{8})?$/.exec(u)) && ['GET', 'POST', 'DELETE'].includes(m)) return (await minha(x[1])) ? null : nao();
@@ -640,8 +641,8 @@ require('./vitrine')(ctx);   // (v5.7) 🏆 pet shops parceiros no site (página
 ctx.avisarAdmin = require('./avisos-admin')({ ...ctx, AvisosFim, enviarPush: Ponto.enviarPush }).avisarAdmin;
 require('./financeiro-clientes')(ctx);
 { const Cob = require('./cobranca-auto')({ ...ctx, Ponto }); ctx.situacaoEntrada = Cob.situacaoEntrada; ctx.prazoEntrada = Cob.prazoEntrada; }
-{ const I = require('./inteligencia')({ ...ctx, avisar: Ponto.avisar, enviarPush: Ponto.enviarPush, Ponto }); ctx.janelaConversa = I.janelaConversa; }   // (v5.8.27) ☀️ roteiro 7h, 🌙 véspera 20h, 📄 relatório final
-require('./operacao')({ ...ctx, Escala });   // (v5.8.22) 🗺️ roteiro, 🚗 a caminho, 🗓️ semana fixa, 🔁 renovação, 📊 fechamento e 💾 cópia   // (v5.8.22) 💳 75% + restante até o fim do último horário, lembretes automáticos   // (v5.8.21) 💰 financeiro por cliente, painel geral e equipe no mês
+{ const I = require('./inteligencia')({ ...ctx, avisar: Ponto.avisar, enviarPush: Ponto.enviarPush, Ponto, Escala, raiz: ctx }); ctx.janelaConversa = I.janelaConversa; }   // (v5.8.27) ☀️ roteiro 7h, 🌙 véspera 20h, 📄 relatório final
+{ const Op = require('./operacao')({ ...ctx, Escala }); ctx.aCaminhoH = Op && Op.aCaminhoH; }   // (v5.8.22) 🗺️ roteiro, 🚗 a caminho, 🗓️ semana fixa, 🔁 renovação, 📊 fechamento e 💾 cópia   // (v5.8.22) 💳 75% + restante até o fim do último horário, lembretes automáticos   // (v5.8.21) 💰 financeiro por cliente, painel geral e equipe no mês
 { const CM = require('./cuidado-manual')({ ...ctx, enviarPush: Ponto.enviarPush }); ctx.pushEquipe = CM.pushEquipe; }   // (v5.8.16) 🗓️ montar o cuidado pelo perfil do cliente   // (v5.8.2) 🔔 avisos no celular do administrador (ntfy)
 async function lembrarRestantes() {
   return;   // (v5.8.22) substituído pela cobrança no automático (cobranca-auto.js), que avisa na hora certa e não repete

@@ -161,6 +161,165 @@ module.exports = function (c) {
     res.send(L.map(dobra).join('\r\n') + '\r\n');
   }));
   // ====================================================================
+  // (v5.8.31) 🎙️ AÇÕES PELO CENTRAL TUTU (voz / botões): um CÓDIGO DE AÇÕES por pessoa, separado do link da agenda
+  //  GET  /api/agenda/acao/<código>/livre?data=AAAA-MM-DD   → os meus horários do dia (livre / com cliente / fechado)
+  //  GET  /api/agenda/acao/<código>/resumo?data=AAAA-MM-DD  → feitas, agora, faltam, atrasadas (sem dinheiro)
+  //  POST /api/agenda/acao/<código>/a-caminho  { visita_id?, minutos? }      → avisa o cliente (sem visita_id: a próxima de hoje)
+  //  POST /api/agenda/acao/<código>/fechar     { data, de?, ate?, dia_todo?, motivo? }  → fecha MEU horário/dia (o site para de mostrar)
+  //  POST /api/agenda/acao/<código>/abrir      { data, de?, tudo? }          → abre de novo
+  //  Só mexe no que é da própria pessoa. Até 30 ações por minuto. "Desligar" apaga o código.
+  // ====================================================================
+  db.run('ALTER TABLE equipe ADD COLUMN IF NOT EXISTS agenda_acao_token TEXT').then(() => db.run('CREATE UNIQUE INDEX IF NOT EXISTS equipe_agenda_acao_token ON equipe (agenda_acao_token)')).catch(() => {});
+  const acaoDe = (req, tk) => ({ base: `${baseApi(req)}/api/agenda/acao/${tk}`, codigo_fim: tk.slice(-4) });
+  app.get('/api/admin/minha-agenda/acoes', autenticar('equipe'), h(async (req, res) => {
+    const e = await db.get('SELECT agenda_acao_token FROM equipe WHERE id=?', [Number(req.usuario.id)]); res.json(e && e.agenda_acao_token ? { ligado: true, ...acaoDe(req, e.agenda_acao_token) } : { ligado: false });
+  }));
+  app.post('/api/admin/minha-agenda/acoes', autenticar('equipe'), h(async (req, res) => {
+    const desligar = !!(req.body || {}).desligar; const tk = desligar ? null : 'ac_' + crypto.randomBytes(20).toString('base64url');
+    await db.run('UPDATE equipe SET agenda_acao_token=? WHERE id=?', [tk, Number(req.usuario.id)]);
+    res.json(tk ? { ligado: true, ...acaoDe(req, tk) } : { ligado: false });
+  }));
+  const ritmo = new Map();
+  const quemAcao = async (req) => {
+    const tk = String(req.params.tk || ''); if (!/^ac_[A-Za-z0-9_-]{20,40}$/.test(tk)) throw erro(404, 'Código de ações inválido.');
+    const e = await db.get('SELECT id, nome FROM equipe WHERE agenda_acao_token=? AND ativo', [tk]); if (!e) throw erro(404, 'Código de ações inválido ou desligado.');
+    const t = Date.now(); const l = (ritmo.get(e.id) || []).filter((x) => t - x < 60000); if (l.length >= 30) throw erro(429, 'Muitas ações seguidas. Espere um minuto.'); l.push(t); ritmo.set(e.id, l);
+    return { t: 'equipe', id: e.id, nome: e.nome, papel: 'perfil', via: 'central-tutu' };
+  };
+  const hojeSPx = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+  const diaOk = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? d : hojeSPx());
+  const HHx = /^([01]\d|2[0-3]):[0-5]\d$/;
+  app.get('/api/agenda/acao/:tk/livre', h(async (req, res) => {
+    const u = await quemAcao(req); const data = diaOk(req.query.data); const d = await c.Escala.diaPainel(u.id, data);
+    const fat = (d.fatias || []).map((x) => ({ hora: x.hora, ate: x.ate, estado: x.estado, cliente: x.cliente ? n1(x.cliente) : null, motivo: x.estado === 'fechado' ? x.motivo || null : null }));
+    const livres = fat.filter((x) => x.estado === 'livre').map((x) => x.hora);
+    res.json({ pessoa: n1(u.nome), data, dia_fechado: !!d.dia_fechado, livres, horarios: fat, frase: d.dia_fechado ? 'Dia todo fechado.' : livres.length ? `Livre às ${livres.join(', ')}.` : 'Sem horário livre neste dia.' });
+  }));
+  app.get('/api/agenda/acao/:tk/resumo', h(async (req, res) => {
+    const u = await quemAcao(req); const data = diaOk(req.query.data); const agora = new Date(Date.now() - 3 * 3600e3).toISOString().slice(11, 16);
+    const l = (await escalasDe(u.id)).filter((v) => v.data === data).map((v) => ({ id: v.id, inicio: /^\d\d:\d\d$/.test(v.horario || '') ? v.horario : HOR_PADRAO[v.horario] || '09:00', status: v.status, cliente: n1(v.cliente), pets: v.pets || '', bairro: v.bairro || '' }));
+    const feitas = l.filter((v) => v.status === 'feita'), agoraL = l.filter((v) => v.status === 'em_andamento'), faltam = l.filter((v) => v.status === 'agendada');
+    const atrasadas = data === hojeSPx() ? faltam.filter((v) => v.inicio < agora) : [];
+    res.json({ pessoa: n1(u.nome), data, total: l.length, feitas: feitas.length, agora: agoraL, faltam: faltam.length, atrasadas, escalas: l,
+      frase: !l.length ? 'Nenhuma escala neste dia.' : `${l.length} escala${l.length > 1 ? 's' : ''}: ${feitas.length} feita${feitas.length === 1 ? '' : 's'}${agoraL.length ? ', 1 acontecendo agora' : ''}, ${faltam.length} para fazer${atrasadas.length ? ` (${atrasadas.length} já passou da hora sem ponto de chegada)` : ''}.` });
+  }));
+  // próxima escala (com rota e contagem) — "qual a minha próxima?"
+  app.get('/api/agenda/acao/:tk/proxima', h(async (req, res) => {
+    const u = await quemAcao(req); const ag = new Date(Date.now() - 3 * 3600e3); const hj = ag.toISOString().slice(0, 10), hm = ag.toISOString().slice(11, 16);
+    const l = (await escalasDe(u.id)).map((v) => ({ ...v, inicio: /^\d\d:\d\d$/.test(v.horario || '') ? v.horario : HOR_PADRAO[v.horario] || '09:00' }))
+      .filter((v) => v.status === 'em_andamento' || (v.status === 'agendada' && (v.data > hj || (v.data === hj && v.inicio >= hm)))).sort((a, z) => (a.data + a.inicio).localeCompare(z.data + z.inicio));
+    const v = l[0]; if (!v) return res.json({ pessoa: n1(u.nome), proxima: null, frase: 'Você não tem escala marcada nos próximos dias.' });
+    const end = v.local || [v.rua, v.numero, v.bairro].filter(Boolean).join(', ');
+    const rota = v.lat && v.lng ? `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}` : end ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(end + ', São Paulo')}` : null;
+    const falta = Math.round((Date.parse(`${v.data}T${v.inicio}:00-03:00`) - Date.now()) / 60000);
+    const quando = v.status === 'em_andamento' ? 'agora (você está lá)' : v.data === hj ? `hoje às ${v.inicio}` : `${v.data.split('-').reverse().slice(0, 2).join('/')} às ${v.inicio}`;
+    res.json({ pessoa: n1(u.nome), proxima: { id: v.id, data: v.data, inicio: v.inicio, status: v.status, cliente: n1(v.cliente), pets: v.pets || '', bairro: v.bairro || '', endereco: end, rota, junto: v.junto ? n1(v.junto) : null, faltam_min: v.status === 'em_andamento' ? 0 : Math.max(0, falta) },
+      frase: `Sua próxima escala é ${quando}: ${v.pets || 'visita'} (${n1(v.cliente)}${v.bairro ? ', ' + v.bairro : ''})${v.status !== 'em_andamento' && falta > 0 && falta < 600 ? `, daqui a ${falta >= 60 ? Math.floor(falta / 60) + ' h ' + (falta % 60 ? (falta % 60) + ' min' : '') : falta + ' min'}` : ''}.` });
+  }));
+  // 🔔 avisos: o mesmo que chega no celular (sininho), para o Central TuTu tocar/falar. ?desde=<último id visto>
+  const feed = async (alvo, desde) => db.all('SELECT id, titulo, texto, link, criado_em FROM central_avisos WHERE alvo=? AND id>? ORDER BY id DESC LIMIT 50', [alvo, Number(desde) || 0]);
+  app.get('/api/agenda/acao/:tk/avisos', h(async (req, res) => { const u = await quemAcao(req); const l = await feed('eq:' + u.id, req.query.desde); res.json({ pessoa: n1(u.nome), ultimo_id: l.length ? l[0].id : Number(req.query.desde) || 0, avisos: l }); }));
+  setInterval(() => db.run("DELETE FROM central_avisos WHERE criado_em < NOW() - INTERVAL '7 days'").catch(() => {}), 6 * 3600e3);
+
+  // ====================================================================
+  // (v5.8.31) 🛠️ CÓDIGO DO ADMINISTRADOR (só no modo Administrador): operação de hoje, pedidos, 💰 financeiro e avisos do Administrador.
+  //  O código da CARINA e o do TuTu (perfis) nunca veem dinheiro: isso fica só aqui.
+  // ====================================================================
+  const soDono = (req) => { if (!(req.usuario && req.usuario.papel === 'dono')) throw erro(403, 'Só no perfil Administrador.'); };
+  const admDe = (req, tk) => ({ base: `${baseApi(req)}/api/central/adm/${tk}`, codigo_fim: tk.slice(-4) });
+  app.get('/api/admin/central-adm', autenticar('equipe'), h(async (req, res) => { soDono(req); const k = (await cfg('central_adm')) || {}; res.json(k.token ? { ligado: true, ...admDe(req, k.token) } : { ligado: false }); }));
+  app.post('/api/admin/central-adm', autenticar('equipe'), h(async (req, res) => { soDono(req); const tk = (req.body || {}).desligar ? null : 'adm_' + crypto.randomBytes(22).toString('base64url');
+    await salvarCfg('central_adm', { token: tk }); res.json(tk ? { ligado: true, ...admDe(req, tk) } : { ligado: false }); }));
+  const ritmoAdm = []; const quemAdm = async (req) => { const tk = String(req.params.tk || ''); const k = (await cfg('central_adm')) || {};
+    if (!k.token || !/^adm_[A-Za-z0-9_-]{20,40}$/.test(tk) || !crypto.timingSafeEqual(Buffer.from(tk.padEnd(60)), Buffer.from(String(k.token).padEnd(60)))) throw erro(404, 'Código do Administrador inválido ou desligado.');
+    const t = Date.now(); while (ritmoAdm.length && t - ritmoAdm[0] > 60000) ritmoAdm.shift(); if (ritmoAdm.length >= 60) throw erro(429, 'Muitas consultas seguidas. Espere um minuto.'); ritmoAdm.push(t); };
+  const brl = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  app.get('/api/central/adm/:tk/financeiro', h(async (req, res) => {
+    await quemAdm(req); const hj = hojeSPx(); const mes = hj.slice(0, 7) + '-01';
+    const r = await db.get(`SELECT COALESCE(SUM(valor) FILTER (WHERE status='pago' AND (pago_em AT TIME ZONE 'America/Sao_Paulo')::date = ?::date),0) AS hoje,
+        COALESCE(SUM(valor) FILTER (WHERE status='pago' AND (pago_em AT TIME ZONE 'America/Sao_Paulo')::date >= ?::date),0) AS mes,
+        COALESCE(SUM(valor) FILTER (WHERE status IN ('pendente','em_analise')),0) AS a_receber, COUNT(*) FILTER (WHERE status IN ('pendente','em_analise')) AS n_a_receber,
+        COALESCE(SUM(valor) FILTER (WHERE status='pendente' AND vencimento < ?::date),0) AS atrasado, COUNT(*) FILTER (WHERE status='pendente' AND vencimento < ?::date) AS n_atrasado,
+        COUNT(*) FILTER (WHERE status='em_analise') AS n_conferir FROM pagamentos`, [hj, mes, hj, hj]);
+    const prox = await db.all(`SELECT p.valor, p.vencimento::text AS vencimento, c.nome FROM pagamentos p JOIN clientes c ON c.id=p.cliente_id WHERE p.status='pendente' AND p.vencimento >= ?::date ORDER BY p.vencimento LIMIT 5`, [hj]);
+    const out = { hoje: Number(r.hoje), mes: Number(r.mes), a_receber: Number(r.a_receber), n_a_receber: Number(r.n_a_receber), atrasado: Number(r.atrasado), n_atrasado: Number(r.n_atrasado), comprovantes_para_conferir: Number(r.n_conferir),
+      proximos: prox.map((x) => ({ valor: Number(x.valor), vencimento: x.vencimento, cliente: n1(x.nome) })) };
+    res.json({ ...out, frase: `Hoje entrou ${brl(out.hoje)}; no mês, ${brl(out.mes)}. A receber: ${brl(out.a_receber)}${out.n_atrasado ? `, sendo ${brl(out.atrasado)} atrasado em ${out.n_atrasado} cobrança${out.n_atrasado > 1 ? 's' : ''}` : ''}.${out.comprovantes_para_conferir ? ` ${out.comprovantes_para_conferir} comprovante${out.comprovantes_para_conferir > 1 ? 's' : ''} para conferir.` : ''}` });
+  }));
+  app.get('/api/central/adm/:tk/pedidos', h(async (req, res) => {
+    await quemAdm(req); const l = await db.all("SELECT k.id, k.inicio::text AS inicio, k.valor_total, c.nome FROM contratos k JOIN clientes c ON c.id=k.cliente_id WHERE k.status='em_analise' ORDER BY k.id DESC LIMIT 10");
+    res.json({ total: l.length, pedidos: l.map((x) => ({ id: x.id, cliente: n1(x.nome), inicio: x.inicio, valor: Number(x.valor_total) || 0 })), frase: l.length ? `${l.length} pedido${l.length > 1 ? 's' : ''} do site esperando você: ${[...new Set(l.map((x) => n1(x.nome)))].slice(0, 3).join(', ')}.` : 'Nenhum pedido novo esperando.' });
+  }));
+  app.get('/api/central/adm/:tk/hoje', h(async (req, res) => {
+    await quemAdm(req); const hj = hojeSPx(); const agora = new Date(Date.now() - 3 * 3600e3).toISOString().slice(11, 16);
+    const l = await db.all(`SELECT v.id, v.horario, v.status, c.nome AS cliente, c.bairro, e.nome AS quem FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e ON e.id=v.cuidador_id
+      WHERE v.data=?::date AND v.status IN ('agendada','em_andamento','feita') ORDER BY v.horario`, [hj]);
+    const it = l.map((v) => ({ id: v.id, inicio: /^\d\d:\d\d$/.test(v.horario || '') ? v.horario : HOR_PADRAO[v.horario] || '09:00', status: v.status, cliente: n1(v.cliente), bairro: v.bairro || '', quem: v.quem ? n1(v.quem) : null }));
+    const semNinguem = it.filter((v) => !v.quem && v.status === 'agendada'), atrasadas = it.filter((v) => v.status === 'agendada' && v.inicio < agora);
+    const por = {}; for (const v of it) if (v.quem) por[v.quem] = (por[v.quem] || 0) + 1;
+    res.json({ data: hj, total: it.length, feitas: it.filter((v) => v.status === 'feita').length, agora: it.filter((v) => v.status === 'em_andamento'), quem_trabalha: por, sem_ninguem: semNinguem, atrasadas, escalas: it,
+      frase: !it.length ? 'Nenhuma escala hoje.' : `Hoje são ${it.length} horário${it.length > 1 ? 's' : ''}: ${Object.entries(por).map(([n, q]) => `${n} ${q}`).join(', ') || 'ninguém escalado ainda'}.${semNinguem.length ? ` ⚠️ ${semNinguem.length} sem ninguém.` : ''}${atrasadas.length ? ` ⚠️ ${atrasadas.length} passou da hora sem ponto de chegada.` : ''}` });
+  }));
+  // 📺 painel Flow: renovações (vencendo / vencidos), "paguei" esperando você confirmar, testes pedidos e quanto entrou no mês (sem senha de IPTV)
+  app.get('/api/central/adm/:tk/flow', h(async (req, res) => {
+    await quemAdm(req); const hj = hojeSPx(); const mes = hj.slice(0, 7) + '-01';
+    const venc = await db.all(`SELECT nome, vencimento::text AS vencimento FROM flow_clientes WHERE ativo AND vencimento IS NOT NULL AND vencimento BETWEEN ?::date - 15 AND ?::date + 7 ORDER BY vencimento`, [hj, hj]).catch(() => []);
+    const ped = await db.all(`SELECT p.tipo, p.status, p.valor_pedido, p.criado_em, k.nome FROM flow_pedidos p LEFT JOIN flow_clientes k ON k.id=p.cliente_id WHERE p.status='pendente' ORDER BY p.id DESC LIMIT 30`).catch(() => []);
+    const rec = await db.get(`SELECT COALESCE(SUM(valor),0) AS v, COUNT(*) AS n FROM flow_pedidos WHERE tipo='renovacao' AND status='confirmado' AND (resolvido_em AT TIME ZONE 'America/Sao_Paulo')::date >= ?::date`, [mes]).catch(() => ({ v: 0, n: 0 }));
+    const nm = (x) => n1(x) || 'cliente';
+    const hoje = venc.filter((x) => x.vencimento === hj).map((x) => nm(x.nome)), prox = venc.filter((x) => x.vencimento > hj).map((x) => ({ cliente: nm(x.nome), vencimento: x.vencimento })), vencidos = venc.filter((x) => x.vencimento < hj).map((x) => ({ cliente: nm(x.nome), vencimento: x.vencimento }));
+    const paguei = ped.filter((x) => x.tipo === 'renovacao').map((x) => ({ cliente: nm(x.nome), valor: Number(x.valor_pedido) || 0, desde: x.criado_em })), testes = ped.filter((x) => x.tipo === 'teste').length, outros = ped.filter((x) => !['renovacao', 'teste'].includes(x.tipo)).length;
+    res.json({ vencem_hoje: hoje, vencem_7_dias: prox, vencidos_15_dias: vencidos, paguei_para_confirmar: paguei, testes_pedidos: testes, outros_pedidos: outros, renovacoes_mes: { total: Number(rec.v), quantidade: Number(rec.n) },
+      frase: [paguei.length ? `💳 ${paguei.length} "paguei" esperando você confirmar no painel oficial (${paguei.slice(0, 3).map((x) => x.cliente).join(', ')}).` : '',
+        hoje.length ? `📅 Vencem hoje: ${hoje.slice(0, 5).join(', ')}.` : 'Ninguém vence hoje.', prox.length ? `Nos próximos 7 dias: ${prox.length}.` : '', vencidos.length ? `⚠️ ${vencidos.length} vencido${vencidos.length > 1 ? 's' : ''} sem renovar.` : '',
+        testes ? `🧪 ${testes} teste${testes > 1 ? 's' : ''} pedido${testes > 1 ? 's' : ''}.` : '', `Renovações no mês: ${brl(rec.v)}.`].filter(Boolean).join(' ') });
+  }));
+  app.get('/api/central/adm/:tk/avisos', h(async (req, res) => { await quemAdm(req); const l = await feed('adm', req.query.desde); res.json({ ultimo_id: l.length ? l[0].id : Number(req.query.desde) || 0, avisos: l }); }));
+  app.get('/api/central/adm/:tk/comandos', h(async (req, res) => { await quemAdm(req); res.json({ versao: 1, comandos: [
+    { id: 'hoje', metodo: 'GET', caminho: '/hoje', icone: '🛠️', titulo: 'Operação de hoje', falas: ['como está a operação hoje', 'quem trabalha hoje', 'tem escala sem ninguém'] },
+    { id: 'pedidos', metodo: 'GET', caminho: '/pedidos', icone: '📥', titulo: 'Pedidos do site', falas: ['tem pedido novo', 'quantos pedidos estão esperando'] },
+    { id: 'financeiro', metodo: 'GET', caminho: '/financeiro', icone: '💰', titulo: 'Financeiro', privado: true, falas: ['quanto entrou hoje', 'quanto entrou no mês', 'quanto tenho a receber', 'tem pagamento atrasado'] },
+    { id: 'flow', metodo: 'GET', caminho: '/flow', icone: '📺', titulo: 'Painel Flow (renovações)', privado: true, falas: ['como está o Flow', 'quem vence hoje no Flow', 'tem paguei para confirmar', 'quanto entrou de renovação no mês'] },
+    { id: 'avisos', metodo: 'GET', caminho: '/avisos', parametros: { desde: 'último id visto' }, icone: '🔔', titulo: 'Avisos do Administrador (Pata & Lar e Flow)', falas: ['tem aviso novo', 'o que aconteceu de novo'] }
+  ], dicas: ['Financeiro é privado: só responda em voz alta se você pedir (não falar na TV).', 'Busque /avisos a cada 1 a 2 minutos com ?desde= o último id visto e toque/fale os novos.'] }); }));
+
+  // a lista de falas/comandos: o Central TuTu monta a aba "Pata & Lar" sozinho a partir daqui
+  app.get('/api/agenda/acao/:tk/comandos', h(async (req, res) => {
+    const u = await quemAcao(req);
+    res.json({ pessoa: n1(u.nome), versao: 1, comandos: [
+      { id: 'proxima', metodo: 'GET', caminho: '/proxima', icone: '🐾', titulo: 'Próxima escala', falas: ['qual a minha próxima escala', 'onde é a próxima', 'a que horas é a próxima'] },
+      { id: 'resumo', metodo: 'GET', caminho: '/resumo', parametros: { data: 'AAAA-MM-DD (opcional, padrão hoje)' }, icone: '📋', titulo: 'Resumo do dia', falas: ['resumo do dia', 'quantas escalas eu tenho hoje', 'como está o meu dia', 'resumo de amanhã'] },
+      { id: 'livre', metodo: 'GET', caminho: '/livre', parametros: { data: 'AAAA-MM-DD' }, icone: '🟢', titulo: 'Meus horários livres', falas: ['estou livre sexta', 'quais horários livres eu tenho amanhã'] },
+      { id: 'a-caminho', metodo: 'POST', caminho: '/a-caminho', corpo: { minutos: 'número (opcional)', visita_id: 'opcional: sem ele vai a próxima de hoje' }, icone: '🚗', titulo: 'Estou a caminho', confirmar: true, falas: ['estou a caminho', 'avisa o cliente que estou indo', 'chego em 20 minutos'] },
+      { id: 'fechar', metodo: 'POST', caminho: '/fechar', corpo: { data: 'AAAA-MM-DD', de: 'HH:MM', ate: 'HH:MM', dia_todo: 'true para o dia inteiro', motivo: 'opcional' }, icone: '🔒', titulo: 'Fechar horário', confirmar: true, falas: ['fecha minha sexta à tarde', 'fecha amanhã das 14 às 18', 'tira o dia 10 da minha agenda'] },
+      { id: 'avisos', metodo: 'GET', caminho: '/avisos', parametros: { desde: 'último id visto' }, icone: '🔔', titulo: 'Meus avisos', falas: ['tem aviso novo', 'o que chegou de novo'] },
+      { id: 'abrir', metodo: 'POST', caminho: '/abrir', corpo: { data: 'AAAA-MM-DD', de: 'HH:MM (opcional)', tudo: 'true para abrir tudo do dia' }, icone: '🔓', titulo: 'Abrir horário', confirmar: true, falas: ['abre minha sexta de novo', 'libera amanhã às 14'] }
+    ], dicas: ['Busque /avisos a cada 1 a 2 minutos com ?desde= o último id visto e toque/fale os novos.', 'Sempre fale a "frase" que vem na resposta.', 'Peça confirmação antes de a-caminho, fechar e abrir.', 'A agenda completa (para widgets e lembretes) está no link .json da agenda.'] });
+  }));
+  app.post('/api/agenda/acao/:tk/a-caminho', h(async (req, res) => {
+    const u = await quemAcao(req); const b = req.body || {}; let vid = Number(b.visita_id) || 0;
+    if (!vid) { const p = (await escalasDe(u.id)).filter((v) => v.data === hojeSPx() && v.status === 'agendada').sort((a, z) => String(a.horario).localeCompare(String(z.horario)))[0]; if (!p) throw erro(400, 'Você não tem mais horário marcado hoje.'); vid = p.id; }
+    if (!c.raiz || !c.raiz.aCaminhoH) throw erro(503, 'Tente de novo em instantes.');
+    const r = await c.raiz.aCaminhoH({ usuario: u, params: { id: String(vid) }, body: { minutos: b.minutos, lat: b.lat, lng: b.lng }, ip: 'central-tutu', get: () => '' });
+    res.json({ ...r, visita_id: vid, frase: `Pronto: o cliente foi avisado. Você chega por volta das ${r.chega}.` });
+  }));
+  app.post('/api/agenda/acao/:tk/fechar', h(async (req, res) => {
+    const u = await quemAcao(req); const b = req.body || {}; const data = String(b.data || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || data < hojeSPx()) throw erro(400, 'Escolha um dia de hoje em diante.');
+    if (b.dia_todo) { await db.run('DELETE FROM escala_bloqueios WHERE data=? AND cuidador_id=?', [data, u.id]); await db.run('INSERT INTO escala_bloqueios (cuidador_id, data, motivo) VALUES (?,?,?)', [u.id, data, String(b.motivo || 'Central TuTu').slice(0, 120)]); }
+    else { if (!HHx.test(b.de || '') || !HHx.test(b.ate || '') || b.de >= b.ate) throw erro(400, 'Diga de que horas até que horas (ex.: 14:00 às 18:00).');
+      await db.run('INSERT INTO escala_bloqueios (cuidador_id, data, de, ate, motivo) VALUES (?,?,?,?,?)', [u.id, data, b.de, b.ate, String(b.motivo || 'Central TuTu').slice(0, 120)]); }
+    if (c.auditar) await c.auditar({ usuario: u, ip: 'central-tutu' }, 'Fechou na escala (Central TuTu)', `${data} ${b.dia_todo ? 'dia todo' : b.de + '–' + b.ate}`);
+    res.json({ ok: true, frase: `Fechado: ${data.split('-').reverse().slice(0, 2).join('/')} ${b.dia_todo ? 'o dia todo' : `das ${b.de} às ${b.ate}`}. O site já não mostra esse horário.` });
+  }));
+  app.post('/api/agenda/acao/:tk/abrir', h(async (req, res) => {
+    const u = await quemAcao(req); const b = req.body || {}; const data = String(b.data || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw erro(400, 'Escolha o dia.');
+    let n;
+    if (b.tudo || !b.de) n = (await db.all('DELETE FROM escala_bloqueios WHERE data=? AND cuidador_id=? RETURNING id', [data, u.id])).length;
+    else { if (!HHx.test(b.de)) throw erro(400, 'Horário inválido.'); n = (await db.all("DELETE FROM escala_bloqueios WHERE data=? AND cuidador_id=? AND (de IS NULL OR (de <= ? AND ate > ?)) RETURNING id", [data, u.id, b.de, b.de])).length; }
+    if (c.auditar) await c.auditar({ usuario: u, ip: 'central-tutu' }, 'Abriu na escala (Central TuTu)', `${data} ${b.de || 'tudo'}`);
+    res.json({ ok: true, abertos: n, frase: n ? 'Aberto de novo: o site já mostra.' : 'Não tinha nada fechado nesse horário.' });
+  }));
+  // ====================================================================
   // (v5.8.29) 💬 CONVERSA: o Administrador fala como "Suporte" (a qualquer hora). TuTu e CARINA falam com o cliente
   //  SÓ durante o trabalho (de 30 min antes do horário até bater a saída). Fechou o trabalho, fecha a conversa.
   //  Freelancer da Rodrigues não conversa com cliente.
