@@ -424,12 +424,15 @@ async function limiteFreela(req) {
   if ((x = /^\/api\/admin\/visitas\/(\d+)\/(a-caminho|lembrar-pagamento)$/.exec(u)) && m === 'POST') return (await minha(x[1])) ? null : nao();   // (v5.8.22) 🚗 💳
   if (ePerfil && (x = /^\/api\/admin\/equipe\/(\d+)\/semana$/.exec(u)) && Number(x[1]) === id && (m === 'GET' || m === 'PUT')) return null;   // (v5.8.22) 🗓️ a minha semana fixa   // (v5.8.22) 💳 o cliente ainda deve o restante?   // (v5.8.18) 📚 Escalas feitas: só as dele
   if ((x = /^\/api\/admin\/escala\/visitas\/(\d+)\/ponto$/.exec(u)) && m === 'PUT' && ePerfil) return (await minha(x[1])) ? null : nao();   // (v5.8.20) ⏱️ TuTu e CARINA corrigem o próprio ponto
+  if (u === '/api/admin/minha-agenda/link' && m === 'GET') return null;   // (v5.8.30) 📅 o link da PRÓPRIA agenda
+  if (u === '/api/admin/minha-agenda/trocar' && m === 'POST') return null;
+  if ((x = /^\/api\/admin\/pets\/(\d+)\/cores$/.exec(u)) && m === 'POST') { const pt = await db.get('SELECT cliente_id FROM pets WHERE id=?', [Number(x[1])]); return pt && (await meuCliente(pt.cliente_id)) ? null : nao(); }   // (v5.8.30) 🐱 cores do personagem do pet que a pessoa atende
   if ((x = /^\/api\/admin\/escala\/visitas\/(\d+)\/dispensar$/.exec(u)) && m === 'POST') return (await minha(x[1])) ? null : nao();   // (v5.8.18) 🙅 cliente dispensou
   if ((x = /^\/api\/admin\/visitas\/(\d+)(\/checkin|\/checkout|\/rotina|\/rotina\/item|\/rotina\/[0-9a-f]{8})?$/.exec(u)) && ['GET', 'POST', 'DELETE'].includes(m)) return (await minha(x[1])) ? null : nao();
   if ((x = /^\/api\/admin\/visita\/(\d+)(\/diario)?$/.exec(u)) && ['GET', 'POST'].includes(m)) return (await minha(x[1])) ? null : nao();   // (v5.1) a visita numa tela só (Cheguei → o que fazer → fotos → salvar)
   if (u === '/api/admin/rotinas' && m === 'GET') return null;
   if (u === '/api/admin/diario/clientes' && m === 'GET') return null;
-  if ((x = /^\/api\/admin\/diario\/cliente\/(\d+)$/.exec(u))) return (await meuCliente(x[1])) ? null : nao();
+  if ((x = /^\/api\/admin\/diario\/cliente\/(\d+)$/.exec(u))) return (await db.get("SELECT 1 AS ok FROM visitas WHERE cliente_id=? AND (cuidador_id=? OR cuidador2_id=?) AND status<>'cancelada' LIMIT 1", [Number(x[1]) || 0, id, id])) ? null : nao();   // (v5.8.30) o caderno de quem a pessoa já atendeu (qualquer data)
   if (u === '/api/admin/diario' && m === 'POST') return (await meuCliente((req.body || {}).cliente_id)) ? null : nao();
   if ((x = /^\/api\/admin\/diario\/(\d+)(\/foto|\/video|\/publicar|\/status)?$/.exec(u))) { const r = await db.get('SELECT equipe_id FROM diario WHERE id=?', [Number(x[1])]); return r && r.equipe_id === id ? null : nao(); }
   if ((x = /^\/api\/admin\/diario\/midia\/(\d+)$/.exec(u))) { const r = await db.get('SELECT d.equipe_id FROM diario_midias m JOIN diario d ON d.id=m.diario_id WHERE m.id=?', [Number(x[1])]); return r && r.equipe_id === id ? null : nao(); }

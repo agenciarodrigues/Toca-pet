@@ -9,7 +9,7 @@ const PADRAO = {
   periodos: [{ id: 'manha', nome: 'Manhã', de: '09:00', ate: '12:00' }, { id: 'tarde', nome: 'Tarde', de: '12:30', ate: '17:00' }, { id: 'noite', nome: 'Noite', de: '17:00', ate: '21:00' }],
   passo_min: 60, intervalo_min: 0, antecedencia_horas: 3, dias_a_frente: 60,
   // (v4.3) tempo de deslocamento entre clientes: o sistema fecha sozinho o horário que não dá tempo de chegar
-  deslocamento: { ativo: true, velocidade_kmh: 18, fator_ruas: 1.4, folga_min: 10, mesmo_distrito_min: 15, mesma_zona_min: 35, outra_zona_min: 60 },
+  deslocamento: { ativo: true, velocidade_kmh: 18, fator_ruas: 1.4, folga_min: 10, tolerancia_min: 10, mesmo_distrito_min: 15, mesma_zona_min: 35, outra_zona_min: 60 },
 };
 const HH = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const min = (h) => { if (h === '24:00') return 1440; const m = HH.exec(String(h || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
@@ -80,7 +80,9 @@ module.exports = function ({ db, cfg }) {
     return occ;
   }
   // por que [a, b) não serve para essas pessoas nesse dia? null = serve
-  function motivo(E, occ, ids, data, a, b, origem) {
+  // (v5.8.30) tolerância de atraso: se faltar só um pouquinho de tempo para ir de uma casa à outra (até X min), o horário continua livre
+  //  e o site avisa "pode chegar até X min depois". estrito = sem a tolerância (para saber se o horário precisou dela)
+  function motivo(E, occ, ids, data, a, b, origem, estrito) {
     const dia = E.dias[diaSemana(data)] || {}; if (!dia.ativo) return 'folga';
     if (a < min(dia.de) || b > min(dia.ate)) return 'fora';
     if ((E.periodos || []).length && !E.periodos.some((p) => a >= min(p.de) && b <= min(p.ate))) return 'fora';   // fora de manhã/tarde/noite
@@ -90,8 +92,9 @@ module.exports = function ({ db, cfg }) {
       const folga = o.rotulo === 'fechado' ? 0 : gap; if (a < o.fim + folga && b + folga > o.ini) return o.rotulo === 'fechado' ? 'fechado' : 'ocupado';
       // não dá tempo de ir de um cliente ao outro (só entre visitas no mesmo dia)
       if (origem && o.lugar && o.rotulo !== 'fechado') {
-        if (o.fim <= a && a - o.fim < Math.max(gap, viagem(E, o.lugar, origem))) return 'deslocamento';
-        if (o.ini >= b && o.ini - b < Math.max(gap, viagem(E, origem, o.lugar))) return 'deslocamento';
+        const tol = estrito ? 0 : Math.max(0, Number(Object.assign({}, PADRAO.deslocamento, E.deslocamento || {}).tolerancia_min) || 0);
+        if (o.fim <= a && a - o.fim < Math.max(gap, viagem(E, o.lugar, origem) - tol)) return 'deslocamento';
+        if (o.ini >= b && o.ini - b < Math.max(gap, viagem(E, origem, o.lugar) - tol)) return 'deslocamento';
       }
     }
     return null;
@@ -108,7 +111,10 @@ module.exports = function ({ db, cfg }) {
     for (const { a, periodo } of comecos(E, d0, minutos)) {
       let melhor = null; const livresCom = [];
       for (const op of OPS(ids)) { const ruins = datas.map((d) => [d, motivo(E, occ, op, d, a, a + minutos, origem)]).filter((x) => x[1]); if (!melhor || ruins.length < melhor.length) melhor = ruins; if (!ruins.length) livresCom.push(op); }
-      lista.push({ hora: hhmm(a), periodo, livre: !melhor.length, motivo: melhor.length ? melhor[0][1] : null, dias_ocupados: melhor.length, quem: livresCom[0] || null, quem_todos: livresCom });
+      // (v5.8.30) livre só com a tolerância? → avisa que a chegada pode atrasar um pouco
+      const atraso = !melhor.length && origem && !OPS(ids).some((op) => datas.every((d) => !motivo(E, occ, op, d, a, a + minutos, origem, true)));
+      lista.push({ hora: hhmm(a), periodo, livre: !melhor.length, motivo: melhor.length ? melhor[0][1] : null, dias_ocupados: melhor.length, quem: livresCom[0] || null, quem_todos: livresCom,
+        atraso_ate: atraso ? Math.max(0, Number(Object.assign({}, PADRAO.deslocamento, E.deslocamento || {}).tolerancia_min) || 0) : 0 });
     }
     return { periodos: E.periodos, horarios: lista };
   }
@@ -120,8 +126,9 @@ module.exports = function ({ db, cfg }) {
       const data = new Date(Date.parse(de + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10); const dia = E.dias[diaSemana(data)] || {};
       const ops = OPS(ids);
       let livres = 0, total = 0; const fechadoTodo = ops.every((op) => ['todos', ...op.map(String)].some((id) => ((occ[id] || {})[data] || []).some((o) => o.rotulo === 'fechado' && o.dia_todo)));
-      if (dia.ativo && !fechadoTodo) for (const { a } of comecos(E, dia, minutos)) { total++; if (ops.some((op) => !motivo(E, occ, op, data, a, a + minutos, origem))) livres++; }
-      out.push({ data, livres, total, status: !dia.ativo ? 'folga' : fechadoTodo ? 'fechado' : !livres ? 'lotado' : livres <= 2 ? 'poucos' : 'livre' });
+      const com = new Set();   // (v5.8.30) quem tem pelo menos um horário livre neste dia (o site mostra a agenda de cada um)
+      if (dia.ativo && !fechadoTodo) for (const { a } of comecos(E, dia, minutos)) { total++; let ok = false; for (const op of ops) if (!motivo(E, occ, op, data, a, a + minutos, origem)) { ok = true; op.forEach((x) => com.add(x)); } if (ok) livres++; }
+      out.push({ data, livres, total, com: [...com], status: !dia.ativo ? 'folga' : fechadoTodo ? 'fechado' : !livres ? 'lotado' : livres <= 2 ? 'poucos' : 'livre' });
     }
     return out;
   }

@@ -146,7 +146,8 @@
   // ================================================================ 🎬 Início: destaque + prateleiras
   const DSEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const petsTxt = (v) => (v.pets || []).map((p) => p.nome).join(' e ') || 'Visita';
-  const artePet = (v) => ((v.pets || [])[0] || {}).especie === 'gato' ? Ilustra.gato : Ilustra.cao;
+  // (v5.8.30) 🐱 o personagem com as cores do pet de verdade (tirado da foto) + a foto no cantinho; sem foto: o desenho padrão com a cor da espécie
+  const artePet = (v, tam) => { const p = (v.pets || [])[0]; if (p && P.petComFoto) return P.petComFoto(p, tam || 96); return (p || {}).especie === 'gato' ? Ilustra.gato : Ilustra.cao; };
   const pct = (v) => (v.rotina_total ? Math.round(v.rotina_feitos / v.rotina_total * 100) : 0);
   function heroi(d, pedidos) {
     const hoje = d.hoje || []; const agora = hoje.find((v) => v.status === 'em_andamento'); const prox = agora || hoje.find((v) => v.status === 'agendada');
@@ -154,7 +155,7 @@
     const chip = `<button type="button" class="nf-eu" data-nf-perfis aria-label="Trocar de perfil">${P.fotoV(eu, 34)}<span>${esc(nome1(eu.nome))}</span><i aria-hidden="true">⇄</i></button>`;
     if (prox) {
       const rotulo = agora ? '● AGORA · em andamento' : `PRÓXIMA VISITA · ${esc(prox.inicio)}`;
-      return `<section class="nf-heroi ${agora ? 'agora' : ''}"><div class="nf-arte" aria-hidden="true">${artePet(prox)}</div><div class="nf-txt">${chip}<small class="nf-rot">${rotulo}</small>
+      return `<section class="nf-heroi ${agora ? 'agora' : ''}"><div class="nf-arte" aria-hidden="true">${artePet(prox, 220)}</div><div class="nf-txt">${chip}<small class="nf-rot">${rotulo}</small>
         <h2>${esc(petsTxt(prox))}</h2><p>${esc(nome1(prox.cliente))}${prox.bairro ? ' · ' + esc(prox.bairro) : ''} · ${esc(prox.inicio)} às ${esc(prox.termino)}${prox.cuidador && !P.perfilId() ? ' · ' + esc(nome1(prox.cuidador)) : ''}</p>
         ${agora && prox.rotina_total ? `<div class="nf-barra"><i style="width:${pct(prox)}%"></i></div><small class="nf-sub">${prox.rotina_feitos} de ${prox.rotina_total} itens feitos</small>` : ''}
         <div class="nf-bts"><button type="button" class="nf-play" data-nf-visita="${prox.id}">▶ ${agora ? 'Continuar a visita' : 'Abrir a visita'}</button>${prox.cliente_id ? `<button type="button" class="nf-info" data-nf-ir="clientes/${prox.cliente_id}">ⓘ Ver o cliente</button>` : ''}</div></div></section>`;
@@ -164,7 +165,7 @@
   }
   const fila = (titulo, itens, ver) => (itens ? `<section class="nf-fila"><div class="nf-fila-cab"><h3>${titulo}</h3>${ver ? `<button type="button" data-nf-ir="${ver}">Ver tudo ›</button>` : ''}</div><div class="nf-trilho-box"><button type="button" class="nf-seta esq" aria-label="Voltar">‹</button><div class="nf-trilho">${itens}</div><button type="button" class="nf-seta dir" aria-label="Avançar">›</button></div></section>` : '');
   const ST = { agendada: 'Agendada', em_andamento: 'Agora', feita: 'Feita ✅', dispensada: 'Dispensada', falta: 'Não aconteceu' };
-  const cartaoHoje = (v) => `<button type="button" class="nf-card st-${esc(v.status)}" data-nf-visita="${v.id}"><span class="nf-capa">${artePet(v)}<b class="nf-hora">${esc(v.inicio)}</b><i class="nf-st">${esc(ST[v.status] || v.status)}</i>${v.status === 'em_andamento' && v.rotina_total ? `<span class="nf-barra"><i style="width:${pct(v)}%"></i></span>` : ''}</span>
+  const cartaoHoje = (v) => `<button type="button" class="nf-card st-${esc(v.status)}" data-nf-visita="${v.id}"><span class="nf-capa">${artePet(v, 84)}<b class="nf-hora">${esc(v.inicio)}</b><i class="nf-st">${esc(ST[v.status] || v.status)}</i>${v.status === 'em_andamento' && v.rotina_total ? `<span class="nf-barra"><i style="width:${pct(v)}%"></i></span>` : ''}</span>
     <span class="nf-legenda"><b>${esc(petsTxt(v))}</b><small>${esc(nome1(v.cliente))}${v.bairro ? ' · ' + esc(v.bairro) : ''}</small></span></button>`;
   const cartaoProx = (v) => { const dt = new Date(v.data + 'T12:00:00'); return `<button type="button" class="nf-card mini" data-nf-visita="${v.id}"><span class="nf-capa dia"><b>${dt.getDate()}</b><small>${DSEM[dt.getDay()]} · ${esc(v.inicio)}</small></span><span class="nf-legenda"><b>${esc(nome1(v.cliente))}</b></span></button>`; };
   // (v5.8.29) próximos dias AGRUPADOS: um cartão por dia, com os horários e os clientes (sem repetir o mesmo dia várias vezes)

@@ -80,11 +80,85 @@ module.exports = function (c) {
     if (r && r.n === 0) await avisar(v.cliente_id, '📄 O relatório do cuidado está pronto', 'Veja os dias, os horários, as fotos e as anotações. Se gostou, deixe sua avaliação 💛', '#/area/relatorio/' + v.contrato_id).catch(() => {});
   });
   // (v5.8.29) 🎨 cores da pelagem do pet (o painel tira da foto uma vez e guarda): o personagem animado fica com a cara dele
-  app.post('/api/admin/pets/:id/cores', autenticar('equipe'), h(async (req, res) => {
-    const b = (req.body || {}).cores || {}; const hex = (x) => (/^#[0-9a-f]{6}$/i.test(String(x || '')) ? String(x).toLowerCase() : null);
+  const limpaCores = (b) => { b = b || {}; const hex = (x) => (/^#[0-9a-f]{6}$/i.test(String(x || '')) ? String(x).toLowerCase() : null);
     const cores = { base: hex(b.base), manchas: hex(b.manchas), barriga: hex(b.barriga), padrao: ['liso', 'manchas', 'tricolor', 'listras'].includes(b.padrao) ? b.padrao : 'liso', foto: Number(b.foto) || null };
-    if (!cores.base) throw erro(400, 'Cor inválida.');
+    if (!cores.base) throw erro(400, 'Cor inválida.'); return cores; };
+  app.post('/api/admin/pets/:id/cores', autenticar('equipe'), h(async (req, res) => {
+    const cores = limpaCores((req.body || {}).cores);
     await db.run('UPDATE pets SET cores=?::jsonb WHERE id=?', [JSON.stringify(cores), Number(req.params.id)]); res.json({ ok: true, cores });
+  }));
+  // (v5.8.30) o site do cliente também tira as cores da foto do pet dele (só do próprio pet)
+  app.post('/api/cliente/pets/:id/cores', autenticar('cliente'), h(async (req, res) => {
+    const cores = limpaCores((req.body || {}).cores);
+    const r = await db.get('UPDATE pets SET cores=?::jsonb WHERE id=? AND cliente_id=? RETURNING id', [JSON.stringify(cores), Number(req.params.id), req.usuario.id]);
+    if (!r) throw erro(404, 'Pet não encontrado.'); res.json({ ok: true, cores });
+  }));
+  // ====================================================================
+  // (v5.8.30) 📅 LINK DE AGENDA DE CADA UM (TuTu, CARINA…): as escalas da pessoa no Central TuTu, na TV ou no Google Agenda
+  //  .ics = formato de agenda (Google, iPhone, Central TuTu) · .json = o mesmo em lista simples. Lembretes 1 h e 15 min antes.
+  //  O link funciona como senha: só mostra as escalas daquela pessoa, sem telefone nem pagamento. "Trocar link" invalida o antigo.
+  // ====================================================================
+  db.run('ALTER TABLE equipe ADD COLUMN IF NOT EXISTS agenda_token TEXT').then(() => db.run('CREATE UNIQUE INDEX IF NOT EXISTS equipe_agenda_token ON equipe (agenda_token)')).catch(() => {});
+  const crypto = require('crypto');
+  const HOR_PADRAO = { manha: '09:00', tarde: '14:00', noite: '19:00' };
+  const baseApi = (req) => { const pr = String(req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0]; return `${pr}://${req.get('host')}`; };
+  const linkDe = (req, tk) => ({ ics: `${baseApi(req)}/api/agenda/${tk}.ics`, json: `${baseApi(req)}/api/agenda/${tk}.json`, webcal: `${baseApi(req)}/api/agenda/${tk}.ics`.replace(/^https?:/, 'webcal:') });
+  app.get('/api/admin/minha-agenda/link', autenticar('equipe'), h(async (req, res) => {
+    const e = await db.get('SELECT id, agenda_token FROM equipe WHERE id=?', [Number(req.usuario.id)]); if (!e) throw erro(404, 'Perfil não encontrado.');
+    let tk = e.agenda_token; if (!tk) { tk = crypto.randomBytes(18).toString('base64url'); await db.run('UPDATE equipe SET agenda_token=? WHERE id=?', [tk, e.id]); }
+    res.json({ ...linkDe(req, tk), nome: req.usuario.nome });
+  }));
+  app.post('/api/admin/minha-agenda/trocar', autenticar('equipe'), h(async (req, res) => {
+    const tk = crypto.randomBytes(18).toString('base64url'); await db.run('UPDATE equipe SET agenda_token=? WHERE id=?', [tk, Number(req.usuario.id)]);
+    res.json({ ...linkDe(req, tk), trocado: true });
+  }));
+  async function escalasDe(eqId) {
+    return db.all(`SELECT v.id, v.data::text AS data, v.horario, v.duracao_min, v.status, v.tipo, v.local, c.nome AS cliente, c.rua, c.numero, c.bairro, c.lat, c.lng,
+        (SELECT string_agg(p.nome, ' e ' ORDER BY p.id) FROM pets p WHERE p.cliente_id=c.id AND p.ativo) AS pets, e2.nome AS junto
+      FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e2 ON e2.id = CASE WHEN v.cuidador_id=? THEN v.cuidador2_id ELSE v.cuidador_id END
+      WHERE (v.cuidador_id=? OR v.cuidador2_id=?) AND v.status IN ('agendada','em_andamento','feita')
+        AND v.data BETWEEN (NOW() AT TIME ZONE 'America/Sao_Paulo')::date - 7 AND (NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 120 ORDER BY v.data, v.horario`, [eqId, eqId, eqId]);
+  }
+  const n1 = (x) => String(x || '').trim().split(/\s+/)[0];
+  const icsTxt = (t) => String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  const dobra = (l) => { const out = []; let x = l; while (Buffer.byteLength(x) > 74) { let k = 74; while (Buffer.byteLength(x.slice(0, k)) > 74) k--; out.push(x.slice(0, k)); x = ' ' + x.slice(k); } out.push(x); return out.join('\r\n'); };
+  const utc = (data, hhmm, somaMin) => { const d = new Date(`${data}T${hhmm}:00-03:00`); d.setMinutes(d.getMinutes() + (somaMin || 0)); return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); };
+  app.get(/^\/api\/agenda\/([A-Za-z0-9_-]{20,40})\.(ics|json)$/, h(async (req, res) => {
+    const tk = req.params[0], fmt = req.params[1];
+    const e = await db.get('SELECT id, nome FROM equipe WHERE agenda_token=? AND ativo', [tk]); if (!e) return res.status(404).send('Link de agenda inválido ou trocado.');
+    const l = (await escalasDe(e.id)).map((v) => { const hh = /^\d\d:\d\d$/.test(v.horario || '') ? v.horario : HOR_PADRAO[v.horario] || '09:00';
+      const end = v.local || [v.rua, v.numero, v.bairro].filter(Boolean).join(', ');
+      const rota = v.lat && v.lng ? `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}` : end ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(end + ', São Paulo')}` : '';
+      return { id: v.id, data: v.data, inicio: hh, minutos: Number(v.duracao_min) || 60, status: v.status, titulo: `🐾 ${v.pets || 'Visita'} · ${n1(v.cliente)}${v.tipo === 'passeio' ? ' (passeio)' : ''}`, cliente: n1(v.cliente), bairro: v.bairro || '', endereco: end, rota, pets: v.pets || '', junto: v.junto ? n1(v.junto) : null }; });
+    // lembretes: ?lembretes=240,180,60,15 (minutos antes; padrão 1 h e 15 min) · despertador: ?acordar=90 (minutos antes da 1ª escala do dia)
+    const lemb = [...new Set(String(req.query.lembretes || '60,15').split(',').map((x) => Math.round(Number(x))).filter((x) => x >= 5 && x <= 1440))].sort((a, b) => b - a).slice(0, 6);
+    const acordar = Math.max(15, Math.min(300, Math.round(Number(req.query.acordar) || 90)));
+    const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; const mi = (x) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+    const dias = [...new Set(l.map((v) => v.data))].map((d) => { const vs = l.filter((v) => v.data === d && v.status !== 'feita'); const p1 = vs.length ? vs.map((v) => v.inicio).sort()[0] : null;
+      return { data: d, escalas: l.filter((v) => v.data === d).length, primeira: p1, despertador_sugerido: p1 && mi(p1) < 12 * 60 ? hm(Math.max(0, mi(p1) - acordar)) : null }; });
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    // resumo pronto para assistente (Central TuTu): próxima escala, hoje, amanhã e os próximos 7 dias, já em frase
+    const agSP = new Date(Date.now() - 3 * 3600e3); const hojeS = agSP.toISOString().slice(0, 10); const agoraS = agSP.toISOString().slice(11, 16);
+    const somaS = (n) => new Date(Date.parse(hojeS + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+    const futuras = l.filter((v) => v.status !== 'feita' && (v.data > hojeS || (v.data === hojeS && v.inicio >= agoraS)));
+    const DS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+    const frase = (v) => `${v.data === hojeS ? 'hoje' : v.data === somaS(1) ? 'amanhã' : DS[new Date(v.data + 'T12:00:00Z').getUTCDay()] + ' ' + v.data.slice(8) + '/' + v.data.slice(5, 7)} às ${v.inicio}: ${v.pets || 'visita'} (${v.cliente}${v.bairro ? ', ' + v.bairro : ''})`;
+    const resumo = { agora: `${hojeS} ${agoraS}`, proxima: futuras[0] ? { ...futuras[0], frase: frase(futuras[0]) } : null, hoje: l.filter((v) => v.data === hojeS).length, amanha: l.filter((v) => v.data === somaS(1)).length,
+      semana: l.filter((v) => v.data >= hojeS && v.data <= somaS(6)).length, proximas_frases: futuras.slice(0, 10).map(frase) };
+    if (fmt === 'json') return res.json({ pessoa: n1(e.nome), atualizado_em: new Date().toISOString(), lembretes_min: lemb.length ? lemb : [60, 15], acordar_min: acordar, resumo, dias, escalas: l });
+    const agora = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pata e Lar//Escalas//PT-BR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsTxt('Pata & Lar · ' + n1(e.nome))}`, 'X-WR-TIMEZONE:America/Sao_Paulo', 'REFRESH-INTERVAL;VALUE=DURATION:PT15M', 'X-PUBLISHED-TTL:PT15M'];
+    for (const v of l) {
+      L.push('BEGIN:VEVENT', `UID:visita-${v.id}@patalar`, `DTSTAMP:${agora}`, `DTSTART:${utc(v.data, v.inicio)}`, `DTEND:${utc(v.data, v.inicio, v.minutos)}`, `SUMMARY:${icsTxt(v.titulo)}`,
+        `DESCRIPTION:${icsTxt([`Cliente: ${v.cliente}`, v.pets ? `Pets: ${v.pets}` : '', v.junto ? `Junto com: ${v.junto}` : '', v.rota ? `Rota: ${v.rota}` : ''].filter(Boolean).join('\n'))}`);
+      if (v.endereco) L.push(`LOCATION:${icsTxt(v.endereco)}`);
+      L.push(`STATUS:${v.status === 'feita' ? 'CONFIRMED' : 'CONFIRMED'}`);
+      if (v.status === 'agendada') for (const m of (lemb.length ? lemb : [60, 15])) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsTxt(`${v.titulo} em ${m >= 60 && m % 60 === 0 ? m / 60 + ' h' : m + ' min'}`)}`, `TRIGGER:-PT${m}M`, 'END:VALARM');
+      L.push('END:VEVENT');
+    }
+    L.push('END:VCALENDAR');
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8'); res.setHeader('Content-Disposition', `inline; filename="pata-e-lar-${n1(e.nome).toLowerCase()}.ics"`);
+    res.send(L.map(dobra).join('\r\n') + '\r\n');
   }));
   // ====================================================================
   // (v5.8.29) 💬 CONVERSA: o Administrador fala como "Suporte" (a qualquer hora). TuTu e CARINA falam com o cliente

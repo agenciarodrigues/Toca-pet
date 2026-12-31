@@ -67,7 +67,7 @@ module.exports = function (c) {
         let calc = null; try { calc = Precos.calcularPasseioHora(planos, { pets: pets.filter((x) => x.especie === 'cao').length ? pets : [{ especie: 'cao' }], horas, periodos: [p.id], dias_semana: b.dias_semana, semanas: b.semanas, inicio }); } catch (e) { per.push({ id: p.id, nome: p.nome, hora: p.hora, livre: false, motivo: e.message }); continue; }
         const ch = await c.Escala.conferir(ids, calc.passeio.agenda, null, origem); per.push({ id: p.id, nome: p.nome, hora: p.hora, livre: !ch.length, dias_ocupados: [...new Set(ch.map((x) => x.data))].length });
       }
-      return res.json({ inicio, minimo: minIni, periodos_dia: per, calendario: await c.Escala.calendario(ids, minutos, minIni, dias, origem) });
+      return res.json({ inicio, minimo: minIni, periodos_dia: per, calendario: (await c.Escala.calendario(ids, minutos, minIni, dias, origem)).map((d) => ({ ...d, com: undefined })) });
     }
     const datasL = Array.isArray(b.datas) ? [...new Set(b.datas.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d)) && d >= minIni && d <= Precos.somaDias(hoje, dias)))].sort() : null;   // (v5.8.27) dias livres
     let calc; try { calc = Precos.calcularCasa(planos, { pets, horas, periodo: b.periodo, chegada: '12:00', sem_minimo: true, inicio: datasL && datasL.length ? datasL[0] : inicio, dias_semana: b.dias_semana, datas: datasL && datasL.length ? datasL : undefined }); }
@@ -77,9 +77,9 @@ module.exports = function (c) {
     const nomeDe = {}; for (const e of await c.Distribuicao.equipeAtiva()) nomeDe[e.id] = String(e.nome || '').trim().split(/\s+/)[0];
     res.json({ inicio: datasL && datasL.length ? datasL[0] : inicio, datas: datasL && datasL.length ? datasL : undefined, minimo: minIni, dias: [...new Set(calc.casa.agenda.map((x) => x.data))].length, periodos: hs.periodos.map((p) => ({ id: p.id, nome: p.nome, de: p.de, ate: p.ate })),
       // (v5.8.20) quem está livre naquele horário (só o primeiro nome): TuTu, CARINA…
-      horarios: hs.horarios.map((x) => ({ hora: x.hora, periodo: x.periodo, livre: x.livre, motivo: x.livre ? null : ['fechado', 'ocupado', 'deslocamento'].includes(x.motivo) ? 'ocupado' : x.motivo,
-        com: x.livre ? [...new Set((x.quem_todos || []).flat())].map((id) => nomeDe[id]).filter(Boolean).slice(0, 3) : [] })),
-      calendario: await c.Escala.calendario(ids, minutos, minIni, dias, origem) });
+      horarios: hs.horarios.map((x) => ({ hora: x.hora, periodo: x.periodo, livre: x.livre, atraso_ate: x.atraso_ate || 0, motivo: x.livre ? null : ['fechado', 'ocupado', 'deslocamento'].includes(x.motivo) ? 'ocupado' : x.motivo,
+        com: x.livre ? [...new Set([...new Set((x.quem_todos || []).flat())].map((id) => nomeDe[id]).filter(Boolean))].slice(0, 6) : [] })),   // (v5.8.30) sem nome repetido
+      calendario: (await c.Escala.calendario(ids, minutos, minIni, dias, origem)).map((d) => ({ ...d, com: [...new Set((d.com || []).map((id) => nomeDe[id]).filter(Boolean))] })) });   // (v5.8.30) quem tem horário em cada dia
   });
   // público: sem saber onde o cliente mora (pode mandar o bairro); logado: usa o endereço dele para contar o deslocamento
   app.post('/api/publico/horarios', horariosDe(async (req) => (req.body && req.body.bairro ? { bairro: String(req.body.bairro).slice(0, 60) } : null)));

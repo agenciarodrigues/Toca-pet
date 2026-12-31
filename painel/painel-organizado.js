@@ -159,7 +159,7 @@
 
   // ================================================================== 🔄 servidor ainda atualizando?
   //  O painel (Cloudflare) atualiza em 1 minuto; o servidor (Render) leva 3 a 5. Enquanto isso, um aviso claro em vez de "Endereço não encontrado".
-  const BUILD = '5.8.29';
+  const BUILD = '5.8.30';
   async function conferirServidor(tent) {
     try { const base = P.api_base ? P.api_base() : ''; const r = await fetch(base.replace(/\/$/, '') + '/versao-sistema', { cache: 'no-store' }); const j = r.ok ? await r.json() : null;
       const ok = j && String(j.build || '') >= BUILD; let b = document.getElementById('aviso-servidor');
@@ -217,7 +217,11 @@
     const mes = await P.api('GET', `/admin/escala/mes?de=${ini}`); if (!el.isConnected) return;
     const nomeMes = d1.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     el.innerHTML = `<div class="titulo-tela"><h2>Minha disponibilidade</h2></div>
-      <p class="sub" style="margin:-4px 0 12px">Toque num dia para fechar (folga, compromisso) ou abrir de novo. O site mostra aos clientes só os horários em que você está livre. A agenda do outro não muda.</p>
+      <div class="cartao disp-como"><b>Como funciona a sua agenda</b><ul>
+        <li><i>🗓️</i><span>Você trabalha todos os dias, no horário da <b>Semana fixa</b>.</span></li>
+        <li><i>⏱️</i><span>Cada visita é <b>1 hora</b> na casa do cliente. Ex.: 09:00 na Vila Mariana, 12:00 em outro cliente… O site já conta o tempo para ir de uma casa até a outra.</span></li>
+        <li><i>🌐</i><span>O cliente vê no site <b>só os horários em que você está livre</b>, com o seu nome, e pede a escala para os próximos dias.</span></li>
+        <li><i>🔒</i><span>Não pode num horário? <b>Toque no dia e feche só aquela hora</b> (ou o dia todo, na folga). Abriu de novo, o site volta a mostrar na hora. A agenda do outro não muda.</span></li></ul></div>
       <div class="cartao cal-esc"><div class="cal-topo"><button class="bt peq claro" data-dm="-1" aria-label="Mês anterior">‹</button><b>${esc(nomeMes)}</b><button class="bt peq claro" data-dm="1" aria-label="Próximo mês">›</button></div>
         <div class="cal-sem">${P.DSEM.map((x) => `<span>${x}</span>`).join('')}</div>
         <div class="cal-grade">${mes.map((d) => { const m = new Date(d.data + 'T12:00:00Z').getUTCMonth(); const st = !d.trabalha ? 'folga' : d.fechado ? 'fechado' : '';
@@ -229,23 +233,66 @@
     };
   };
   P.telas.disponibilidade.titulo = 'Minha disponibilidade';
+  // (v5.8.30) o dia em HORÁRIOS: cada hora com a situação (livre no site, visita, fechado); um toque fecha ou abre aquela hora
   async function abrirDia(data, depois) {
-    const d = await P.api('GET', '/admin/escala/dia?data=' + data);
-    const fech = d.fatias.filter((f) => f.estado === 'fechado' && !f.dia_todo); const vis = d.fatias.filter((f) => f.estado === 'visita' || f.estado === 'pedido');
-    const f = P.folha(new Date(data + 'T12:00:00Z').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }), `<div class="grade">
-      ${vis.length ? `<div class="cartao"><b>Neste dia você tem</b>${[...new Set(vis.map((x) => x.cliente))].map((c) => `<p style="margin:4px 0">🐾 ${esc(c || 'cliente')}</p>`).join('')}<small class="sub">As escalas marcadas continuam. Para trocar, fale com o Administrador.</small></div>` : ''}
-      ${d.dia_fechado ? '<p><b>🔒 Dia fechado.</b> Os clientes não veem horários seus neste dia.</p><button class="bt verde cheio" data-ac="abrir-dia">🔓 Abrir o dia</button>'
-        : `<label class="campo"><span>Motivo (só a equipe vê)</span><input type="text" id="dd-mot" maxlength="80" placeholder="Ex.: folga, médico"></label><button class="bt perigo cheio" data-ac="fechar-dia">🔒 Fechar o dia todo</button>
-        <div class="grade g2"><label class="campo"><span>Fechar só das</span><input type="time" id="dd-de" value="09:00"></label><label class="campo"><span>até</span><input type="time" id="dd-ate" value="12:00"></label></div><button class="bt claro cheio" data-ac="fechar-horas">🔒 Fechar só esse horário</button>`}
-      ${fech.length ? `<div class="cartao"><b>Horários fechados</b>${[...new Map(fech.map((x) => [x.bloqueio_id, x])).values()].map((x) => `<div class="linha-bts" style="justify-content:space-between;align-items:center;margin-top:6px"><span>${esc(x.hora)}${x.motivo ? ' · ' + esc(x.motivo) : ''}</span><button class="bt peq verde" data-ac="abrir-bl" data-bl="${x.bloqueio_id}">Abrir</button></div>`).join('')}</div>` : ''}
-      <div class="msg" id="dd-msg"></div></div>`, { aoFechar: depois });
-    f.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-ac]'); if (!b) return; const msg = f.querySelector('#dd-msg'); b.disabled = true;
+    const n1 = (x) => String(x || '').trim().split(/\s+/)[0];
+    const titulo = new Date(data + 'T12:00:00Z').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    let f = null;
+    const conteudo = async () => {
+      const d = await P.api('GET', '/admin/escala/dia?data=' + data); const fat = d.fatias || [];
+      const livres = fat.filter((x) => x.estado === 'livre').length, vis = fat.filter((x) => x.estado === 'visita' || x.estado === 'pedido').length, fech = fat.filter((x) => x.estado === 'fechado').length;
+      const bt = (x) => x.estado === 'visita' || x.estado === 'pedido' ? `<button type="button" class="dh-h vis" disabled><b>${esc(x.hora)}</b><small>🐾 ${esc(n1(x.cliente) || 'cliente')}${x.estado === 'pedido' ? ' (pedido)' : ''}</small></button>`
+        : x.estado === 'fechado' ? `<button type="button" class="dh-h fech" data-ac="${x.dia_todo ? 'abrir-dia' : 'abrir-bl'}" data-bl="${x.bloqueio_id || ''}" aria-label="${esc(x.hora)} fechado. Tocar para abrir"><b>${esc(x.hora)}</b><small>🔒 ${x.motivo ? esc(x.motivo) : 'fechado'}</small></button>`
+        : `<button type="button" class="dh-h livre" data-ac="fechar-h" data-de="${esc(x.hora)}" data-ate="${esc(x.ate)}" aria-label="${esc(x.hora)} livre. Tocar para fechar"><b>${esc(x.hora)}</b><small>🟢 livre no site</small></button>`;
+      const pers = (d.periodos || []).map((p) => ({ ...p, l: fat.filter((x) => x.periodo === p.id) })).filter((p) => p.l.length);
+      const semPer = fat.filter((x) => !(d.periodos || []).some((p) => p.id === x.periodo));
+      const ic = { manha: '🌅', tarde: '☀️', noite: '🌙' };
+      return `<div class="grade disp-dia">
+        <div class="dh-resumo"><span class="ok">🟢 ${livres} livre${livres === 1 ? '' : 's'}</span><span class="vi">🐾 ${vis} com cliente</span><span class="fe">🔒 ${fech} fechado${fech === 1 ? '' : 's'}</span></div>
+        ${d.dia_fechado ? '<div class="cartao dh-aviso"><b>🔒 Dia todo fechado.</b> Os clientes não veem horários seus neste dia.<button class="bt verde cheio" data-ac="abrir-dia" style="margin-top:8px">🔓 Abrir o dia</button></div>'
+          : `<p class="sub" style="margin:0">Toque numa hora <b>livre</b> para fechar. Toque numa hora <b>fechada</b> para abrir de novo. As horas com cliente continuam marcadas.</p>`}
+        ${(pers.length ? pers : [{ id: 'x', nome: 'Horários', l: semPer }]).map((p) => { const lv = p.l.filter((x) => x.estado === 'livre');
+          return `<section class="dh-per"><div class="dh-per-cab"><b>${ic[p.id] || '🕘'} ${esc(p.nome)}</b>${!d.dia_fechado && lv.length > 1 ? `<button type="button" class="bt peq claro" data-ac="fechar-h" data-de="${esc(lv[0].hora)}" data-ate="${esc(lv[lv.length - 1].ate)}">🔒 Fechar este período</button>` : ''}</div><div class="dh-grade">${p.l.map(bt).join('')}</div></section>`; }).join('')}
+        ${d.dia_fechado ? '' : `<details class="dh-mais"><summary>Folga ou compromisso o dia todo</summary><label class="campo"><span>Motivo (só a equipe vê)</span><input type="text" id="dd-mot" maxlength="80" placeholder="Ex.: folga, médico"></label><button class="bt perigo cheio" data-ac="fechar-dia">🔒 Fechar o dia todo</button></details>`}
+        <div class="msg" id="dd-msg"></div></div>`;
+    };
+    const html = await conteudo();
+    f = P.folha(titulo.charAt(0).toUpperCase() + titulo.slice(1), html, { aoFechar: depois });
+    const corpo = () => f.querySelector('.disp-dia');
+    f.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-ac]'); if (!b || b.disabled) return; const msg = f.querySelector('#dd-msg'); b.disabled = true;
       try {
         if (b.dataset.ac === 'fechar-dia') await P.api('POST', '/admin/escala/fechar', { data, dia_todo: true, motivo: (f.querySelector('#dd-mot') || {}).value || '' });
         if (b.dataset.ac === 'abrir-dia') await P.api('POST', '/admin/escala/abrir', { data, dia_todo: true });
-        if (b.dataset.ac === 'fechar-horas') await P.api('POST', '/admin/escala/fechar', { data, de: f.querySelector('#dd-de').value, ate: f.querySelector('#dd-ate').value, motivo: (f.querySelector('#dd-mot') || {}).value || '' });
+        if (b.dataset.ac === 'fechar-h') await P.api('POST', '/admin/escala/fechar', { data, de: b.dataset.de, ate: b.dataset.ate, motivo: (f.querySelector('#dd-mot') || {}).value || '' });
         if (b.dataset.ac === 'abrir-bl') await P.api('POST', '/admin/escala/abrir', { data, bloqueio_id: b.dataset.bl });
-        P.toast('✅ Pronto: o site já mostra assim'); f.fechar();
-      } catch (e) { b.disabled = false; msg.className = 'msg erro'; msg.textContent = e.message; } });
+        P.toast(b.dataset.ac.startsWith('fechar') ? '🔒 Fechado: o site já não mostra' : '🔓 Aberto: o site já mostra de novo');
+        const c = corpo(); if (c) c.outerHTML = await conteudo();
+      } catch (e) { b.disabled = false; if (msg) { msg.className = 'msg erro'; msg.textContent = e.message; } } });
   }
+  // (v5.8.30) 📅 Meu perfil › o link da MINHA agenda: as minhas escalas no Central TuTu, na TV e no Google Agenda (com lembretes)
+  (function () {
+    const orig = P.telas.meuperfil; if (!orig || orig.agenda) return;
+    const novo = async function (el, partes) {
+      await orig.call(this, el, partes); if (!el.isConnected) return;
+      if (P.modoPainel && P.modoPainel() === 'admin') return;   // o Administrador não atende: o link é de quem trabalha (TuTu, CARINA…)
+      let L; try { L = await P.api('GET', '/admin/minha-agenda/link'); } catch (e) { return; } if (!el.isConnected || el.querySelector('#mag')) return;
+      const box = document.createElement('div'); box.className = 'cartao grade mag'; box.id = 'mag';
+      const desenhar = () => { box.innerHTML = `<h2 style="margin:0">📅 Minha agenda no Central TuTu, na TV e no Google Agenda</h2>
+        <p class="sub" style="margin:0">Cole este link uma vez e as <b>suas</b> escalas aparecem sozinhas lá (só as suas), com hora, cliente, bairro, pets e rota. Mudou ou saiu uma escala, muda lá também em poucos minutos.</p>
+        <label class="campo"><span>Link da sua agenda</span><input type="text" readonly value="${esc(L.ics)}" id="mag-ics" onclick="this.select()"></label>
+        <div class="linha-bts"><button type="button" class="bt laranja" data-mag="copiar">📋 Copiar link</button><button type="button" class="bt claro" data-mag="json">📋 Copiar link em lista (Central TuTu)</button>
+          <a class="bt claro" href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent(L.webcal)}" target="_blank" rel="noopener">➕ Pôr no Google Agenda</a></div>
+        <details class="mag-dica"><summary>Lembretes e despertador</summary><p class="sub" style="margin:6px 0">Já vem com lembrete <b>1 hora</b> e <b>15 minutos</b> antes. Para outros, acrescente no fim do link, por exemplo <code>?lembretes=240,180,60,15</code> (4 h, 3 h, 1 h e 15 min antes).
+          No link em lista, cada dia com escala de manhã traz um <b>despertador sugerido</b> (1h30 antes da primeira escala; mude com <code>&acordar=120</code>).</p></details>
+        <div class="linha-bts" style="justify-content:space-between;align-items:center"><small class="sub">🔒 O link funciona como uma senha: não mande para ninguém. Vazou? Troque.</small><button type="button" class="bt peq perigo" data-mag="trocar">🔄 Trocar link</button></div>`; };
+      desenhar(); el.appendChild(box);
+      const copiar = async (t) => { try { await navigator.clipboard.writeText(t); P.toast('Link copiado ✅'); } catch (e) { const i = box.querySelector('#mag-ics'); i.value = t; i.select(); document.execCommand('copy'); P.toast('Link copiado ✅'); i.value = L.ics; } };
+      box.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-mag]'); if (!b) return;
+        if (b.dataset.mag === 'copiar') return copiar(L.ics);
+        if (b.dataset.mag === 'json') return copiar(L.json);
+        if (b.dataset.mag === 'trocar') { if (!(await P.confirmar('Trocar o link? O link antigo para de funcionar e você cola o novo no Central TuTu / Google Agenda.', 'Trocar', true))) return;
+          try { L = await P.api('POST', '/admin/minha-agenda/trocar'); desenhar(); P.toast('Link trocado ✅ Cole o novo onde usava o antigo.'); } catch (e) { P.toast(e.message); } } });
+    };
+    novo.agenda = true; novo.titulo = orig.titulo || 'Meu perfil'; P.telas.meuperfil = novo;
+  })();
 })();

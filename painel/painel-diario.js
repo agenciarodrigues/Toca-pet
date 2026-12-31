@@ -10,6 +10,9 @@
   const diaTxt = (d) => { const x = new Date(d + 'T12:00:00Z'); return `${DSEM[x.getUTCDay()]}, ${d.slice(8)}/${d.slice(5, 7)}`; };
   const agoraHH = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const mb = (b) => (b / 1048576).toFixed(1).replace('.', ',') + ' MB';
+  const nome1 = (n) => String(n || '').trim().split(/\s+/)[0] || '';
+  const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const diaLongo = (d) => { const x = new Date(d + 'T12:00:00Z'); return `${DSEM[x.getUTCDay()]}, ${x.getUTCDate()} de ${MESES[x.getUTCMonth()]}`; };
   const durTxt = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
 
   // foto do celular → JPEG de até 1600 px (leve, ~200 KB)
@@ -60,21 +63,29 @@
     let busca = P.diarioBusca || '';
     const desenhar = async () => {
       const r = await P.api('GET', '/admin/diario/clientes' + (busca ? '?busca=' + encodeURIComponent(busca) : '')); if (!el.isConnected) return;
-      const C = r.conf, E = r.espaco; const pct = Math.min(100, Math.round(E.mb / C.limite_mb * 100));
-      const lista = r.clientes.map((c) => `<a class="item dia-cli" href="#/diario/${c.id}">${P.ava(c.nome, c.foto)}<span class="meio"><b>${esc(c.nome)}</b>
-          <small>${(c.pets || []).map((p) => (p.especie === 'gato' ? '🐱 ' : '🐶 ') + esc(p.nome)).join(' · ') || 'sem pets'}${c.ultimo ? ' · último: ' + P.dataBR(c.ultimo).slice(0, 5) : ''}</small></span>
-          ${(c.hoje || []).length ? `<span class="etq hoje">hoje ${c.hoje.map((h) => esc(P.horaDe(h))).join(', ')}</span>` : ''}${c.rascunhos ? `<span class="etq pendente">${c.rascunhos} rascunho${c.rascunhos > 1 ? 's' : ''}</span>` : ''}</a>`).join('');
-      el.innerHTML = `<div class="titulo-tela"><h2>Diário</h2></div>
-        <p class="sub" style="margin:-4px 0 12px">Toque no cliente para mandar as fotos e os vídeos do dia, como um ponto de presença. O cliente vê assim que você publica.</p>
-        <div class="cartao espaco-diario"><div class="esp-topo"><b>Espaço usado</b><span>${mb(E.bytes)} de ${C.limite_mb} MB</span></div><div class="esp-barra"><i style="width:${pct}%;background:${pct > 85 ? 'var(--erro)' : pct > 60 ? '#E0A800' : 'var(--ok)'}"></i></div>
+      const C = r.conf, E = r.espaco; const so = !!r.so_meus;
+      // (v5.8.30) 📔 cada cliente é um CADERNO: o personagem do pet com a foto, quantas páginas, se tem visita hoje e rascunho
+      const livro = (c) => { const pets = c.pets || []; const p0 = pets[0]; const hj = c.hoje || [];
+        return `<a class="dc-livro ${hj.length ? 'tem-hoje' : ''}" href="#/diario/${c.id}"><span class="dc-lomb" aria-hidden="true"></span>
+          <span class="dc-capa" aria-hidden="true">${p0 && P.petComFoto ? P.petComFoto(p0, 70) : P.ava(c.nome, c.foto)}</span>
+          <span class="dc-inf"><small class="dc-de">Caderno de</small><b>${esc(pets.map((p) => p.nome).join(' e ') || nome1(c.nome))}</b>
+            <small class="dc-cli">${esc(c.nome)}${c.bairro ? ' · ' + esc(c.bairro) : ''}</small>
+            <span class="dc-etqs">${hj.length ? `<i class="dc-hoje">📌 hoje ${hj.map((h) => esc(P.horaDe(h))).join(' · ')}</i>` : ''}<i>📖 ${c.paginas || 0} página${c.paginas === 1 ? '' : 's'}</i>${c.rascunhos ? `<i class="dc-rasc">✏️ ${c.rascunhos} rascunho${c.rascunhos > 1 ? 's' : ''}</i>` : ''}${c.ultimo ? `<i>última ${P.dataBR(c.ultimo).slice(0, 5)}</i>` : so && c.ultima_visita ? `<i>visita ${P.dataBR(c.ultima_visita).slice(0, 5)}</i>` : ''}</span></span>
+          <span class="dc-abrir" aria-hidden="true">›</span></a>`; };
+      const hojeL = r.clientes.filter((c) => (c.hoje || []).length), resto = r.clientes.filter((c) => !(c.hoje || []).length);
+      const secao = (t, l) => (l.length ? `<section class="dc-sec"><h3>${t}</h3><div class="dc-grade">${l.map(livro).join('')}</div></section>` : '');
+      const ajustes = E ? (() => { const pct = Math.min(100, Math.round(E.mb / C.limite_mb * 100));
+        return `<details class="cartao espaco-diario dc-ajustes"><summary><b>⚙️ Espaço e ajustes</b><span>${mb(E.bytes)} de ${C.limite_mb} MB</span></summary><div class="esp-barra"><i style="width:${pct}%;background:${pct > 85 ? 'var(--erro)' : pct > 60 ? '#E0A800' : 'var(--ok)'}"></i></div>
           <small class="sub">${E.fotos} foto${E.fotos === 1 ? '' : 's'} e ${E.videos} vídeo${E.videos === 1 ? '' : 's'}. Tudo se apaga sozinho depois de <b>${C.dias} dias</b>; se encher, os mais antigos saem primeiro. Custo zero.</small>
-          <details class="esp-cfg"><summary>Ajustar</summary><form class="grade g3" id="fdc" style="margin-top:8px"><label class="campo"><span>Guardar por (dias)</span><input type="number" min="1" max="90" name="dias" value="${C.dias}"></label>
-            <label class="campo"><span>Limite de espaço (MB)</span><input type="number" min="50" max="400" step="10" name="limite_mb" value="${C.limite_mb}"></label><label class="campo"><span>Vídeo de até (segundos)</span><input type="number" min="5" max="60" step="5" name="video_max_s" value="${C.video_max_s}"></label>
-            <button class="bt peq">Salvar</button><div class="msg" id="dc-msg"></div></form></details>${r.video ? '' : '<p class="msg erro">O conversor de vídeo não está no servidor: vídeos só até 15 MB.</p>'}</div>
-        <label class="campo busca-cli"><span class="sr">Buscar cliente</span><input type="search" id="bdc" placeholder="🔍 Buscar cliente" value="${esc(busca)}"></label>
-        <div class="lista">${lista || P.vazio('Nenhum cliente encontrado.', true)}</div>`;
+          <form class="grade g3" id="fdc" style="margin-top:8px"><label class="campo"><span>Guardar por (dias)</span><input type="number" min="1" max="90" name="dias" value="${C.dias}"></label>
+            <label class="campo"><span>Limite de espaço (MB)</span><input type="number" min="50" max="400" step="10" name="limite_mb" value="${C.limite_mb}"></label><label class="campo"><span>Vídeo de até (segundos)</span><input type="number" min="5" max="60" name="video_max_s" value="${C.video_max_s}"></label>
+            <button class="bt peq">Salvar</button><div class="msg" id="dc-msg"></div></form>${r.video ? '' : '<p class="msg erro">O conversor de vídeo não está no servidor: vídeos só até 15 MB.</p>'}</details>`; })() : '';
+      el.innerHTML = `<div class="dc-topo"><div><h2>${so ? 'Meu diário' : 'Diário'}</h2><p class="sub">${so ? 'Só os clientes que você atende. Cada cliente é um caderno: abra e escreva a página da visita com fotos, vídeos e um recado.' : 'Cada cliente é um caderno. Abra, escreva a página da visita com fotos, vídeos e um recado. O cliente vê assim que você publica.'}</p></div><span class="dc-topo-arte" aria-hidden="true">📔</span></div>
+        <label class="campo busca-cli"><span class="sr">Buscar cliente</span><input type="search" id="bdc" placeholder="🔍 Buscar cliente ou pet" value="${esc(busca)}"></label>
+        ${r.clientes.length ? secao(so ? '📌 Hoje você vai em' : '📌 Hoje', hojeL) + secao(so ? 'Seus clientes' : 'Todos os clientes', resto) : P.vazio(so ? (busca ? 'Nenhum cliente seu com esse nome.' : 'Nenhum caderno ainda. Quando o Administrador colocar você numa escala, o caderno do cliente aparece aqui.') : 'Nenhum cliente encontrado.', true)}
+        ${ajustes}`;
       $('#bdc').oninput = (ev) => { busca = P.diarioBusca = ev.target.value; clearTimeout(el._tb); el._tb = setTimeout(desenhar, 350); };
-      $('#fdc').onsubmit = async (ev) => { ev.preventDefault(); const f = ev.target;
+      if ($('#fdc')) $('#fdc').onsubmit = async (ev) => { ev.preventDefault(); const f = ev.target;
         try { const x = await P.api('PUT', '/admin/diario-config', { dias: f.dias.value, limite_mb: f.limite_mb.value, video_max_s: f.video_max_s.value }); P.toast('Salvo ✅' + (x.apagados ? ` (${x.apagados} registro${x.apagados > 1 ? 's' : ''} antigo${x.apagados > 1 ? 's' : ''} apagado${x.apagados > 1 ? 's' : ''})` : '')); desenhar(); }
         catch (e) { msg($('#dc-msg'), e.message); } };
     };
@@ -85,33 +96,50 @@
 
   async function telaCliente(el, id) {
     const $ = (x) => el.querySelector(x);
-    let aberto = P.diarioAberto && P.diarioAberto.cli === id ? P.diarioAberto.rid : null; let enviando = 0;
+    let aberto = P.diarioAberto && P.diarioAberto.cli === id ? P.diarioAberto.rid : null; let enviando = 0; let pagSel = P.diarioAberto && P.diarioAberto.cli === id ? P.diarioAberto.dia || null : null;
     const desenhar = async () => {
       const r = await P.api('GET', '/admin/diario/cliente/' + id); if (!el.isConnected) return;
       const c = r.cliente; const hoje = P.hoje();
       const vis = r.visitas.filter((v) => v.data === hoje);
+      const meu = (g) => !r.so_meus || Number(g.equipe_id) === Number(r.eu);   // (v5.8.30) no perfil: mexe só no que a própria pessoa escreveu
+      // (v5.8.30) 📔 o caderno do cliente: uma PÁGINA por dia (com as visitas daquele dia dentro), navegando por páginas
+      const dias = [...new Set(r.registros.map((g) => g.data))].sort().reverse();
+      if (pagSel && !dias.includes(pagSel)) pagSel = null;
+      if (!pagSel) pagSel = dias.includes(hoje) ? hoje : dias[0] || null;
+      const idx = pagSel ? dias.indexOf(pagSel) : -1; const N = dias.length;
       const card = (g) => {
-        const pub = g.status === 'publicado'; const proc = g.midias.some((m) => m.status === 'processando');
+        const pub = g.status === 'publicado'; const proc = g.midias.some((m) => m.status === 'processando'); const eu = meu(g);
         const thumbs = g.midias.map((m) => `<div class="dia-m ${m.tipo} ${m.status}">${m.status === 'processando' ? '<span class="dm-proc"><i></i>Convertendo vídeo…</span>' : m.status === 'erro' ? '<span class="dm-proc erro">Vídeo com erro. Envie de novo.</span>'
           : m.tipo === 'foto' ? `<img src="${P.img(m.arquivo_id)}" alt="" loading="lazy">` : `${m.capa_id ? `<img src="${P.img(m.capa_id)}" alt="" loading="lazy">` : '<span class="dm-proc">🎬</span>'}<span class="dm-play">▶ ${durTxt(m.duracao)}</span>`}
-          <button type="button" class="dm-x" data-tirar-m="${m.id}" aria-label="Tirar">✕</button></div>`).join('');
-        return `<div class="cartao dia-reg ${pub ? 'pub' : 'rasc'}" data-reg="${g.id}">
-          <div class="dr-topo"><div><b>${diaTxt(g.data)}${g.hora ? ' · ' + esc(g.hora) : ''}</b><small class="sub">${pub ? `✅ Publicado · some em ${P.dataBR(String(g.expira_em).slice(0, 10)).slice(0, 5)}` : '📝 Rascunho: o cliente ainda não vê'}${g.por ? ' · ' + esc(g.por.split(' ')[0]) : ''}</small></div>
-            <button type="button" class="bt peq claro" data-editar="${g.id}">Editar</button></div>
+          ${eu ? `<button type="button" class="dm-x" data-tirar-m="${m.id}" aria-label="Tirar">✕</button>` : ''}</div>`).join('');
+        return `<div class="dia-reg dp-ent ${pub ? 'pub' : 'rasc'}" data-reg="${g.id}" data-hora="${esc(g.hora || '')}">
+          <div class="dr-topo"><span class="dp-hora">${g.hora ? esc(g.hora) : '—'}</span><span class="dp-por">${g.por ? '✍️ ' + esc(nome1(g.por)) : ''}</span>
+            <span class="dp-fita ${pub ? 'pub' : 'rasc'}">${pub ? `✅ Publicado · fica até ${P.dataBR(String(g.expira_em).slice(0, 10)).slice(0, 5)}` : '📝 Rascunho · o cliente ainda não vê'}</span>
+            ${eu ? `<button type="button" class="bt peq claro" data-editar="${g.id}">Editar</button>` : ''}</div>
           ${g.texto ? `<p class="dr-txt">${esc(g.texto)}</p>` : ''}
-          <div class="dia-midias">${thumbs}<label class="dia-add">📷<span>Fotos</span><input type="file" accept="image/*" multiple data-fotos="${g.id}"></label><label class="dia-add">🎬<span>Vídeo</span><input type="file" accept="video/*" data-video="${g.id}"></label></div>
+          ${thumbs || eu ? `<div class="dia-midias">${thumbs}${eu ? `<label class="dia-add">📷<span>Fotos</span><input type="file" accept="image/*" multiple data-fotos="${g.id}"></label><label class="dia-add">🎬<span>Vídeo</span><input type="file" accept="video/*" data-video="${g.id}"></label>` : ''}</div>` : ''}
           <div class="dr-prog" id="prog-${g.id}"></div>
-          <div class="linha-bts">${pub ? '<span class="sub">Fotos novas aparecem para o cliente na hora.</span>' : `<button type="button" class="bt verde" data-publicar="${g.id}" ${proc ? 'disabled' : ''}>${proc ? '⏳ Esperando o vídeo…' : '📤 Publicar para o cliente'}</button>`}
-            <button type="button" class="bt peq perigo" data-apagar="${g.id}">Apagar</button></div></div>`;
+          ${eu ? `<div class="linha-bts">${pub ? '<span class="sub">Fotos novas aparecem para o cliente na hora.</span>' : `<button type="button" class="bt verde" data-publicar="${g.id}" ${proc ? 'disabled' : ''}>${proc ? '⏳ Esperando o vídeo…' : '📤 Publicar para o cliente'}</button>`}
+            <button type="button" class="bt peq perigo" data-apagar="${g.id}">Apagar</button></div>` : ''}</div>`;
       };
-      el.innerHTML = `<div class="titulo-tela"><div class="ficha-topo" style="margin:0">${P.ava(c.nome, c.foto)}<div><h2 style="margin:0">${esc(c.nome)}</h2><small class="sub">${r.pets.map((p) => (p.especie === 'gato' ? '🐱 ' : '🐶 ') + esc(p.nome)).join(' · ')}</small></div></div></div>
-        <form class="cartao grade" id="fnovo"><h3 style="margin:0">Novo registro de presença</h3>
+      const regsDia = pagSel ? r.registros.filter((g) => g.data === pagSel).sort((a, b) => String(a.hora || '').localeCompare(String(b.hora || ''))) : [];
+      const folha = pagSel ? `<section class="dp-folha"><header class="dp-folha-cab"><small>Página ${N - idx} de ${N}</small><h3>${esc(diaLongo(pagSel))}</h3>${pagSel === hoje ? '<i class="dp-hj">hoje</i>' : ''}</header>
+          ${regsDia.map(card).join('')}</section>
+        <div class="dp-nav"><button type="button" class="bt claro peq" data-pag="1" ${idx < N - 1 ? '' : 'disabled'}>‹ Página anterior</button><button type="button" class="bt claro peq" data-pag="-1" ${idx > 0 ? '' : 'disabled'}>Próxima página ›</button></div>` : '';
+      const indice = N > 1 ? `<div class="dp-indice" role="tablist" aria-label="Páginas do caderno">${dias.map((d) => { const x = new Date(d + 'T12:00:00Z'); const n = r.registros.filter((g) => g.data === d).length; const ra = r.registros.some((g) => g.data === d && g.status !== 'publicado');
+          return `<button type="button" role="tab" class="dp-ix ${d === pagSel ? 'on' : ''} ${ra ? 'rasc' : ''}" data-dia-p="${d}" aria-selected="${d === pagSel}"><small>${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][x.getUTCDay()]}</small><b>${d.slice(8)}/${d.slice(5, 7)}</b><i>${n}</i></button>`; }).join('')}</div>` : '';
+      const pets = r.pets || [];
+      el.innerHTML = `<div class="dp-capa-cli"><div class="dp-capa-arte" aria-hidden="true">${pets.slice(0, 3).map((p) => (P.petComFoto ? P.petComFoto(p, 84) : '')).join('') || P.ava(c.nome, c.foto)}</div>
+          <div class="dp-capa-txt"><small>Caderno de</small><h2>${esc(pets.map((p) => p.nome).join(' e ') || c.nome)}</h2><p>${esc(c.nome)}${c.bairro ? ' · ' + esc(c.bairro) : ''}</p>
+            <span class="dp-capa-info">📖 ${N} página${N === 1 ? '' : 's'} · as fotos ficam ${r.conf.dias} dias</span></div>
+          <a class="bt claro peq dp-voltar" href="#/diario">‹ Cadernos</a></div>
+        ${r.pode_registrar ? `<form class="cartao grade dp-nova" id="fnovo"><h3 style="margin:0">✍️ Escrever uma página</h3><small class="sub" style="margin-top:-6px">Escolha a visita, escreva o recado e depois coloque as fotos e os vídeos.</small>
           ${vis.length ? `<div class="chips">${vis.map((v) => `<button type="button" class="chip" data-vis="${v.id}" data-h="${esc(P.horaDe(v.horario))}"><span>Visita de hoje · ${esc(P.horaDe(v.horario))}</span></button>`).join('')}</div>` : ''}
           <div class="grade g2"><label class="campo"><span>Dia</span><input type="date" name="data" value="${hoje}" max="${hoje}" required></label><label class="campo"><span>Horário</span><input type="time" name="hora" value="${vis.length ? esc(P.horaDe(vis[0].horario)) : agoraHH()}"></label></div>
           <input type="hidden" name="visita_id" value="${vis.length ? vis[0].id : ''}">
           <label class="campo"><span>Recado para o cliente (opcional)</span><textarea name="texto" maxlength="1500" placeholder="Ex.: Comeu tudo, brincou e tirou um cochilo no sofá 😺"></textarea></label>
-          <div class="msg" id="novo-msg"></div><button class="bt laranja cheio">➕ Criar registro e escolher fotos</button></form>
-        ${r.registros.length ? r.registros.map(card).join('') : P.vazio('Nenhum registro ainda. Crie o primeiro acima.', true)}
+          <div class="msg" id="novo-msg"></div><button class="bt laranja cheio">➕ Criar a página e escolher as fotos</button></form>` : '<p class="sub dp-so-ler">Você não tem visita recente com este cliente: o caderno fica só para ler.</p>'}
+        ${indice}${folha || P.vazio('O caderno ainda está em branco. Escreva a primeira página acima.', true)}
         <p class="sub" style="text-align:center">Fotos e vídeos ficam ${r.conf.dias} dias e se apagam sozinhos. Vídeos de até ${r.conf.video_max_s} segundos (mais longos são cortados).</p>`;
       // registro recém-criado: já abre a escolha de fotos
       if (aberto) { const inp = el.querySelector(`[data-fotos="${aberto}"]`); aberto = null; P.diarioAberto = null; if (inp) { inp.closest('.dia-reg').scrollIntoView({ block: 'center' }); setTimeout(() => inp.click(), 300); } }
@@ -125,6 +153,8 @@
     el.addEventListener('click', async (ev) => {
       const b = ev.target.closest('button'); if (!b) return;
       try {
+        if (b.dataset.pag) { const ds = [...el.querySelectorAll('[data-dia-p]')].map((x) => x.dataset.diaP); const k = ds.indexOf(pagSel) + Number(b.dataset.pag); if (ds[k]) { pagSel = ds[k]; await desenhar(); el.querySelector('.dp-folha') && el.querySelector('.dp-folha').scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
+        if (b.dataset.diaP) { pagSel = b.dataset.diaP; await desenhar(); return; }
         if (b.dataset.vis) { const f = $('#fnovo'); f.hora.value = b.dataset.h; f.visita_id.value = b.dataset.vis; f.data.value = P.hoje(); P.toast('Horário da visita escolhido'); }
         if (b.dataset.tirarM) { if (!(await P.confirmar('Tirar esta foto/vídeo?', 'Tirar', true))) return; await P.api('DELETE', '/admin/diario/midia/' + b.dataset.tirarM); recarregar(); }
         if (b.dataset.publicar) { b.disabled = true; const x = await P.api('POST', `/admin/diario/${b.dataset.publicar}/publicar`); P.toast('Publicado! O cliente já está vendo 📸'); recarregar(); return x; }
@@ -134,7 +164,7 @@
     });
     el.addEventListener('submit', async (ev) => {
       if (ev.target.id !== 'fnovo') return; ev.preventDefault(); const f = ev.target;
-      try { const x = await P.api('POST', '/admin/diario', { cliente_id: id, data: f.data.value, hora: f.hora.value, texto: f.texto.value, visita_id: f.visita_id.value || null }); aberto = x.id; P.diarioAberto = { cli: id, rid: x.id }; await desenhar(); }
+      try { const x = await P.api('POST', '/admin/diario', { cliente_id: id, data: f.data.value, hora: f.hora.value, texto: f.texto.value, visita_id: f.visita_id.value || null }); aberto = x.id; pagSel = f.data.value; P.diarioAberto = { cli: id, rid: x.id, dia: f.data.value }; await desenhar(); }
       catch (e) { msg($('#novo-msg'), e.message); }
     });
     el.addEventListener('change', async (ev) => {
@@ -158,7 +188,7 @@
       const reg = el.querySelector(`[data-reg="${rid}"]`); const txt = reg ? (reg.querySelector('.dr-txt') || {}).textContent || '' : '';
       const f = P.folha('Editar registro', `<form class="grade" id="fed"><label class="campo"><span>Horário</span><input type="time" name="hora"></label>
         <label class="campo"><span>Recado</span><textarea name="texto" maxlength="1500">${esc(txt)}</textarea></label><div class="msg" id="ed-msg"></div><button class="bt laranja cheio">Salvar</button></form>`, { aoFechar: recarregar });
-      const h = reg && /· (\d\d:\d\d)/.exec(reg.querySelector('.dr-topo b').textContent); if (h) f.querySelector('[name=hora]').value = h[1];
+      const h = reg && reg.dataset.hora; if (h) f.querySelector('[name=hora]').value = h;
       f.querySelector('#fed').onsubmit = async (ev) => { ev.preventDefault(); try { await P.api('PUT', '/admin/diario/' + rid, { hora: ev.target.hora.value, texto: ev.target.texto.value }); P.toast('Salvo ✅'); f.fechar(); } catch (e) { msg(f.querySelector('#ed-msg'), e.message); } };
     }
   }

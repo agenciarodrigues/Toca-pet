@@ -104,3 +104,17 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 - [x] 📅 Cliente e perfis: visitas agrupadas por dia (sem repetir o mesmo dia e o mesmo nome)
 - [x] 💬 Conversa: o Administrador aparece para o cliente como "Suporte" (a qualquer hora); TuTu e CARINA só na hora do trabalho (30 min antes até bater a saída); freelancer não conversa
 - [x] Testes: v5829 9/9, v5829b, v5829c 11/11 + anteriores
+
+## v5.8.30 — 🐱 personagem em todo lugar · 📔 Diário = cadernos · 🗓️ disponibilidade por horário · 👥 agenda de cada um no site · 📅 link de agenda (Central TuTu) · ✨ site premium
+- [x] 🐱 Personagem animado do pet (cores tiradas da foto) agora também no Início da CARINA e do TuTu, na tela da visita, no Diário e no site do cliente (Meus pets, próxima visita, passaporte, diário), sempre com a foto de verdade do lado
+- [x] O desenho fica num arquivo só (pet-animado.js) usado pelo painel e pelo site; se a foto mudar, refaz as cores sozinho
+- [x] 📔 Diário do perfil (TuTu e CARINA): SÓ os clientes que a pessoa atendeu ou vai atender (antes aparecia todo mundo). Sem telefone do cliente, sem os ajustes do Administrador
+- [x] Cada cliente é um caderno (capa com o pet, páginas, rascunhos, "hoje"); dentro, uma página por dia com marcadores e "página anterior/próxima"; no perfil mexe só no que a própria pessoa escreveu
+- [x] Diário do cliente no site: capa do caderno, uma página por dia, marcadores, fotos estilo polaroid; quem escreveu pelo Administrador aparece como "Equipe"
+- [x] 🗓️ Minha disponibilidade: "Como funciona" explicado; o dia abre em horários (livre no site / com cliente / fechado) e um toque fecha ou abre a hora; fechar o período ou o dia todo
+- [x] 👥 Site Contratar: "Quem está livre" com a agenda de cada um (foto, nome e horários; tocar escolhe); calendário com as iniciais de quem tem horário no dia
+- [x] 🚗 Robô da distância: continua contando as escalas futuras; nova tolerância de atraso (padrão 10 min, ajustável em Horário de trabalho) e o cliente vê "🚗 até X min depois"
+- [x] 📅 Link de agenda de cada pessoa (Meu perfil): .ics (Google Agenda, iPhone, Central TuTu, TV) e .json com resumo, lembretes (?lembretes=240,180,60,15) e despertador sugerido (?acordar=90); "Trocar link" invalida o antigo
+- [x] 🔤 Check-up das letras nos 5 temas (robô de contraste): níveis bloqueados, cartão do pet, "hoje", noturno, estrelas e "ver ›" mais legíveis
+- [x] ✨ Site premium: linhas de neon girando nas peças principais, risquinho brilhante nos títulos, aurora leve no fundo, reflexo nos cartões dos pets; tudo nas cores do tema e desliga com "reduzir movimento"
+- [x] Testes: v5830 31/31 · v5830b 16/16 · v5830c 14/14 · v5829 9/9 · v5829b 4/4 · v5829c 11/11 · v5828 17/17 · v5827_site 10/10 · v5825_datas 13/13 · v5824_site 10/10 · v5824_api 16/16

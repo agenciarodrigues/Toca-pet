@@ -660,7 +660,7 @@ module.exports = function (c) {
       for (const p of per) if (p.de >= (p.ate === '24:00' ? '24:00' : p.ate)) throw erro(400, `Período ${p.nome}: o fim precisa ser depois do começo.`);
       const n = (x, a, b, d) => { const y = Number(x); return y >= a && y <= b ? y : d; };
       const DS = v.deslocamento || {}; const nn = (x, a, b, d) => { const y = Number(x); return isFinite(y) && y >= a && y <= b ? y : d; };
-      const desl = { ativo: DS.ativo !== false, velocidade_kmh: nn(DS.velocidade_kmh, 5, 60, 18), fator_ruas: nn(DS.fator_ruas, 1, 2.5, 1.4), folga_min: nn(DS.folga_min, 0, 60, 10), mesmo_distrito_min: nn(DS.mesmo_distrito_min, 0, 120, 15), mesma_zona_min: nn(DS.mesma_zona_min, 0, 180, 35), outra_zona_min: nn(DS.outra_zona_min, 0, 240, 60) };
+      const desl = { ativo: DS.ativo !== false, velocidade_kmh: nn(DS.velocidade_kmh, 5, 60, 18), fator_ruas: nn(DS.fator_ruas, 1, 2.5, 1.4), folga_min: nn(DS.folga_min, 0, 60, 10), tolerancia_min: nn(DS.tolerancia_min, 0, 30, 10), mesmo_distrito_min: nn(DS.mesmo_distrito_min, 0, 120, 15), mesma_zona_min: nn(DS.mesma_zona_min, 0, 180, 35), outra_zona_min: nn(DS.outra_zona_min, 0, 240, 60) };
       v = { deslocamento: desl, dias, periodos: per, passo_min: [15, 30, 60, 90, 120].includes(Number(v.passo_min)) ? Number(v.passo_min) : 60, intervalo_min: n(v.intervalo_min, 0, 180, 30), antecedencia_horas: n(v.antecedencia_horas, 0, 72, 3), dias_a_frente: n(v.dias_a_frente, 7, 62, 60) };
     }
     if (k === 'distribuicao') { const ids = (await db.all('SELECT id FROM equipe WHERE ativo')).map((x) => x.id); const ok = (x) => (ids.includes(Number(x)) ? Number(x) : null);

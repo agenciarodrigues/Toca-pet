@@ -1785,7 +1785,7 @@ body.modo-previa .topo, body.modo-previa .rodape, body.modo-previa .zap-flutua, 
 .cp-carregando{ aspect-ratio:1.586; max-width:420px; width:100%; margin:0 auto; border-radius:22px; background:linear-gradient(100deg,#F1DFC9 30%,#FFF7EC 50%,#F1DFC9 70%); background-size:200% 100%; animation:cpCarrega 1.2s linear infinite; }
 @keyframes cpCarrega{ to{ background-position:-200% 0; } }
 .cp-cena{ perspective:1100px; max-width:420px; width:100%; margin:0 auto; }
-.cp-cartao{ --rx:0deg; --ry:0deg; --gx:50%; --gy:30%; --fundo:linear-gradient(135deg,#E9D6BC,#CDB08A); --tinta:#3D2A1E; --tinta2:rgba(61,42,30,.7); --borda:rgba(61,42,30,.18);
+.cp-cartao{ --rx:0deg; --ry:0deg; --gx:50%; --gy:30%; --fundo:linear-gradient(135deg,#E9D6BC,#CDB08A); --tinta:#3D2A1E; --tinta2:rgba(61,42,30,.86); --borda:rgba(61,42,30,.18);
   position:relative; display:block; width:100%; aspect-ratio:1.586; border:0; padding:0; background:none; cursor:pointer; color:var(--tinta); font:inherit; text-align:left;
   transform-style:preserve-3d; transform:rotateX(var(--rx)) rotateY(var(--ry)); transition:transform .5s cubic-bezier(.2,.8,.2,1); border-radius:22px; -webkit-tap-highlight-color:transparent; }
 .cp-cartao:hover{ transition:transform .12s ease-out; }
@@ -1830,12 +1830,12 @@ body.modo-previa .topo, body.modo-previa .rodape, body.modo-previa .zap-flutua, 
 
 /* ---- os níveis: cor, brilho e animação crescendo ---- */
 .cp-cartao.nv-filhote{ --fundo:linear-gradient(135deg,#F3E4CF 0%,#E2C8A4 100%); }
-.cp-cartao.nv-bronze{ --fundo:linear-gradient(135deg,#F0B27A 0%,#B8693A 45%,#8A4A26 100%); --tinta:#2E160A; --tinta2:rgba(46,22,10,.72); }
-.cp-cartao.nv-prata{ --fundo:linear-gradient(135deg,#FBFCFE 0%,#C9D0DA 40%,#9AA4B2 70%,#E9EDF2 100%); --tinta:#1F2733; --tinta2:rgba(31,39,51,.7); }
-.cp-cartao.nv-ouro{ --fundo:linear-gradient(135deg,#FFF0B3 0%,#F4C542 35%,#C98A12 70%,#FFE38A 100%); --tinta:#3A2400; --tinta2:rgba(58,36,0,.72); }
-.cp-cartao.nv-platina{ --fundo:linear-gradient(135deg,#F4F7FA 0%,#D7E0E8 35%,#B6C3CF 65%,#EEF3F7 100%); --tinta:#18222C; --tinta2:rgba(24,34,44,.7); }
+.cp-cartao.nv-bronze{ --fundo:linear-gradient(135deg,#F0B27A 0%,#B8693A 45%,#8A4A26 100%); --tinta:#2E160A; --tinta2:rgba(46,22,10,.86); }
+.cp-cartao.nv-prata{ --fundo:linear-gradient(135deg,#FBFCFE 0%,#C9D0DA 40%,#9AA4B2 70%,#E9EDF2 100%); --tinta:#1F2733; --tinta2:rgba(31,39,51,.86); }
+.cp-cartao.nv-ouro{ --fundo:linear-gradient(135deg,#FFF0B3 0%,#F4C542 35%,#C98A12 70%,#FFE38A 100%); --tinta:#3A2400; --tinta2:rgba(58,36,0,.86); }
+.cp-cartao.nv-platina{ --fundo:linear-gradient(135deg,#F4F7FA 0%,#D7E0E8 35%,#B6C3CF 65%,#EEF3F7 100%); --tinta:#18222C; --tinta2:rgba(24,34,44,.86); }
 .cp-cartao.nv-diamante{ --fundo:linear-gradient(135deg,#0E2A47 0%,#1F5C8F 40%,#3AA0D8 75%,#BFE9FF 100%); --tinta:#F3FBFF; --tinta2:rgba(243,251,255,.78); --borda:rgba(255,255,255,.25); }
-.cp-cartao.nv-lenda{ --fundo:radial-gradient(120% 120% at 20% 0%, #3B2A10 0%, #15100A 55%, #000 100%); --tinta:#FFE7A3; --tinta2:rgba(255,231,163,.75); --borda:rgba(255,215,120,.45); }
+.cp-cartao.nv-lenda{ --fundo:radial-gradient(120% 120% at 20% 0%, #3B2A10 0%, #15100A 55%, #000 100%); --tinta:#FFE7A3; --tinta2:rgba(255,231,163,.86); --borda:rgba(255,215,120,.45); }
 /* brilho que passa (bronze em diante, cada vez mais rápido) */
 .cp-cartao:not(.nv-filhote) .cp-frente::after{ content:''; position:absolute; inset:-50% -80%; background:linear-gradient(105deg, transparent 42%, rgba(255,255,255,.55) 50%, transparent 58%); transform:translateX(-60%); animation:cpPassa 6s ease-in-out infinite; pointer-events:none; }
 .cp-cartao.nv-prata .cp-frente::after{ animation-duration:5s; } .cp-cartao.nv-ouro .cp-frente::after{ animation-duration:4s; }
@@ -1956,3 +1956,107 @@ body.modo-previa .topo, body.modo-previa .rodape, body.modo-previa .zap-flutua, 
 .chat-sub{margin:-4px 0 10px;color:var(--texto2);font-size:14px}
 .chat-trab{display:grid;gap:6px;margin-bottom:10px;padding:12px;border-radius:16px;background:color-mix(in srgb,#33D69F 16%,var(--papel));border:1px solid color-mix(in srgb,#33D69F 45%,transparent)}.chat-trab small{color:var(--texto2)}
 .chat-para{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.chat-para span{font-size:13px;font-weight:700}.chat-para button{border:1px solid var(--linha);background:var(--papel);color:var(--cacau);border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer}.chat-para button[aria-pressed="true"]{background:var(--laranja);color:#fff;border-color:var(--laranja)}
+/* (v5.8.30) 🐱🐶 personagem animado com as cores do pet, do lado da foto de verdade */
+.pet-card .foto{ position:relative; }
+.pet-card .foto .pc-pa{ position:absolute; left:8px; bottom:0; width:92px; display:flex; justify-content:center; filter:drop-shadow(0 6px 10px rgba(0,0,0,.3)); }
+.pet-card .foto .pc-pa::before{ content:""; position:absolute; left:4px; right:4px; bottom:4px; height:58%; border-radius:50% 50% 14px 14px; background:rgba(255,248,238,.88); z-index:-1; }
+.pet-card .foto .pc-pa svg{ width:100%; height:100%; }
+.passaporte .pp-pa{ position:absolute; right:14px; bottom:6px; width:110px; z-index:1; filter:drop-shadow(0 8px 14px rgba(0,0,0,.35)); }
+.passaporte .pp-pa svg{ width:100%; height:100%; }
+.prox.com-pa{ grid-template-columns:auto 1fr auto; }
+.prox-pa{ display:flex; align-items:flex-end; gap:0; margin:-8px 0 -22px -6px; } .prox-pa .pa-arte + .pa-arte{ margin-left:-18px; }
+.prox-pa svg{ width:100%; height:100%; }
+@media (max-width:560px){ .passaporte .pp-pa{ width:84px; right:6px; } .prox-pa .pa-box{ --pa:58px !important; } }
+/* (v5.8.30) 📔 DIÁRIO DO PET = CADERNO: capa com o personagem do pet, marcadores de página por dia e a folha do dia */
+.cd-capa{ position:relative; display:flex; align-items:center; gap:18px; padding:20px 20px 20px 32px; border-radius:10px 26px 26px 10px; margin-bottom:14px; color:var(--creme); background:linear-gradient(135deg, #4A2F1E, var(--cacau) 75%); box-shadow:var(--sombra); overflow:hidden; }
+.cd-capa::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:14px; background:repeating-linear-gradient(180deg, #C98B3A 0 8px, #A36A26 8px 16px); box-shadow:inset -2px 0 4px rgba(0,0,0,.35); }
+.cd-capa-arte{ display:flex; align-items:flex-end; flex:none; } .cd-capa-arte .pa-par + .pa-par{ margin-left:-16px; } .cd-capa-arte .pa-mini{ border-color:var(--cacau) !important; }
+.cd-capa-arte svg{ width:100%; height:100%; }
+.cd-capa-txt{ flex:1; min-width:0; } .cd-capa-txt small{ font-size:12px; letter-spacing:.08em; color:#E9C98F; font-weight:700; } .cd-capa-txt h2{ margin:2px 0 6px; font:700 30px/1.1 var(--serif); color:var(--creme); } .cd-capa-txt p{ margin:0; color:#E6D2BC; font-size:14.5px; max-width:58ch; }
+.cd-info{ display:inline-flex; align-items:center; gap:10px; margin-top:10px; font-size:13px; color:#F3E2CC; }
+.cd-indice{ display:flex; gap:8px; overflow-x:auto; padding:4px 2px 12px; scrollbar-width:thin; }
+.cd-ix{ flex:none; display:flex; flex-direction:column; align-items:center; min-width:70px; padding:8px 10px 7px; border-radius:14px 14px 5px 5px; border:1px solid var(--linha); background:var(--papel); color:var(--cacau); cursor:pointer; font:inherit; }
+.cd-ix small{ font-size:11.5px; color:var(--texto2); } .cd-ix b{ font:700 16px/1.2 var(--serif); } .cd-ix i{ font-style:normal; font-size:11px; color:var(--texto2); }
+.cd-ix.on{ background:var(--cacau); border-color:var(--cacau); color:var(--creme); box-shadow:0 8px 18px -8px rgba(43,27,18,.6); } .cd-ix.on small, .cd-ix.on i{ color:#E6D2BC; }
+.cd-folha{ position:relative; background:#FFFCF5; border-radius:8px 24px 24px 8px; padding:20px 18px 6px 34px; box-shadow:var(--sombra), inset 0 0 0 1px var(--linha);
+  background-image:linear-gradient(90deg, transparent 22px, rgba(232,93,117,.3) 22px, rgba(232,93,117,.3) 24px, transparent 24px), repeating-linear-gradient(180deg, transparent 0 31px, rgba(76,155,232,.1) 31px 32px); }
+.cd-folha-cab{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; border-bottom:1px solid var(--linha); padding-bottom:10px; margin-bottom:12px; }
+.cd-folha-cab small{ width:100%; font-size:11.5px; letter-spacing:.08em; color:var(--texto2); font-weight:700; } .cd-folha-cab h3{ margin:0; font:700 26px/1.15 var(--serif); }
+.cd-hj{ font-style:normal; font-size:12px; font-weight:700; padding:2px 10px; border-radius:99px; background:var(--mel); color:var(--cacau); }
+.cd-folha .dp{ background:rgba(255,255,255,.8); border-radius:16px; }
+.cd-folha .reg-txt{ font:italic 400 17px/1.55 var(--serif); color:var(--cacau2); }
+.cd-folha .reg-m{ border:5px solid #fff; border-bottom-width:14px; border-radius:4px; box-shadow:0 6px 14px rgba(43,27,18,.18); }
+.cd-folha .reg-m:nth-child(odd){ transform:rotate(-1.4deg); } .cd-folha .reg-m:nth-child(even){ transform:rotate(1.1deg); }
+.cd-nav{ display:flex; justify-content:space-between; gap:10px; margin:12px 0 16px; }
+html[data-tema="noite"] .cd-folha{ background-color:#1A120C; box-shadow:inset 0 0 0 1px #3D2A1E; } html[data-tema="noite"] .cd-folha .dp{ background:rgba(255,255,255,.04); } html[data-tema="noite"] .cd-ix{ background:#1A120C; color:#FBEFE2; border-color:#3D2A1E; }
+@media (max-width:560px){ .cd-capa{ flex-direction:column; align-items:flex-start; padding-left:28px; } .cd-capa-txt h2{ font-size:25px; } .cd-folha{ padding-left:30px; } }
+@media (prefers-reduced-motion:reduce){ .cd-folha .reg-m{ transform:none !important; } }
+@media (max-width:560px){ .prox.com-pa{ grid-template-columns:1fr auto; } .prox-pa{ grid-column:1 / -1; margin:-6px 0 -10px; } }
+/* (v5.8.30) 👥 a agenda livre de cada um no Contratar + quem tem horário em cada dia do calendário */
+.cal-vivo .cal-grade button{ position:relative; } .cal-quem{ display:block; font-style:normal; font-size:9.5px; font-weight:700; letter-spacing:.04em; line-height:1; margin-top:1px; color:var(--verde); }
+.quem-livre{ background:var(--papel); border:1px solid var(--linha); border-radius:18px; padding:14px; margin:0 0 14px; }
+.quem-livre h4{ margin:0 0 2px; font:700 17px/1.2 var(--serif); } .ql-exp{ display:block; color:var(--texto2); margin-bottom:8px; }
+.ql-pessoa{ display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-top:1px dashed var(--linha); } .ql-pessoa:first-of-type{ border-top:0; }
+.ql-ini{ width:40px; height:40px; border-radius:50%; background:var(--mel); display:flex; align-items:center; justify-content:center; font:700 17px var(--serif); flex:none; }
+.ql-meio{ flex:1; min-width:0; } .ql-meio b{ display:block; font-size:15.5px; } .ql-meio small{ color:var(--texto2); }
+.ql-hs{ display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.ql-h{ border:1px solid var(--linha); background:#fff; color:var(--cacau); border-radius:999px; padding:6px 12px; font:600 14px var(--sans); cursor:pointer; min-height:36px; }
+.ql-h.on{ background:var(--cacau); color:var(--creme); border-color:var(--cacau); } .ql-h:disabled{ opacity:.4; cursor:not-allowed; }
+html[data-tema="noite"] .quem-livre{ background:#1A120C; border-color:#3D2A1E; } html[data-tema="noite"] .ql-h{ background:#24160E; color:#FBEFE2; border-color:#3D2A1E; }
+.hora-atraso{ display:block; font-size:10.5px; color:#8A5A00; font-weight:600; } .ql-h.atraso i{ font-style:normal; font-size:11px; margin-left:3px; }
+html[data-tema="noite"] .hora-atraso{ color:#FFD27A; }
+
+/* (v5.8.30) 🔤 check-up das letras: nada de texto apagado/transparente demais */
+.cp-escada li{ opacity:.82; filter:saturate(.55); } .cp-escada li b, .cp-escada li small{ color:var(--cacau); }
+.vd.hoje .dia{ background:var(--cacau); color:var(--mel); } .vd.hoje .dia small{ color:#FFE7B8; } .vd.hoje .dia b{ color:#FFF4E6; }
+.hora-bt .hora-noite{ color:#5B2DB0; } html[data-tema="noite"] .hora-bt .hora-noite{ color:#C9A8FF; }
+.cp-ver{ color:#9A3412; } html[data-tema="noite"] .cp-ver{ color:#FFB07A; }
+.estrelas, .estrelas-voto button.on, .dp-nota, .pp-numeros i, .pp-depo .estrelas{ color:#8A5A00; }
+html[data-tema="noite"] .estrelas, html[data-tema="noite"] .estrelas-voto button.on, html[data-tema="noite"] .dp-nota, html[data-tema="noite"] .pp-numeros i, html[data-tema="noite"] .pp-depo .estrelas{ color:#FFC94A; }
+.hora-bt.ocupado{ opacity:.72; }
+
+/* ======================================================================
+   (v5.8.30) ✨ LUXO: linhas de neon finas girando nas peças principais, brilho nos títulos, fundo com aurora leve.
+   Usa as cores do tema escolhido (Clássico, Noite, Menta, Lavanda, Oceano): fica premium no claro e no escuro.
+   Tudo leve (só CSS) e desliga sozinho com "reduzir movimento" ou animações desligadas no painel.
+   ====================================================================== */
+@property --lx-ang{ syntax:'<angle>'; inherits:false; initial-value:0deg; }
+:root{ --lx-c1:var(--laranja); --lx-c2:var(--mel); }
+html[data-tema="noite"]{ --lx-c1:#FFC94A; --lx-c2:#FF8A3D; }
+/* capa do diário: cores fixas que combinam com cada tema (antes ficava clara no tema Noite) */
+.cd-capa{ background:#2B1B12; background:linear-gradient(135deg, color-mix(in srgb, var(--laranja) 38%, #1B120C), #140D08 78%); color:#FFF4E6; }
+.cd-capa-txt h2{ color:#FFF4E6; } .cd-capa-txt p{ color:#EADBC8; }
+html[data-tema="noite"] .cd-ix.on{ background:#FFC94A; border-color:#FFC94A; color:#1A110B; } html[data-tema="noite"] .cd-ix.on small, html[data-tema="noite"] .cd-ix.on i{ color:#3D2A1E; }
+/* fundo: aurora bem suave, parada no lugar (não pesa) */
+body::before{ content:""; position:fixed; inset:-15%; z-index:-1; pointer-events:none;
+  background:radial-gradient(38% 32% at 15% 8%, color-mix(in srgb, var(--lx-c1) 13%, transparent), transparent 70%), radial-gradient(34% 30% at 88% 26%, color-mix(in srgb, var(--lx-c2) 20%, transparent), transparent 70%), radial-gradient(40% 30% at 50% 100%, color-mix(in srgb, var(--lx-c1) 8%, transparent), transparent 70%);
+  animation:lx-aurora 26s ease-in-out infinite alternate; }
+@keyframes lx-aurora{ to{ transform:translate3d(2%, -2%, 0) scale(1.04); } }
+/* linha de neon girando em volta das peças principais */
+.prox, .cd-capa, .quem-livre, .passaporte, .cd-folha{ position:relative; isolation:isolate; }
+.prox::after, .cd-capa::after, .quem-livre::after, .passaporte::after{ content:""; position:absolute; inset:0; border-radius:inherit; padding:1.6px; pointer-events:none; z-index:3;
+  background:conic-gradient(from var(--lx-ang), transparent 0 62%, color-mix(in srgb, var(--lx-c1) 90%, #fff) 74%, var(--lx-c2) 84%, transparent 94%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  filter:drop-shadow(0 0 6px color-mix(in srgb, var(--lx-c1) 70%, transparent)); animation:lx-gira 7s linear infinite; }
+.quem-livre::after{ animation-duration:9s; opacity:.85; }
+@keyframes lx-gira{ to{ --lx-ang:360deg; } }
+/* cartões: borda com brilho fino + sombra macia, título com risquinho de neon que brilha */
+.cartao{ box-shadow:inset 0 1px 0 color-mix(in srgb, #fff 55%, transparent), 0 22px 44px -30px rgba(43,27,18,.38); }
+html[data-tema="noite"] .cartao{ box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 22px 44px -26px rgba(0,0,0,.85); }
+.cartao > h2::after, .quem-livre h4::after{ content:""; display:block; width:44px; height:3px; border-radius:3px; margin-top:7px;
+  background:linear-gradient(90deg, var(--lx-c1), var(--lx-c2), var(--lx-c1)); background-size:200% 100%; animation:lx-brilho 3.4s linear infinite;
+  box-shadow:0 0 10px color-mix(in srgb, var(--lx-c1) 55%, transparent); }
+@keyframes lx-brilho{ to{ background-position:-200% 0; } }
+/* horário escolhido e marcadores: brilho de neon */
+.hora-bt[aria-pressed="true"], .ql-h.on, .cd-ix.on{ box-shadow:0 0 0 2px var(--lx-c1), 0 0 18px color-mix(in srgb, var(--lx-c1) 45%, transparent); }
+.ql-h:not(:disabled):hover, .hora-bt:not(:disabled):hover{ box-shadow:0 0 0 1px var(--lx-c1), 0 6px 16px -6px color-mix(in srgb, var(--lx-c1) 60%, transparent); }
+/* cartão do pet e botão principal: reflexo que passa devagar */
+.pet-card{ position:relative; overflow:hidden; } .pet-card::after{ content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(115deg, transparent 35%, rgba(255,255,255,.32) 50%, transparent 65%); transform:translateX(-120%); animation:lx-reflexo 7s ease-in-out infinite; }
+.pet-card:nth-child(2)::after{ animation-delay:1.2s; } .pet-card:nth-child(3)::after{ animation-delay:2.4s; }
+@keyframes lx-reflexo{ 0%, 70%{ transform:translateX(-120%); } 100%{ transform:translateX(120%); } }
+.bt.laranja{ position:relative; overflow:hidden; } .bt.laranja::after{ content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(115deg, transparent 40%, rgba(255,255,255,.35) 50%, transparent 60%); transform:translateX(-130%); animation:lx-reflexo 6s ease-in-out infinite 1s; }
+.cd-folha{ box-shadow:var(--sombra), inset 0 0 0 1px var(--linha), 0 0 0 1px color-mix(in srgb, var(--lx-c1) 18%, transparent); }
+/* sem movimento quando a pessoa pede */
+@media (prefers-reduced-motion:reduce){ body::before, .prox::after, .cd-capa::after, .quem-livre::after, .passaporte::after, .cartao > h2::after, .quem-livre h4::after, .pet-card::after, .bt.laranja::after{ animation:none !important; } .pet-card::after, .bt.laranja::after{ display:none; } }
+html[data-anim="nenhuma"] body::before, html[data-anim="nenhuma"] .prox::after, html[data-anim="nenhuma"] .cd-capa::after, html[data-anim="nenhuma"] .quem-livre::after, html[data-anim="nenhuma"] .passaporte::after, html[data-anim="nenhuma"] .cartao > h2::after, html[data-anim="nenhuma"] .pet-card::after, html[data-anim="nenhuma"] .bt.laranja::after{ animation:none !important; }
+.cd-info .ao-vivo-mini{ color:#8BE8B4; background:rgba(47,163,122,.22); }

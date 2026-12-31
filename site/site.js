@@ -499,6 +499,11 @@
       <nav class="area-abas" aria-label="Minha área">${links}</nav>${dica}<div id="area-corpo" class="entra">${corpo}</div></div>`;
   }
   const fotoPet = (p, cls) => p.foto ? `<img src="${img(p.foto)}" alt="${esc(p.nome)}">` : (p.especie === 'gato' ? Ilustra.gato : Ilustra.cao);
+  // (v5.8.30) 🐱🐶 personagem animado com as cores do pet (o site olha a foto uma vez e guarda) + a foto de verdade do lado
+  const PA = window.PetAnimado;
+  const salvarCores = (p, cores) => api('POST', `/cliente/pets/${p.id}/cores`, { cores });
+  const artePet = (p, tam) => (PA && p ? PA.arte(p, tam, { url: img, salvar: salvarCores }) : (p && p.especie === 'gato' ? Ilustra.gato : Ilustra.cao));
+  const artePetFoto = (p, tam) => (PA && p ? PA.comFoto(p, tam, { url: img, salvar: salvarCores }) : fotoPet(p || {}));
 
   // (v5.3) lojinha ainda sem produtos = "em breve": as patinhas já contam e ficam guardadas até ela abrir
   const lojaAberta = () => !!(S.site.loja && S.site.loja.visivel && (S.site.loja.vitrine || []).length);
@@ -560,7 +565,7 @@
     const nomes = S.pets.map((x) => x.nome).join(' e ');
     let heroi = '';
     if (prox[0]) { const v = prox[0]; const dias = Math.round((new Date(v.data + 'T12:00:00') - new Date(hojeISO() + 'T12:00:00')) / 86400000); const d = new Date(v.data + 'T12:00:00');
-      heroi = `<div class="prox"><div><small>PRÓXIMA VISITA</small><h2>${DSEM[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}</h2><div style="color:#E6D2BC">${esc(HOR[v.horario] || '')}${v.cuidador ? ' · com ' + esc(v.cuidador.split(' ')[0]) : ''}${nomes ? ' · ' + esc(nomes) : ''}</div></div>
+      heroi = `<div class="prox ${S.pets.length ? 'com-pa' : ''}">${S.pets.length ? `<div class="prox-pa" aria-hidden="true">${S.pets.slice(0, 2).map((x) => artePet(x, 74)).join('')}</div>` : ''}<div><small>PRÓXIMA VISITA</small><h2>${DSEM[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}</h2><div style="color:#E6D2BC">${esc(HOR[v.horario] || '')}${v.cuidador ? ' · com ' + esc(v.cuidador.split(' ')[0]) : ''}${nomes ? ' · ' + esc(nomes) : ''}</div></div>
         <div class="contagem"><b>${dias <= 0 ? 'Hoje' : dias}</b><small>${dias <= 0 ? '' : dias === 1 ? 'dia' : 'dias'}</small></div></div>`; }
     const F = pts && pts.ativa ? pts : null; if (F) { S.fidCli = F; S.nivel = F.nivel; S.nivelEm = Date.now(); }
     el.innerHTML = alertas.join('') + cartaoInstalar() + `<div id="avaliar-box"></div><div id="agora-box">${agora ? `<div class="ao-vivo"><i></i><span>Visita acontecendo agora${agora.cuidador ? ': ' + esc(agora.cuidador.split(' ')[0]) + ' está com ' + esc(nomes || 'o seu pet') : ''}.</span></div>` : ''}</div>` + heroi + quemVaiCard(prox[0])
@@ -681,7 +686,7 @@
     const ch = new Date(t + (Number(v.a_caminho_min) || 20) * 60000); const hm = String(ch.getHours()).padStart(2, '0') + ':' + String(ch.getMinutes()).padStart(2, '0');
     return `<span class="a-caminho" title="Previsão de chegada"><i aria-hidden="true">🚗</i> A caminho · chega por volta das ${hm}</span>`;
   }
-  const cardPet = (p) => (agendarNiveis(), `<a class="pet-card" href="#/area/pet/${p.id}"><span class="pc-nv" data-pc-nv="${p.id}" hidden></span><div class="foto ${p.especie}">${fotoPet(p)}</div><div class="inf"><b>${esc(p.nome)}</b><small>${p.especie === 'gato' ? 'Gato' : 'Cão'}${p.raca ? ' · ' + esc(p.raca) : ''}</small></div></a>`);
+  const cardPet = (p) => (agendarNiveis(), `<a class="pet-card" href="#/area/pet/${p.id}"><span class="pc-nv" data-pc-nv="${p.id}" hidden></span><div class="foto ${p.especie}">${fotoPet(p)}${p.foto ? `<span class="pc-pa" aria-hidden="true">${artePet(p, 92)}</span>` : ''}</div><div class="inf"><b>${esc(p.nome)}</b><small>${p.especie === 'gato' ? 'Gato' : 'Cão'}${p.raca ? ' · ' + esc(p.raca) : ''}</small></div></a>`);
 
   async function areaPets(el) {
     el.innerHTML = `<div class="cartao"><h2>Meus pets</h2><div class="lista-pets">${S.pets.map(cardPet).join('')}<a class="pet-novo" href="#/area/pet/novo">${Ilustra.pata}<span>Cadastrar pet</span></a></div></div><div id="rk-box"></div>`;
@@ -782,7 +787,7 @@
       const vis = await api('GET', `/cliente/visitas?de=${somaDias(hojeISO(), -27)}&ate=${somaDias(hojeISO(), 7)}`);
       const cts = await api('GET', '/cliente/contratos'); const elite = cts.some((c) => c.plano === 'elite' && c.status === 'ativo' && (c.pets || []).map(String).includes(String(p.id)));
       const idade = p.nascimento ? esc(p.nascimento) : '—';
-      pass = `<div class="passaporte ${elite ? 'elite' : ''}"><div class="pp-foto">${fotoPet(p)}</div><div><small>PASSAPORTE ${esc((S.site.site.marca.nome || '').toUpperCase())}${elite ? ' · ELITE' : ''}</small><h3>${esc(p.nome)}</h3>
+      pass = `<div class="passaporte ${elite ? 'elite' : ''}"><div class="pp-foto">${fotoPet(p)}</div>${p.foto ? `<div class="pp-pa" aria-hidden="true">${artePet(p, 110)}</div>` : ''}<div><small>PASSAPORTE ${esc((S.site.site.marca.nome || '').toUpperCase())}${elite ? ' · ELITE' : ''}</small><h3>${esc(p.nome)}</h3>
         <div class="pp-dados"><div><span>Espécie</span>${p.especie === 'gato' ? 'Gato' : 'Cão'}</div><div><span>Raça</span>${esc(p.raca || '—')}</div><div><span>Idade</span>${idade}</div><div><span>Vacinas</span>${esc(p.vacinas || '—')}</div><div><span>Castrado</span>${({ sim: 'Sim', nao: 'Não', nao_sei: '?' })[p.castrado] || '—'}</div><div><span>Peso</span>${p.peso ? esc(String(p.peso).replace('.', ',')) + ' kg' : '—'}</div></div>
         ${(p.personalidade || []).length ? `<div class="tags" style="margin-top:10px">${p.personalidade.map((t) => `<span style="background:#3D2A1E;color:#FFF7EC">${esc(t)}</span>`).join('')}</div>` : ''}</div><div class="pp-pata" aria-hidden="true">${Ilustra.pata}</div></div>
         ${blocoPresenca(vis, p)}
@@ -916,7 +921,7 @@
       for (let d = 1; d <= dm; d++) { const iso = `${ano}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`; const c = cal[iso]; const st = c ? STC[c.status] : iso < minimo || iso > ult ? 'fora' : '';
         const off = !c || ['lotado', 'fechado', 'folga'].includes(c.status);
         const esc1 = E.tipo === 'casa' ? E.datas.includes(iso) : iso === E.inicio;
-        out.push(`<button type="button" data-dia="${iso}" class="${st} ${esc1 ? 'inicio' : ''}" ${off ? 'disabled' : ''} aria-pressed="${esc1}" aria-label="${d} de ${MESES[mes - 1]}${c ? ', ' + { livre: 'com horários', poucos: 'poucos horários', lotado: 'lotado', fechado: 'fechado', folga: 'sem atendimento' }[c.status] : ''}">${d}</button>`); }
+        out.push(`<button type="button" data-dia="${iso}" class="${st} ${esc1 ? 'inicio' : ''}" ${off ? 'disabled' : ''} aria-pressed="${esc1}" aria-label="${d} de ${MESES[mes - 1]}${c ? ', ' + { livre: 'com horários', poucos: 'poucos horários', lotado: 'lotado', fechado: 'fechado', folga: 'sem atendimento' }[c.status] : ''}${c && !off && (c.com || []).length ? ', livre: ' + c.com.join(' e ') : ''}">${d}${c && !off && (c.com || []).length ? `<i class="cal-quem" aria-hidden="true">${c.com.map((n) => esc(n[0].toUpperCase())).join('·')}</i>` : ''}</button>`); }
       return `<div class="calendario cal-vivo"><div class="cal-cab"><button type="button" data-mes="-1" aria-label="Mês anterior">‹</button><b>${MESES[mes - 1]} ${ano}</b><button type="button" data-mes="1" aria-label="Próximo mês">›</button></div>
         <div class="cal-grade">${DSEM.map((d) => `<div class="dsem">${d[0]}</div>`).join('')}${out.join('')}</div>
         <div class="cal-leg"><span><i class="lv"></i>com horários</span><span><i class="pc"></i>últimos horários</span><span><i class="lt"></i>lotado</span></div></div>`;
@@ -936,11 +941,17 @@
         : E.chegadas.length && temColado ? `⭐ A ${minV}ª hora já está paga na diária. Os horários com estrela ficam colados no que você escolheu (seguidos), o jeito que mais recomendamos. Se não precisar, pode enviar só com 1.`
         : E.chegadas.length ? (soSeguidos ? `⭐ A ${minV}ª hora já está paga na diária, mas não sobrou horário colado neste dia. Pode enviar só com 1 hora (mesmo valor) ou escolher outro dia.` : `⭐ A ${minV}ª hora já está paga na diária. Não sobrou horário colado neste dia: escolha outro${perSel.length === 1 ? ' (as estrelas marcam os do mesmo período)' : ''}, ou envie só com 1.`)
         : `⭐ ${esc(VD.texto || 'De preferência, escolha os horários seguidos (ex.: 9h e 10h). Também pode ser um de manhã e outro à tarde ou à noite.')}`}</span><small>Horário riscado = já está com outro cliente ou não dá tempo de chegar de uma casa até a outra. O site confere isso na hora.</small>${soSeguidos ? linkSuporte() : ''}</div>` : '';
-      return dicaPer + (H.periodos || []).map((p) => { const l = hs.filter((h) => h.periodo === p.id); if (!l.length) return ''; const n = l.filter((h) => h.livre).length;
+      // (v5.8.30) 👥 a agenda livre de CADA UM (TuTu, CARINA…): quem está livre e em quais horários. A equipe confirma quem vai.
+      const pessoasL = [...new Set(hs.flatMap((h) => (h.livre ? h.com || [] : [])))];
+      const agendaCada = pessoasL.length ? `<div class="quem-livre"><h4>👥 Quem está livre ${E.datas && E.datas.length > 1 ? `nos ${E.datas.length} dias escolhidos` : 'neste dia'}</h4><small class="ql-exp">Cada visita é 1 hora na sua casa. O site já conta o tempo de ir de uma casa até a outra (🚗 = pode chegar alguns minutos depois). Toque num horário para escolher. A equipe confirma quem vai e avisa você.</small>
+        ${pessoasL.map((n) => { const eq = (S.site.equipe || []).find((x) => String(x.nome || '').trim().split(/\s+/)[0].toLowerCase() === n.toLowerCase()); const hsP = hs.filter((h) => h.livre && (h.com || []).includes(n));
+          return `<div class="ql-pessoa">${eq ? avaEq(eq, 40) : `<span class="ql-ini">${esc(n[0])}</span>`}<div class="ql-meio"><b>${esc(n)}</b><small>${hsP.length} horário${hsP.length > 1 ? 's' : ''} livre${hsP.length > 1 ? 's' : ''}</small><div class="ql-hs">${hsP.map((h) => { const sel = E.chegadas.includes(h.hora); const bloq = !sel && sobrepoe(h.hora);
+            return `<button type="button" class="ql-h ${sel ? 'on' : ''} ${h.atraso_ate ? 'atraso' : ''}" data-hora="${h.hora}" ${bloq ? 'disabled' : ''} aria-pressed="${sel}" ${h.atraso_ate ? `title="Pode chegar até ${h.atraso_ate} min depois (vem de outra casa)"` : ''}>${h.hora}${h.atraso_ate ? '<i aria-hidden="true">🚗</i>' : ''}</button>`; }).join('')}</div></div></div>`; }).join('')}</div>` : '';
+      return agendaCada + dicaPer + (H.periodos || []).map((p) => { const l = hs.filter((h) => h.periodo === p.id); if (!l.length) return ''; const n = l.filter((h) => h.livre).length;
         const ord = E.chegadas.slice().sort();
         return `<div class="per-bloco"><h4>${ic[p.id] || '🕘'} ${esc(p.nome)}${p.de ? ` <span class="per-faixa">${hTxt(p.de)} às ${hTxt(p.ate)}</span>` : ''} <small>${n ? n + ' livre' + (n > 1 ? 's' : '') : 'lotado'}</small></h4><div class="horas-vivo">${l.map((h) => { const sel = E.chegadas.includes(h.hora); const bloq = !sel && h.livre && sobrepoe(h.hora);
           const rec = !sel && h.livre && !bloq && E.chegadas.length > 0 && E.chegadas.length < minV && (soSeguidos ? coladoBloco(h.hora) : temColado ? colado(h.hora) : perSel.length === 1 && h.periodo === perSel[0]);
-          return `<button type="button" class="hora-bt ${h.livre ? '' : 'ocupado'} ${bloq ? 'junto' : ''} ${rec ? 'recomendado' : ''}" data-hora="${h.hora}" ${h.livre && !bloq ? '' : 'disabled'} aria-pressed="${sel}" aria-label="${h.hora}${h.livre ? '' : ', ocupado'}${rec ? ', recomendado' : ''}">${rec ? '<i class="estrela-rec" aria-hidden="true">⭐</i>' : ''}${h.hora}${sel ? `<small>${ord.indexOf(h.hora) >= minV ? 'hora extra' : ord.indexOf(h.hora) + 1 + 'º horário'}</small>` : ''}${h.livre && ehNoite(h.hora) ? `<small class="hora-noite">🌙 + ${brl0(AN().valor)}</small>` : ''}${h.livre && (h.com || []).length ? `<small class="hora-com">com ${esc(h.com.join(' ou '))}</small>` : ''}</button>`; }).join('')}</div></div>`; }).join('');
+          return `<button type="button" class="hora-bt ${h.livre ? '' : 'ocupado'} ${bloq ? 'junto' : ''} ${rec ? 'recomendado' : ''}" data-hora="${h.hora}" ${h.livre && !bloq ? '' : 'disabled'} aria-pressed="${sel}" aria-label="${h.hora}${h.livre ? '' : ', ocupado'}${rec ? ', recomendado' : ''}">${rec ? '<i class="estrela-rec" aria-hidden="true">⭐</i>' : ''}${h.hora}${sel ? `<small>${ord.indexOf(h.hora) >= minV ? 'hora extra' : ord.indexOf(h.hora) + 1 + 'º horário'}</small>` : ''}${h.livre && ehNoite(h.hora) ? `<small class="hora-noite">🌙 + ${brl0(AN().valor)}</small>` : ''}${h.livre && (h.com || []).length ? `<small class="hora-com">com ${esc(h.com.join(' ou '))}</small>` : ''}${h.livre && h.atraso_ate ? `<small class="hora-atraso" title="Vem de outra casa: pode chegar até ${h.atraso_ate} min depois">🚗 até ${h.atraso_ate} min depois</small>` : ''}</button>`; }).join('')}</div></div>`; }).join('');
     }
     // (v5.3) ⏱️ hora extra sempre à vista: um toque põe 1 hora colada no último horário (se a agenda tiver)
     function livresExtra() {
@@ -1152,7 +1163,7 @@
     const dia = (d) => { const x = new Date(d + 'T12:00:00'); return d === hojeISO() ? 'Hoje' : d === somaDias(hojeISO(), -1) ? 'Ontem' : `${DS[x.getDay()]}, ${dataBR(d).slice(0, 5)}`; };
     const hora = (t) => (t ? new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
     const nomes = S.pets.map((p) => p.nome); const titulo = nomes.length ? `Diário de ${nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0]}` : 'Diário do pet';
-    let votando = null;
+    let votando = null; let pagSel = null, pagAuto = true;   // (v5.8.30) 📔 caderno: uma página por dia
     const desenhar = async (silencioso) => {
       const [j, vis] = await Promise.all([api('GET', '/cliente/diario'), api('GET', `/cliente/visitas?de=${somaDias(hojeISO(), -60)}&ate=${hojeISO()}`)]); if (!el.isConnected) return;
       const assin = JSON.stringify([j.registros.map((r) => [r.id, r.midias.length, r.texto]), vis.map((v) => [v.id, v.status, (v.rotina || []).filter((x) => x.ok).length, v.minha_nota])]);
@@ -1161,6 +1172,9 @@
       for (const r of j.registros) { if (r.visita_id) (porVisita[r.visita_id] = porVisita[r.visita_id] || []).push(r); else soltos.push(r); }
       const paginas = vis.filter((v) => ['feita', 'em_andamento'].includes(v.status) || porVisita[v.id]).map((v) => ({ v, regs: porVisita[v.id] || [], data: v.data, ord: v.data + ' ' + (v.checkin_em || '') }))
         .concat(soltos.map((r) => ({ v: null, regs: [r], data: r.data, ord: r.data + ' ' + (r.hora || '') }))).sort((a, b) => (a.ord < b.ord ? 1 : -1));
+      const diasP = [...new Set(paginas.map((x) => x.data))].sort().reverse();
+      if (pagAuto || (pagSel && !diasP.includes(pagSel))) pagSel = diasP[0] || null;
+      const idx = pagSel ? diasP.indexOf(pagSel) : -1; const N = diasP.length;
       const L = []; const midiaBt = (m, quando) => { L.push({ ...m, quando }); return `<button type="button" class="reg-m ${m.tipo}" data-midia="${m.id}" aria-label="${m.tipo === 'video' ? 'Ver vídeo' : 'Ver foto'}"><img src="${img(m.tipo === 'video' ? m.capa_id || m.arquivo_id : m.arquivo_id)}" alt="" loading="lazy">${m.tipo === 'video' ? '<span class="reg-play">▶</span>' : ''}</button>`; };
       const pagina = ({ v, regs, data }) => {
         const quando = dia(data) + (v ? ' · ' + (HOR[v.horario] || v.horario || '') : regs[0].hora ? ' · ' + regs[0].hora : '');
@@ -1169,8 +1183,9 @@
         const recados = regs.map((r) => r.texto).filter(Boolean).concat(v && v.relatorio ? [v.relatorio] : []).concat(v && v.recado ? ['Recado: ' + v.recado] : []);
         const quem = v && v.cuidador ? `<span class="dp-quem">${v.cuidador_foto ? `<img src="${imgPub(v.cuidador_foto)}" alt="">` : `<i>${esc(v.cuidador[0])}</i>`}com ${esc(v.cuidador.split(' ')[0])}${v.cuidador2 ? ' e ' + esc(v.cuidador2.split(' ')[0]) : ''}</span>` : regs[0] && regs[0].por ? `<span class="dp-quem"><i>${esc(regs[0].por[0])}</i>por ${esc(regs[0].por)}</span>` : '';
         const exp = regs.find((r) => r.expira_em);
+        const horaTxt = v ? (HOR[v.horario] || v.horario || '') : regs[0].hora || '';
         return `<article class="dp ${v && v.status === 'em_andamento' ? 'agora' : ''}">
-          <header class="dp-cab"><div><b>${esc(quando)}</b>${quem}</div>${v && v.status === 'em_andamento' ? '<span class="ao-vivo-mini"><i></i>agora</span>' : v && v.checkin_em ? `<small class="dp-hora">🟢 ${hora(v.checkin_em)}${v.checkout_em ? ' · 🔴 ' + hora(v.checkout_em) : ''}</small>` : ''}</header>
+          <header class="dp-cab"><div><b>${esc(horaTxt || quando)}</b>${quem}</div>${v && v.status === 'em_andamento' ? '<span class="ao-vivo-mini"><i></i>agora</span>' : v && v.checkin_em ? `<small class="dp-hora">🟢 ${hora(v.checkin_em)}${v.checkout_em ? ' · 🔴 ' + hora(v.checkout_em) : ''}</small>` : ''}</header>
           ${itens.length ? listaVerificada(itens, v) : ''}
           ${midias.length || fotosAntigas.length ? `<div class="reg-midias">${midias.map((m) => midiaBt(m, quando)).join('')}${fotosAntigas.map((fid) => midiaBt({ id: -fid, tipo: 'foto', arquivo_id: fid }, quando)).join('')}</div>` : ''}
           ${v && (v.comeu || v.passeio_min || v.humor) ? `<div class="rel-dados">${v.comeu ? `<span>🍽️ ${esc(v.comeu)}</span>` : ''}${v.passeio_min ? `<span>🦮 ${v.passeio_min} min</span>` : ''}${v.humor ? `<span>💛 ${esc(v.humor)}</span>` : ''}</div>` : ''}
@@ -1180,9 +1195,17 @@
             <div class="dp-coment escondido"><textarea maxlength="500" placeholder="Quer deixar um comentário? (opcional)"></textarea><button type="button" class="bt laranja pequeno" data-enviar-nota>Enviar avaliação</button></div></div>`) : ''}
         </article>`;
       };
-      el.innerHTML = `<div class="cartao dp-capa"><div class="h-vivo"><h2>${esc(titulo)}</h2><span class="ao-vivo-mini"><i></i>ao vivo</span></div>
-        <p style="color:var(--texto2);margin:-4px 0 0">Cada visita vira uma página: quem foi, o que foi feito, fotos e vídeos. As fotos ficam aqui por ${j.dias} dias. Baixe as que quiser guardar 💛</p></div>
-        ${paginas.length ? paginas.map(pagina).join('') : `<div class="cartao vazio">${Ilustra.gato}<p>O diário começa na primeira visita. As fotos, os vídeos e o que foi feito chegam aqui na hora.</p></div>`}`;
+      const diaLongo = (d) => { const x = new Date(d + 'T12:00:00'); return `${DS[x.getDay()]}, ${x.getDate()} de ${MESES[x.getMonth()]}`; };
+      const doDia = pagSel ? paginas.filter((x) => x.data === pagSel).sort((a2, b2) => (a2.ord < b2.ord ? -1 : 1)) : [];
+      const indice = N > 1 ? `<div class="cd-indice" role="tablist" aria-label="Páginas do diário">${diasP.map((d) => { const x = new Date(d + 'T12:00:00'); const n = paginas.filter((y) => y.data === d).length;
+        return `<button type="button" role="tab" class="cd-ix ${d === pagSel ? 'on' : ''}" data-cd-dia="${d}" aria-selected="${d === pagSel}"><small>${d === hojeISO() ? 'hoje' : DSEM[x.getDay()]}</small><b>${x.getDate()}/${String(x.getMonth() + 1).padStart(2, '0')}</b><i>${n} visita${n > 1 ? 's' : ''}</i></button>`; }).join('')}</div>` : '';
+      const folha = pagSel ? `<section class="cd-folha"><header class="cd-folha-cab"><small>Página ${N - idx} de ${N}</small><h3>${esc(diaLongo(pagSel))}</h3>${pagSel === hojeISO() ? '<i class="cd-hj">hoje</i>' : ''}</header>${doDia.map(pagina).join('')}</section>
+        ${N > 1 ? `<div class="cd-nav"><button type="button" class="bt claro pequeno" data-cd-pag="1" ${idx < N - 1 ? '' : 'disabled'}>‹ Dia anterior</button><button type="button" class="bt claro pequeno" data-cd-pag="-1" ${idx > 0 ? '' : 'disabled'}>Próximo dia ›</button></div>` : ''}` : '';
+      const nomesCapa = nomes.length ? (nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0]) : 'seu pet';
+      el.innerHTML = `<div class="cd-capa"><div class="cd-capa-arte" aria-hidden="true">${S.pets.slice(0, 3).map((p) => artePetFoto(p, 84)).join('')}</div>
+        <div class="cd-capa-txt"><small>Diário de</small><h2>${esc(nomesCapa)}</h2><p>Cada dia é uma página: quem foi, o que foi feito, as fotos e os vídeos. As fotos ficam aqui por ${j.dias} dias. Baixe as que quiser guardar 💛</p>
+          <span class="cd-info"><span class="ao-vivo-mini"><i></i>ao vivo</span>${N ? `📖 ${N} página${N > 1 ? 's' : ''}` : ''}</span></div></div>
+        ${N ? indice + folha : `<div class="cartao vazio">${Ilustra.gato}<p>O diário começa na primeira visita. As fotos, os vídeos e o que foi feito chegam aqui na hora.</p></div>`}`;
       S.diarioMidias = L;
       if (novo) toast('O diário ganhou novidades! 📸', 5000);
     };
@@ -1190,6 +1213,8 @@
     const tm = setInterval(() => { if (!el.isConnected) return clearInterval(tm); if (!document.hidden) desenhar(true).catch(() => {}); }, 20000);
     el.onclick = async (ev) => {
       const b = ev.target.closest('[data-midia]'); if (b) return verMidia(Number(b.dataset.midia));
+      const cd = ev.target.closest('[data-cd-dia]'); if (cd) { pagSel = cd.dataset.cdDia; pagAuto = false; el._assin = null; return desenhar(false); }
+      const cp = ev.target.closest('[data-cd-pag]'); if (cp) { const ds = [...el.querySelectorAll('[data-cd-dia]')].map((x) => x.dataset.cdDia); const k = ds.indexOf(pagSel) + Number(cp.dataset.cdPag); if (ds[k]) { pagSel = ds[k]; pagAuto = false; el._assin = null; await desenhar(false); const fo = el.querySelector('.cd-folha'); if (fo) fo.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
       const n = ev.target.closest('button[data-nota]'); if (n) { const box = n.closest('.dp-votar'); box.dataset.escolha = n.dataset.nota; votando = box.dataset.visita; $$('[data-nota]', box).forEach((x) => x.classList.toggle('on', Number(x.dataset.nota) <= Number(n.dataset.nota))); box.querySelector('.dp-coment').classList.remove('escondido'); return; }
       const e = ev.target.closest('[data-enviar-nota]'); if (e) { const box = e.closest('.dp-votar'); e.disabled = true;
         try { await api('POST', '/cliente/avaliacoes', { visita_id: box.dataset.visita, nota: Number(box.dataset.escolha), texto: box.querySelector('textarea').value }); toast('Obrigado pela avaliação! 💛'); votando = null; el._assin = null; desenhar(false); } catch (er) { e.disabled = false; toast(er.message); } }

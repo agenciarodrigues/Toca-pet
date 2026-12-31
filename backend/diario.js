@@ -87,25 +87,31 @@ module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth
   // ------------------------------------------------ painel
   app.get('/api/admin/diario/clientes', auth, h(async (req, res) => {
     const b = txt(req.query.busca, 60); const hoje = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+    // (v5.8.30) perfil (TuTu / CARINA) e freelancer: SÓ os clientes que a pessoa atendeu ou vai atender (nunca a lista toda)
+    const so = ['perfil', 'freelancer'].includes(req.usuario.papel) ? Number(req.usuario.id) : 0;
     const l = await db.all(`SELECT c.id, c.nome, c.foto, c.bairro,
-        (SELECT json_agg(json_build_object('nome', p.nome, 'especie', p.especie) ORDER BY p.id) FROM pets p WHERE p.cliente_id=c.id AND p.ativo) AS pets,
+        (SELECT json_agg(json_build_object('id', p.id, 'nome', p.nome, 'especie', p.especie, 'foto', p.foto, 'cores', p.cores) ORDER BY p.id) FROM pets p WHERE p.cliente_id=c.id AND p.ativo) AS pets,
+        (SELECT COUNT(DISTINCT d.data)::int FROM diario d WHERE d.cliente_id=c.id) AS paginas,
+        (SELECT MAX(v.data)::text FROM visitas v WHERE v.cliente_id=c.id AND v.data <= ?::date AND v.status<>'cancelada' ${so ? `AND (v.cuidador_id=${so} OR v.cuidador2_id=${so})` : ''}) AS ultima_visita,
         (SELECT json_agg(v.horario ORDER BY v.horario) FROM visitas v WHERE v.cliente_id=c.id AND v.data=?::date AND v.status<>'cancelada') AS hoje,
         (SELECT MAX(d.data)::text FROM diario d WHERE d.cliente_id=c.id) AS ultimo,
         (SELECT COUNT(*)::int FROM diario d WHERE d.cliente_id=c.id AND d.status='rascunho') AS rascunhos,
         (SELECT COUNT(*)::int FROM diario d WHERE d.cliente_id=c.id AND d.status='publicado') AS publicados
-      FROM clientes c WHERE c.status <> 'excluido' ${b ? 'AND c.nome ILIKE ?' : ''}
-        ${req.usuario.papel === 'freelancer' ? `AND EXISTS (SELECT 1 FROM visitas vv WHERE vv.cliente_id=c.id AND (vv.cuidador_id=${Number(req.usuario.id)} OR vv.cuidador2_id=${Number(req.usuario.id)}) AND vv.data > CURRENT_DATE - 30)` : ''}
+      FROM clientes c WHERE c.status <> 'excluido' ${b ? 'AND (c.nome ILIKE ? OR EXISTS (SELECT 1 FROM pets pp WHERE pp.cliente_id=c.id AND pp.ativo AND pp.nome ILIKE ?))' : ''}
+        ${so ? `AND EXISTS (SELECT 1 FROM visitas vv WHERE vv.cliente_id=c.id AND (vv.cuidador_id=${so} OR vv.cuidador2_id=${so}) AND vv.status<>'cancelada')` : ''}
       ORDER BY (SELECT COUNT(*) FROM visitas v WHERE v.cliente_id=c.id AND v.data=?::date AND v.status<>'cancelada') DESC,
-        (SELECT MAX(v.data) FROM visitas v WHERE v.cliente_id=c.id AND v.data <= ?::date) DESC NULLS LAST, c.nome LIMIT 200`, b ? [hoje, '%' + b + '%', hoje, hoje] : [hoje, hoje, hoje]);
-    res.json({ clientes: l, espaco: await espaco(), conf: await conf(), video: !!FFMPEG });
+        (SELECT MAX(v.data) FROM visitas v WHERE v.cliente_id=c.id AND v.data <= ?::date) DESC NULLS LAST, c.nome LIMIT 200`, b ? [hoje, hoje, '%' + b + '%', '%' + b + '%', hoje, hoje] : [hoje, hoje, hoje, hoje]);
+    res.json({ clientes: l, espaco: so ? null : await espaco(), conf: await conf(), video: !!FFMPEG, so_meus: !!so, eu: Number(req.usuario.id) });
   }));
   app.get('/api/admin/diario/cliente/:id', auth, h(async (req, res) => {
-    const cli = await db.get('SELECT id, nome, foto, telefone, bairro FROM clientes WHERE id=?', [Number(req.params.id)]); if (!cli) throw erro(404, 'Cliente não encontrado.');
-    const pets = await db.all('SELECT id, nome, especie, foto FROM pets WHERE cliente_id=? AND ativo ORDER BY id', [cli.id]);
+    const so = ['perfil', 'freelancer'].includes(req.usuario.papel) ? Number(req.usuario.id) : 0;   // (v5.8.30) sem telefone para perfil/freelancer (não conversam com o cliente)
+    const cli = await db.get(`SELECT id, nome, foto, ${so ? '' : 'telefone, '}bairro FROM clientes WHERE id=?`, [Number(req.params.id)]); if (!cli) throw erro(404, 'Cliente não encontrado.');
+    const pets = await db.all('SELECT id, nome, especie, foto, cores, raca FROM pets WHERE cliente_id=? AND ativo ORDER BY id', [cli.id]);
+    const pode = !so || !!(await db.get("SELECT 1 AS ok FROM visitas WHERE cliente_id=? AND (cuidador_id=? OR cuidador2_id=?) AND data > CURRENT_DATE - 30 AND status<>'cancelada' LIMIT 1", [cli.id, so, so]));
     const visitas = await db.all(`SELECT v.id, v.data::text AS data, v.horario, v.duracao_min, e.nome AS cuidador FROM visitas v LEFT JOIN equipe e ON e.id=v.cuidador_id
       WHERE v.cliente_id=? AND v.data BETWEEN (NOW() AT TIME ZONE 'America/Sao_Paulo')::date - 7 AND (NOW() AT TIME ZONE 'America/Sao_Paulo')::date + 1 AND v.status<>'cancelada' ORDER BY v.data DESC, v.horario`, [cli.id]);
     const regs = await comMidias(await db.all('SELECT d.*, d.data::text AS data, e.nome AS por FROM diario d LEFT JOIN equipe e ON e.id=d.equipe_id WHERE d.cliente_id=? ORDER BY d.data DESC, d.hora DESC NULLS LAST, d.id DESC LIMIT 120', [cli.id]));
-    res.json({ cliente: cli, pets, visitas, registros: regs, conf: await conf(), video: !!FFMPEG });
+    res.json({ cliente: cli, pets, visitas, registros: regs, conf: await conf(), video: !!FFMPEG, eu: Number(req.usuario.id), so_meus: !!so, pode_registrar: pode });
   }));
   app.post('/api/admin/diario', auth, h(async (req, res) => {
     const b = req.body || {}; const cli = await db.get('SELECT id FROM clientes WHERE id=?', [Number(b.cliente_id)]); if (!cli) throw erro(400, 'Escolha o cliente.');
@@ -177,7 +183,7 @@ module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth
 
   // ------------------------------------------------ cliente
   app.get('/api/cliente/diario', authCli, h(async (req, res) => {
-    const l = await comMidias(await db.all("SELECT d.id, d.visita_id, d.data::text AS data, d.hora, d.texto, d.publicado_em, d.expira_em, e.nome AS por FROM diario d LEFT JOIN equipe e ON e.id=d.equipe_id WHERE d.cliente_id=? AND d.status='publicado' AND d.expira_em > NOW() ORDER BY d.data DESC, d.hora DESC NULLS LAST, d.id DESC LIMIT 100", [req.usuario.id]), true);
+    const l = await comMidias(await db.all("SELECT d.id, d.visita_id, d.data::text AS data, d.hora, d.texto, d.publicado_em, d.expira_em, CASE WHEN e.papel='dono' THEN 'Equipe' ELSE e.nome END AS por FROM diario d LEFT JOIN equipe e ON e.id=d.equipe_id WHERE d.cliente_id=? AND d.status='publicado' AND d.expira_em > NOW() ORDER BY d.data DESC, d.hora DESC NULLS LAST, d.id DESC LIMIT 100", [req.usuario.id]), true);
     for (const r of l) if (r.por) r.por = String(r.por).split(' ')[0];
     res.json({ registros: l.filter((r) => r.midias.length || r.texto), dias: (await conf()).dias });
   }));
