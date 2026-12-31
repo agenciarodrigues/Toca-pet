@@ -418,4 +418,5 @@ module.exports = function (c) {
     if ('indicacao_meses' in b) v.indicacao_meses = Math.max(0, Math.min(12, Math.round(Number(b.indicacao_meses) || 0)));
     await salvarCfg('flow', v); res.json(v);
   }));
+  c.authFlow = authFlow;   // (v5.8.22) o módulo flow-extra usa o mesmo login do cliente
 };

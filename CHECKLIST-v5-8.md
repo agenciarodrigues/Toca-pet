@@ -50,3 +50,25 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 7. **Minha disponibilidade**: cada um fecha e abre os próprios dias e horários; o site atualiza na hora e a agenda do outro não muda.
 8. **Visitas › Escala completa**: todos os próximos dias (até 90), não só 7.
 9. Logo depois do envio, se o servidor ainda estiver atualizando, aparece o aviso "⏳ O servidor está terminando de atualizar" e some sozinho.
+
+## v5.8.22 — pagamento 75%, operação do dia, cartões, Flow
+1. **Pagamento**: todo pedido gera **entrada 75%** (vence no dia) e **restante** (vence no último dia, até o fim do último horário). Configurações › Pagamento mostra a regra (dá para mudar).
+   - O cliente recebe sozinho: lembrete da entrada, "amanhã começa", manhã do último dia, **na chegada do último horário**, 30 min antes do fim e depois, se ficou em aberto. O Administrador recebe o aviso se terminou sem pagar.
+   - Na visita (TuTu, CARINA ou freelancer) aparece "💳 o cliente ainda deve R$ X" + "Lembrar agora". Ao bater a saída do último horário sem pagamento, o painel pergunta (não bloqueia).
+   - Site do cliente: faixa "Pague o restante até HH:MM" e, no pedido, "Como você paga" (75% agora + restante).
+2. **Roteiro do dia** (barra de baixo do TuTu, da CARINA e do freelancer): ordem, deslocamento, Maps, Waze, rota inteira e **🚗 Estou a caminho** (o cliente recebe a previsão). Administrador vê todos.
+3. **Semana fixa**: Minha disponibilidade (TuTu/CARINA) e Administrador › Horários do site › "Semana fixa de cada um".
+4. **Renovação com 1 toque**: 2 dias antes do fim o cliente recebe "Quer continuar?"; no Administrador (Início e Financeiro) a lista "acabam nos próximos 7 dias" com WhatsApp.
+5. **Financeiro › 📊 Fechamento**: resumo do mês, planilha (Excel/Google Planilhas) e **cópia de segurança** para guardar no Google Drive. Todo dia 1 o painel lembra.
+6. **💳 Cartões dos pets** (Administrador): escolha os pets e imprima frente e verso (8 por folha A4, com o QR do site). Ligue "gráficos de fundo" na impressão. O QR usa o endereço do site de Configurações.
+7. **Cartão no site**: pontos sobem devagar (só cuidado pago, visita feita e 1 avaliação por cuidado). Toque num nível para ver a **prévia** do cartão. Meus pets: **ranking** de quem mais vem. Ao contratar, cada pet aparece com o mini cartão.
+8. **Freelancer**: Início, Roteiro, Minha escala, Escalas feitas, Folha e Minha conta organizada (o meu mês). Não vê o painel do Administrador nem corrige o próprio horário.
+9. **Sem internet**: o painel e os sites abrem com os últimos dados (roteiro, escala, visita). Aparece "📴 Sem internet". Ponto e fotos precisam de internet.
+10. **Flow**: abas 📊 Saúde, 💬 Recuperar, 🔄 Troca de app, 📲 Guias dos apps e 🛠️ Manutenção. No app do cliente: passo a passo do aplicativo dele, "Quero assistir em outro aplicativo" e a faixa/aviso de manutenção.
+
+## v5.8.23 — entrada de 75% obrigatória
+1. Sem a entrada paga (ou o comprovante enviado), **o ponto de entrada fica bloqueado** e o "Estou a caminho" também. Na visita, no roteiro e na fila aparece "⏳ Aguardando a entrada de 75%: não ir".
+2. Comprovante enviado (mesmo antes de você conferir) **libera a ida**.
+3. Cliente de confiança: na visita, o Administrador toca em **🔓 Liberar mesmo assim**.
+4. Se não pagar até **12h antes do 1º horário**, o sistema **solta o horário sozinho**: cancela o cuidado, libera a agenda e avisa o cliente e o Administrador. O cliente recebe o prazo nos lembretes ("pague até…") e um último aviso 3h antes.
+5. A entrada passa a vencer no prazo (12h antes), então não aparece como "atrasada" antes da hora.

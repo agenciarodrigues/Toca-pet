@@ -24,11 +24,14 @@
 
   async function api(caminho, opc) {
     opc = opc || {}; const h = { 'Content-Type': 'application/json' }; if (S.token) h.Authorization = 'Bearer ' + S.token;
-    let r; try { r = await fetch(API + caminho, { method: opc.method || (opc.body ? 'POST' : 'GET'), headers: h, body: opc.body ? JSON.stringify(opc.body) : undefined }); }
-    catch (e) { throw new Error('Sem internet ou o servidor está acordando. Tente de novo em alguns segundos.'); }
+    const met = opc.method || (opc.body ? 'POST' : 'GET'); const guarda = met === 'GET' && /^\/flow\/(eu|guias)$/.test(caminho);   // (v5.8.22) 📴 sem internet: mostra os últimos dados
+    let r; try { r = await fetch(API + caminho, { method: met, headers: h, body: opc.body ? JSON.stringify(opc.body) : undefined }); }
+    catch (e) { if (guarda) { try { const g = JSON.parse(ls.get('flow_off' + caminho) || 'null'); if (g) { setTimeout(() => toast('📴 Sem internet: mostrando os últimos dados guardados.'), 300); return g; } } catch (x) { /* ok */ } }
+      throw new Error('Sem internet ou o servidor está acordando. Tente de novo em alguns segundos.'); }
     let j = {}; try { j = await r.json(); } catch (e) {}
     if (r.status === 401 && S.token) { sair(true); throw new Error(j.erro || 'Entre de novo.'); }
     if (!r.ok) throw new Error(j.erro || 'Não deu certo. Tente de novo.');
+    if (guarda) { try { const c0 = { ...j }; delete c0.senha_iptv; ls.set('flow_off' + caminho, JSON.stringify(c0)); } catch (x) { /* cheio */ } }   // a senha do IPTV não fica guardada no aparelho
     return j;
   }
   let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 3200); }
@@ -326,6 +329,54 @@
       itens: ['Aviso 5, 3 e 1 dia antes de vencer', 'Renovação confirmada na hora', 'Mensagens e respostas da Flow'], pular: true });
   }
   { const _ini = RT.inicio; RT.inicio = async (...a) => { await _ini(...a); prepararAvisos().catch(() => {}); }; }
+  // ====================================================================
+  // (v5.8.22) 📲 passo a passo do aplicativo que o cliente usa + 🔄 pedir troca de aplicativo
+  // ====================================================================
+  const mdTxt = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const iniApp = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
+  async function guiasDoCliente() {
+    const box = document.createElement('div'); box.className = 'guias-box'; const ref = app().querySelector('.brilho'); if (!ref) return; ref.before(box);
+    let G = []; try { G = (await api('/flow/guias')).guias || []; ls.set('flow_guias', JSON.stringify(G)); } catch (e) { try { G = JSON.parse(ls.get('flow_guias') || '[]'); } catch (x) { G = []; } }
+    const meus = (S.eu.apps || []).map((a) => G.find((g) => g.nome === a)).filter(Boolean);
+    const card = (g, aberto) => `<details class="guia" style="--c:${esc(g.cor)}" ${aberto ? 'open' : ''}><summary><span class="g-logo">${g.logo ? `<img src="${esc(img(g.logo))}" alt="">` : `<span>${esc(iniApp(g.nome))}</span>`}</span><span class="g-t"><b>${esc(g.nome)}</b><small>Como assistir na sua TV · ${g.passos.length} passos</small></span><i class="g-seta">›</i></summary>
+      <ol class="g-passos">${g.passos.map((p, i) => `<li><span>${i + 1}</span><p>${mdTxt(p)}</p></li>`).join('')}</ol>
+      ${g.link || g.video ? `<div class="linha">${g.link ? `<a class="bt" href="${esc(g.link)}" target="_blank" rel="noopener">${esc(g.link_rotulo || 'Baixar o aplicativo')}</a>` : ''}${g.video ? `<a class="bt sec" href="${esc(g.video)}" target="_blank" rel="noopener">▶️ Ver o vídeo</a>` : ''}</div>` : ''}
+      ${g.dica ? `<p class="g-dica">💡 ${esc(g.dica)}</p>` : ''}</details>`;
+    box.innerHTML = `<h3 class="g-h">📲 Seu aplicativo</h3>${meus.length ? meus.map((g, i) => card(g, i === 0)).join('') : `<div class="aviso"><span>📺</span><span>Escolha em <a href="#/conta">Conta</a> o aplicativo que você usa na TV: o passo a passo aparece aqui.</span></div>`}
+      <button class="item g-troca" type="button" id="g-troca"><span><b>🔄 Quero assistir em outro aplicativo</b><small>Peça a troca: a Flow chama você no WhatsApp para configurar</small></span><span>›</span></button>`;
+    $('#g-troca').onclick = () => trocaApp(G);
+  }
+  function trocaApp(G) {
+    const atual = S.eu.apps || []; const ops = (S.cfg.apps || []).filter((a) => !atual.includes(a));
+    const fundo = document.createElement('div'); fundo.className = 'folha-f';
+    fundo.innerHTML = `<form class="folha-c" id="tf"><div class="folha-pega"></div><h2>🔄 Trocar de aplicativo</h2><p class="sub">Hoje você usa: <b>${esc(atual.join(' e ') || 'nenhum marcado')}</b></p>
+      <div class="g-ops">${ops.map((a, i) => { const g = G.find((x) => x.nome === a) || { cor: '#8E44FF' }; return `<label class="g-op" style="--c:${esc(g.cor)}"><input type="radio" name="para" value="${esc(a)}" ${i === 0 ? 'checked' : ''}><span class="g-logo">${g.logo ? `<img src="${esc(img(g.logo))}" alt="">` : `<span>${esc(iniApp(a))}</span>`}</span><b>${esc(a)}</b></label>`; }).join('')}</div>
+      <label class="campo"><span>Em qual aparelho? (opcional)</span><input name="aparelho" maxlength="60" placeholder="Ex.: TV Samsung da sala, TV Box"></label>
+      <label class="campo"><span>Quer contar algo? (opcional)</span><textarea name="obs" maxlength="300" rows="2" placeholder="Ex.: o app atual está travando"></textarea></label>
+      <p class="msg"></p><button class="bt" type="submit">Pedir a troca</button><button class="link" type="button" id="tf-x">Agora não</button></form>`;
+    document.body.appendChild(fundo); const fechar = () => fundo.remove();
+    fundo.addEventListener('click', (e) => { if (e.target === fundo || e.target.id === 'tf-x') fechar(); });
+    fundo.querySelector('#tf').onsubmit = async (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); const m = fundo.querySelector('.msg');
+      try { await api('/flow/troca-app', { body: d }); fechar(); toast('Pedido enviado! A Flow chama você no WhatsApp 💬'); S.eu = null; } catch (x) { m.className = 'msg erro'; m.textContent = x.message; } };
+  }
+  { const _ini2 = RT.inicio; RT.inicio = async (...a) => { await _ini2(...a); if (S.eu && S.eu.usuario) guiasDoCliente().catch(() => {}); }; }
+
+  // ====================================================================
+  // (v5.8.22) 🛠️ aviso de manutenção: faixa em todas as telas e um aviso na tela na primeira vez
+  // ====================================================================
+  let manutEm = 0, manutDado = null;
+  async function manutencao() {
+    if (Date.now() - manutEm > 60000) { try { manutDado = await api('/flow/manutencao'); manutEm = Date.now(); ls.set('flow_manut', JSON.stringify(manutDado)); } catch (e) { try { manutDado = JSON.parse(ls.get('flow_manut') || 'null'); } catch (x) { manutDado = null; } } }
+    let f = document.getElementById('manut-faixa');
+    if (!manutDado || !manutDado.ativo) { if (f) f.remove(); document.body.classList.remove('em-manut'); return; }
+    if (!f) { f = document.createElement('div'); f.id = 'manut-faixa'; f.setAttribute('role', 'status'); document.body.prepend(f); }
+    document.body.classList.add('em-manut');
+    f.innerHTML = `<span class="mf-ic">🛠️</span><span><b>${esc(manutDado.titulo)}</b><small>${esc(manutDado.texto)}${manutDado.previsao ? ` · Previsão: ${esc(manutDado.previsao)}` : ''}</small></span>`;
+    const visto = ls.get('flow_manut_visto'); if (visto !== String(manutDado.desde)) { ls.set('flow_manut_visto', String(manutDado.desde));
+      const m = document.createElement('div'); m.className = 'folha-f'; m.innerHTML = `<div class="folha-c manut-c"><div class="manut-ic">🛠️</div><h2>${esc(manutDado.titulo)}</h2><p>${esc(manutDado.texto)}</p>${manutDado.previsao ? `<p><b>Previsão: ${esc(manutDado.previsao)}</b></p>` : ''}<p class="sub">Não precisa reinstalar nem mudar nada. Assim que voltar, avisamos aqui.</p><button class="bt" type="button">Entendi</button></div>`;
+      document.body.appendChild(m); m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('button')) m.remove(); }); }
+  }
+  { const _rot = rotear; window.addEventListener('hashchange', () => manutencao().catch(() => {})); setTimeout(() => manutencao().catch(() => {}), 800); setInterval(() => { if (!document.hidden) manutencao().catch(() => {}); }, 120000); }
   async function prepararAvisos() { const c = $('#avisos-cel'); if (!c) return; if (await avisosLigados()) { c.remove(); return; } $('#ac-lig').onclick = async (e) => { e.currentTarget.disabled = true; try { if (await ligarAvisos()) c.remove(); } catch (x) { toast(x.message); } const b = $('#ac-lig'); if (b) b.disabled = false; }; }
 
   // ---------------- 📲 instalar o app pelo site (sem APK): Android 1 toque, iPhone passo a passo

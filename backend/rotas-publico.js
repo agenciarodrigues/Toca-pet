@@ -4,14 +4,15 @@ module.exports = function (c) {
   const { app, db, h, erro, txt, so, cfg, buscarCep, bairroAtendido, Precos, telefoneBR, emailOk } = c;
 
   app.get('/api/publico/site', h(async (req, res) => {
-    const [site, planos, geral, pix] = await Promise.all([cfg('site'), cfg('planos'), cfg('geral'), cfg('pix')]);
+    const [site, planos, geral, pix, pgto] = await Promise.all([cfg('site'), cfg('planos'), cfg('geral'), cfg('pix'), cfg('pagamento')]);
     const bairros = await db.all('SELECT nome, zona FROM bairros WHERE ativo ORDER BY zona, nome');
     const equipe = await db.all("SELECT id, split_part(nome, ' ', 1) AS nome, slug, especialidade, foto, bio, bio_caes, bio_gatos, frase, cor, COALESCE((pagina->>'publicada')::boolean, TRUE) AS tem_pagina FROM equipe WHERE ativo AND nome <> 'Administrador' AND COALESCE(origem, '') <> 'rodrigues' ORDER BY CASE papel WHEN 'dono' THEN 0 ELSE 1 END, id");
     const depoimentos = await db.all(`SELECT a.nota, a.texto, split_part(c.nome, ' ', 1) AS nome,
         (SELECT string_agg(p.nome, ' e ') FROM pets p WHERE p.cliente_id=c.id AND p.ativo) AS pets
       FROM avaliacoes a JOIN clientes c ON c.id=a.cliente_id WHERE a.publicar AND a.texto IS NOT NULL ORDER BY a.id DESC LIMIT 12`);
     res.setHeader('Cache-Control', 'no-store');
-    res.json({
+    const SN = (pgto || {}).sinal || {}; const regraPg = SN.ativo ? { entrada_pct: Math.round(Number(SN.pct) || 75), restante: SN.restante || 'fim', a_partir_dias: Number(SN.a_partir_dias) || 1 } : null;   // (v5.8.22)
+    res.json({ regra_pagamento: regraPg,
       site, planos: { ...planos, planos: (planos.planos || []).filter((p) => p.ativo !== false) },
       bairros, equipe: equipe.map((e) => ({ ...e, foto: e.foto || null })), depoimentos,
       geral: { manutencao: !!geral.manutencao, mensagem_manutencao: geral.mensagem_manutencao, aceitando_clientes: geral.aceitando_clientes !== false,

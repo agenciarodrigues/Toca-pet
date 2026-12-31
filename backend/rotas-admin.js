@@ -623,6 +623,7 @@ module.exports = function (c) {
         K.grupos = (K.grupos || []).filter((g) => Number(g.pets) >= 1).map((g) => ({ ...g, pets: Math.round(Number(g.pets)), nome: txt(g.nome, 40) || ('Plano ' + g.pets), profissionais: Number(g.profissionais) >= 2 ? 2 : 1, texto: txt(g.texto, 140) })); if (!K.grupos.length) throw erro(400, 'Deixe pelo menos um plano por quantidade de pets.');
         K.max_pets = Math.max(1, Math.min(10, Math.round(Number(K.max_pets) || 5)));
         K.horarios_seguidos = K.horarios_seguidos !== false;   // (v5.6)
+        { const AN = K.adicional_noturno || {}; K.adicional_noturno = { ativo: AN.ativo !== false, valor: num(AN.valor ?? 10, 'adicional noturno', 1000), desde: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(AN.desde || '')) ? AN.desde : '18:00' }; }   // (v5.8.24) 🌙
         const VD = K.visitas_dia || {}; const mx = Math.max(1, Math.min(6, Math.round(Number(VD.max) || 3))); K.visitas_dia = { min: Math.max(1, Math.min(mx, Math.round(Number(VD.min) || 2))), max: mx, padrao: Math.max(1, Math.min(6, Math.round(Number(VD.padrao) || 2))), texto: txt(VD.texto, 400) }; }
       if (v.passeio_hora) { const S = v.passeio_hora; S.valor_hora = num(S.valor_hora, 'hora do passeio'); S.valor_hora_festivo = num(S.valor_hora_festivo ?? S.valor_hora, 'hora festiva do passeio'); S.valor_meia = num(S.valor_meia ?? 50, 'saída de 30 min'); S.valor_meia_festivo = num(S.valor_meia_festivo ?? S.valor_meia, 'saída de 30 min festiva');
         S.horas = [...new Set((S.horas || []).map(Number).filter((x) => x >= 0.5 && x <= 6))]; if (S.ativo && !S.horas.length) throw erro(400, 'Passeio: deixe pelo menos uma duração.');
@@ -641,7 +642,7 @@ module.exports = function (c) {
       const pct = Math.round(Number(SN.pct)); if (SN.ativo && !(pct >= 10 && pct <= 90)) throw erro(400, 'Entrada: escolha de 10% a 90%.');
       if (!F.pix && !F.ted) throw erro(400, 'Deixe pelo menos uma forma de pagamento (Pix ou TED).');
       v = { texto: txt(v.texto, 200), formas: { pix: !!F.pix, ted: !!F.ted }, ted,
-        sinal: { ativo: !!SN.ativo, a_partir_dias: Math.max(2, Math.min(60, Math.round(Number(SN.a_partir_dias) || 5))), pct: SN.ativo ? pct : (pct >= 10 && pct <= 90 ? pct : 50), restante: ['inicio', 'meio', 'fim'].includes(SN.restante) ? SN.restante : 'meio' },
+        sinal: { ativo: !!SN.ativo, a_partir_dias: Math.max(1, Math.min(60, Math.round(Number(SN.a_partir_dias) || 1))), pct: SN.ativo ? pct : (pct >= 10 && pct <= 90 ? pct : 50), restante: ['inicio', 'meio', 'fim'].includes(SN.restante) ? SN.restante : 'meio' },
         recibo: { emissor: txt(R.emissor, 80), documento: txt(R.documento, 20), endereco: txt(R.endereco, 120), cidade: txt(R.cidade, 60) || 'São Paulo', assinatura: txt(R.assinatura, 60), mensagem: txt(R.mensagem, 120) } };
     }
     if (k === 'escala') {

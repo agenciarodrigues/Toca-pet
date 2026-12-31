@@ -105,12 +105,12 @@
     const box = document.createElement('div'); box.id = 'ponto-box'; box.innerHTML = cartao(d);
     const ref = el.querySelector('.saudacao'); if (ref) ref.after(box); else el.prepend(box);
     P.agendarAlertasPonto(d).then((r) => { const a = box.querySelector('#pc-alerta'); if (a && r && r.ok) a.textContent = r.onde === 'celular' ? `🔔 ${r.agendados} alerta${r.agendados === 1 ? '' : 's'} de ponto agendado${r.agendados === 1 ? '' : 's'} no celular (próximos 7 dias).` : '🔔 Os alertas tocam enquanto o painel estiver aberto.'; else if (a && r && r.motivo === 'sem permissão') a.textContent = '🔕 Libere as notificações do Pet Admin nas configurações do celular para receber os alertas.'; });
-    const redesenhar = async () => { if (!el.isConnected) return; try { const n = await P.api('GET', '/admin/ponto/hoje' + (P.perfilId() ? '?perfil=' + P.perfilId() : '')); box.innerHTML = cartao(n); P.agendarAlertasPonto(n); } catch (e) { /* tenta de novo depois */ } };
+    const redesenhar = async () => { if (!el.isConnected) return; try { const n = await P.api('GET', '/admin/ponto/hoje' + (P.perfilId() ? '?perfil=' + P.perfilId() : '')); box.innerHTML = cartao(n); if (P.marcarSemEntrada) P.marcarSemEntrada(box); P.agendarAlertasPonto(n); } catch (e) { /* tenta de novo depois */ } };
     const tm = setInterval(redesenhar, 30000); const antes = P.limparTela; P.limparTela = () => { clearInterval(tm); if (antes) antes(); };
     box.addEventListener('click', async (ev) => {
       const b = ev.target.closest('button'); if (!b) return;
       if (b.dataset.entrada) { b.disabled = true; try { const r = await P.pontoEntrada(b.dataset.entrada); P.toast(`Ponto de entrada ${r.hora} 🟢 O cliente foi avisado.`); } catch (e) { P.toast(e.message); } redesenhar(); }
-      if (b.dataset.saida) { b.disabled = true; const ok = await baterSaida(Number(b.dataset.saida)); await redesenhar(); if (ok) { const v = d.hoje.find((x) => x.id === Number(b.dataset.saida)); if (v && (await P.confirmar('Quer mandar as fotos e vídeos desta visita no Diário agora?', '📸 Abrir o Diário'))) (P.abrirVisita ? P.abrirVisita(v.id) : (location.hash = '#/diario/' + v.cliente_id)); } }
+      if (b.dataset.saida) { b.disabled = true; const ok = await P.baterSaidaPonto(Number(b.dataset.saida)); await redesenhar(); if (ok) { const v = d.hoje.find((x) => x.id === Number(b.dataset.saida)); if (v && (await P.confirmar('Quer mandar as fotos e vídeos desta visita no Diário agora?', '📸 Abrir o Diário'))) (P.abrirVisita ? P.abrirVisita(v.id) : (location.hash = '#/diario/' + v.cliente_id)); } }
       if (b.dataset.pv && P.abrirVisita) P.abrirVisita(Number(b.dataset.pv), redesenhar);
     });
   };
@@ -159,11 +159,11 @@
       el.querySelector('#servico-f').onchange = async (ev) => { const ok = await P.ligarServico(ev.target.checked); if (!ok) ev.target.checked = !ev.target.checked; };
       const box = el.querySelector('#ponto-box');
       P.agendarAlertasPonto(d).then((r) => { const a = box.querySelector('#pc-alerta'); if (a && r && r.ok) a.textContent = r.onde === 'celular' ? `🔔 ${r.agendados} alerta${r.agendados === 1 ? '' : 's'} de ponto agendado${r.agendados === 1 ? '' : 's'} no celular.` : '🔔 Os alertas tocam enquanto o app estiver aberto.'; });
-      const redesenhar = async () => { if (!el.isConnected) return; try { const n = await P.api('GET', '/admin/ponto/hoje'); box.innerHTML = cartao(n); if (P.cuidarJanela) P.cuidarJanela(n, el); } catch (e) { /* depois */ } };
+      const redesenhar = async () => { if (!el.isConnected) return; try { const n = await P.api('GET', '/admin/ponto/hoje'); box.innerHTML = cartao(n); if (P.marcarSemEntrada) P.marcarSemEntrada(box); if (P.cuidarJanela) P.cuidarJanela(n, el); } catch (e) { /* depois */ } };
       const tm = setInterval(redesenhar, 30000); P.limparTela = () => clearInterval(tm);
       box.addEventListener('click', async (ev) => { const b = ev.target.closest('button'); if (!b) return;
         if (b.dataset.entrada) { b.disabled = true; try { const r = await P.pontoEntrada(b.dataset.entrada); P.toast(`Ponto de entrada ${r.hora} 🟢`); } catch (e) { P.toast(e.message); } redesenhar(); }
-        if (b.dataset.saida) { b.disabled = true; const ok = await baterSaida(Number(b.dataset.saida)); await redesenhar(); if (ok) { const v = d.hoje.find((x) => x.id === Number(b.dataset.saida)); if (v && (await P.confirmar('Mandar as fotos e vídeos desta visita no Diário agora?', '📸 Abrir o Diário'))) (P.abrirVisita ? P.abrirVisita(v.id) : (location.hash = '#/diario/' + v.cliente_id)); } }
+        if (b.dataset.saida) { b.disabled = true; const ok = await P.baterSaidaPonto(Number(b.dataset.saida)); await redesenhar(); if (ok) { const v = d.hoje.find((x) => x.id === Number(b.dataset.saida)); if (v && (await P.confirmar('Mandar as fotos e vídeos desta visita no Diário agora?', '📸 Abrir o Diário'))) (P.abrirVisita ? P.abrirVisita(v.id) : (location.hash = '#/diario/' + v.cliente_id)); } }
         if (b.dataset.pv && P.abrirVisita) P.abrirVisita(Number(b.dataset.pv), redesenhar); });
     };
     P.telas.config = async (el) => {

@@ -200,6 +200,17 @@ async function atualizarV55() {
       K.valor_dia_festivo = { cao: Math.max(Number(F.cao) || 0, 120), gato: Math.max(Number(F.gato) || 0, 110) }; await salvarCfg('planos', pl.valor); }
     feitas.v55_precos = new Date().toISOString();
   }
+  // (v5.8.24) valores que o TuTu passou (31/12/2026): diária normal gato R$ 80, cão R$ 90; data festiva + R$ 20; horários livres (seguidos ou separados,
+  // com aviso para escolher perto um do outro) e 🌙 adicional noturno de R$ 10 por dia. Uma vez só: depois, vale o que ele mudar em Preços.
+  if (!feitas.v5824_precos) {
+    const pl = await db.get("SELECT valor FROM config WHERE chave='planos'");
+    if (pl && pl.valor && pl.valor.casa) { const K = Precos.casaNova(pl.valor.casa);
+      K.valor_dia = { cao: 90, gato: 80 }; K.valor_dia_festivo = { cao: 110, gato: 100 }; K.horarios_seguidos = false;
+      K.adicional_noturno = { ...Precos.PADRAO.casa.adicional_noturno, ...(K.adicional_noturno || {}) };
+      if (K.visitas_dia && (!K.visitas_dia.texto || K.visitas_dia.texto === Precos.TEXTO_VISITAS_V56)) K.visitas_dia.texto = Precos.TEXTO_VISITAS;
+      await salvarCfg('planos', pl.valor); }
+    feitas.v5824_precos = new Date().toISOString();
+  }
   // (v5.5) textos de fábrica sem tanto "a gente": troca só o que ainda está igual ao texto de fábrica antigo (o que você editou fica)
   try {
     const ANT = require('./textos-antigos-v54.json');
@@ -319,7 +330,7 @@ async function cfg(chave) {
   const r = await db.get('SELECT valor FROM config WHERE chave=?', [chave]);
   const PAGAMENTO_PADRAO = { texto: 'Pagamento antecipado, só por Pix ou transferência (TED).', formas: { pix: true, ted: false },
   ted: { banco: '', agencia: '', conta: '', tipo: 'Conta corrente', titular: '', documento: '' },
-  sinal: { ativo: true, a_partir_dias: 5, pct: 50, restante: 'meio' },
+  sinal: { ativo: true, a_partir_dias: 1, pct: 75, restante: 'fim' },   // (v5.8.22) 75% de entrada no pedido e o restante até o fim do último horário
   recibo: { emissor: '', documento: '', endereco: '', cidade: 'São Paulo', assinatura: '', mensagem: 'Obrigado pela confiança no cuidado do seu pet!' } };
 const padrao = { pagamento: PAGAMENTO_PADRAO, escala: require('./escala').PADRAO, site: Padrao.SITE, geral: Padrao.GERAL, pix: Padrao.PIX, planos: Precos.PADRAO, loja: Padrao.LOJA, fidelidade: Padrao.FIDELIDADE, tarefas: Padrao.TAREFAS, distribuicao: { caes: null, gatos: null, misto: null, dupla: [] } }[chave] || {};
   if (chave === 'planos' && r && r.valor && r.valor.casa) Precos.casaNova(r.valor.casa);   // (v5.3) preço por hora salvo → diária
@@ -398,13 +409,17 @@ async function limiteFreela(req) {
   if ((x = /^\/api\/admin\/ponto\/(\d+)\/(entrada|saida)$/.exec(u))) return (await minha(x[1])) ? null : nao();
   if (u === '/api/admin/visitas' && m === 'GET') { req.query.cuidador = String(id); return null; }
   if (/^\/api\/admin\/contratos\/\d+\/agenda$/.test(u) && m === 'GET') return null;
-  if (u === '/api/admin/equipe/mes' && m === 'GET' && ePerfil) return null;
+  if (u === '/api/admin/equipe/mes' && m === 'GET') return null;   // (v5.8.22) TuTu, CARINA e freelancer: só o próprio mês
   // (v5.8.21) 🗓️ minha disponibilidade: TuTu e CARINA fecham e abrem os PRÓPRIOS dias e horários (folga, compromisso)
   if (ePerfil && /^\/api\/admin\/escala\/(dia|mes)$/.test(u) && m === 'GET') { req.query.perfil = String(id); return null; }
   if (ePerfil && /^\/api\/admin\/escala\/(fechar|abrir)$/.test(u) && m === 'POST') { req.body = req.body || {}; req.body.perfil = String(id);
     if (req.body.bloqueio_id) { const bl = await db.get('SELECT cuidador_id FROM escala_bloqueios WHERE id=?', [Number(req.body.bloqueio_id)]); if (!bl || Number(bl.cuidador_id) !== id) return nao(); }
     return null; }   // (v5.8.21) 👥 o meu mês (só as minhas escalas)   // (v5.8.20) 📅 agenda completa (a rota mostra só os horários dele)
-  if (u === '/api/admin/escala/feitas' && m === 'GET') { req.query.quem = String(id); return null; }   // (v5.8.18) 📚 Escalas feitas: só as dele
+  if (u === '/api/admin/escala/feitas' && m === 'GET') { req.query.quem = String(id); return null; }
+  if ((x = /^\/api\/admin\/visitas\/(\d+)\/cobranca$/.exec(u)) && m === 'GET') return (await minha(x[1])) ? null : nao();
+  if (u === '/api/admin/roteiro' && m === 'GET') return null;   // (v5.8.22) 🗺️ o roteiro mostra só os horários dele
+  if ((x = /^\/api\/admin\/visitas\/(\d+)\/(a-caminho|lembrar-pagamento)$/.exec(u)) && m === 'POST') return (await minha(x[1])) ? null : nao();   // (v5.8.22) 🚗 💳
+  if (ePerfil && (x = /^\/api\/admin\/equipe\/(\d+)\/semana$/.exec(u)) && Number(x[1]) === id && (m === 'GET' || m === 'PUT')) return null;   // (v5.8.22) 🗓️ a minha semana fixa   // (v5.8.22) 💳 o cliente ainda deve o restante?   // (v5.8.18) 📚 Escalas feitas: só as dele
   if ((x = /^\/api\/admin\/escala\/visitas\/(\d+)\/ponto$/.exec(u)) && m === 'PUT' && ePerfil) return (await minha(x[1])) ? null : nao();   // (v5.8.20) ⏱️ TuTu e CARINA corrigem o próprio ponto
   if ((x = /^\/api\/admin\/escala\/visitas\/(\d+)\/dispensar$/.exec(u)) && m === 'POST') return (await minha(x[1])) ? null : nao();   // (v5.8.18) 🙅 cliente dispensou
   if ((x = /^\/api\/admin\/visitas\/(\d+)(\/checkin|\/checkout|\/rotina|\/rotina\/item|\/rotina\/[0-9a-f]{8})?$/.exec(u)) && ['GET', 'POST', 'DELETE'].includes(m)) return (await minha(x[1])) ? null : nao();
@@ -522,10 +537,13 @@ async function criarCiclo(t, contrato, inicio) {
     const PG = (await cfg('pagamento')) || {}; const SN = PG.sinal || {}; const total = Number(contrato.valor_total);
     const ds = [...new Set(ag.map((a) => a.data))].sort(); const hojeSP = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
     const pct = Math.round(Number(SN.pct) || 0);
-    if (SN.ativo && ds.length >= Math.max(2, Number(SN.a_partir_dias) || 5) && pct >= 10 && pct <= 90 && total > 0) {
+    if (SN.ativo && ds.length >= Math.max(1, Number(SN.a_partir_dias) || 1) && pct >= 10 && pct <= 90 && total > 0) {   // (v5.8.22) vale até para 1 dia
       const ent = Math.round(total * pct) / 100; const resto = Math.round((total - ent) * 100) / 100;
       const vRest = SN.restante === 'inicio' ? ds[0] : SN.restante === 'fim' ? ds[ds.length - 1] : ds[Math.floor((ds.length - 1) / 2)];
-      const p1 = await t.get("INSERT INTO pagamentos (cliente_id, contrato_id, descricao, valor, vencimento, parcela) VALUES (?,?,?,?,?,'entrada') RETURNING id", [contrato.cliente_id, contrato.id, `Entrada ${pct}% · ${desc}`, ent, hojeSP]);
+      // (v5.8.23) a entrada vence no prazo de 12h antes do 1º horário (não no dia do pedido)
+      const a0 = ag.slice().sort((x, y) => (x.data + x.hora).localeCompare(y.data + y.hora))[0] || {}; const h0 = Number(String(a0.hora || '12:00').slice(0, 2));
+      let vEnt = a0.data ? (h0 >= 12 ? a0.data : new Date(new Date(a0.data + 'T12:00:00Z').getTime() - 864e5).toISOString().slice(0, 10)) : hojeSP; if (vEnt < hojeSP) vEnt = hojeSP;
+      const p1 = await t.get("INSERT INTO pagamentos (cliente_id, contrato_id, descricao, valor, vencimento, parcela) VALUES (?,?,?,?,?,'entrada') RETURNING id", [contrato.cliente_id, contrato.id, `Entrada ${pct}% · ${desc}`, ent, vEnt]);
       const p2 = await t.get("INSERT INTO pagamentos (cliente_id, contrato_id, descricao, valor, vencimento, parcela) VALUES (?,?,?,?,?,'restante') RETURNING id", [contrato.cliente_id, contrato.id, `Restante ${100 - pct}% · ${desc}`, resto, vRest < hojeSP ? hojeSP : vRest]);
       await t.run('UPDATE pagamentos SET txid=? WHERE id=?', ['PET' + p1.id, p1.id]); await t.run('UPDATE pagamentos SET txid=? WHERE id=?', ['PET' + p2.id, p2.id]);
       return { calc: det0, pagamento_id: p1.id, restante_id: p2.id, entrada: ent, restante: resto, restante_vence: vRest < hojeSP ? hojeSP : vRest };
@@ -599,11 +617,14 @@ require('./v49')(ctx);   // (v4.9) perfis estilo Netflix e a página de cada pes
 require('./v51')(ctx);   // (v5.1) 💬 conversas reais com tutores no site
 require('./v52')(ctx);   // (v5.2) 📣 captação: busca de parceiros no mapa aberto e QR por local
 require('./vitrine')(ctx);   // (v5.7) 🏆 pet shops parceiros no site (páginas estilo capa de revista)
-require('./flow')({ ...ctx, enviarPush: Ponto.enviarPush });   // (v5.8) 📺 Flow Connection: clientes do IPTV (separado da pet)
+{ const ctxFlow = { ...ctx, enviarPush: Ponto.enviarPush }; require('./flow')(ctxFlow); require('./flow-extra')(ctxFlow); }   // (v5.8) 📺 Flow Connection + (v5.8.22) 🛠️ manutenção, 📲 guias, 🔄 troca de app, 📊 saúde, 💬 recuperar   // (v5.8) 📺 Flow Connection: clientes do IPTV (separado da pet)
 ctx.avisarAdmin = require('./avisos-admin')({ ...ctx, AvisosFim, enviarPush: Ponto.enviarPush }).avisarAdmin;
-require('./financeiro-clientes')(ctx);   // (v5.8.21) 💰 financeiro por cliente, painel geral e equipe no mês
+require('./financeiro-clientes')(ctx);
+{ const Cob = require('./cobranca-auto')({ ...ctx, Ponto }); ctx.situacaoEntrada = Cob.situacaoEntrada; ctx.prazoEntrada = Cob.prazoEntrada; }
+require('./operacao')({ ...ctx, Escala });   // (v5.8.22) 🗺️ roteiro, 🚗 a caminho, 🗓️ semana fixa, 🔁 renovação, 📊 fechamento e 💾 cópia   // (v5.8.22) 💳 75% + restante até o fim do último horário, lembretes automáticos   // (v5.8.21) 💰 financeiro por cliente, painel geral e equipe no mês
 require('./cuidado-manual')({ ...ctx, enviarPush: Ponto.enviarPush });   // (v5.8.16) 🗓️ montar o cuidado pelo perfil do cliente   // (v5.8.2) 🔔 avisos no celular do administrador (ntfy)
 async function lembrarRestantes() {
+  return;   // (v5.8.22) substituído pela cobrança no automático (cobranca-auto.js), que avisa na hora certa e não repete
   const hojeSP = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   const l = await db.all("SELECT id, cliente_id, valor, vencimento::text AS venc FROM pagamentos WHERE parcela='restante' AND status='pendente' AND lembrado_em IS NULL AND vencimento <= (?::date + 1)", [hojeSP]);
   for (const p of l) { await avisar(...[p.cliente_id, 'Restante do pagamento 💳', `O restante de R$ ${Number(p.valor).toFixed(2).replace('.', ',')} vence em ${p.venc.split('-').reverse().join('/')}. Pague pelo Pix ou TED.`, '#/area/pagar/' + p.id]);

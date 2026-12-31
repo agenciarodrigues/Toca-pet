@@ -6,6 +6,7 @@
 const webpush = require('web-push');
 
 module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCli, cifrar, decifrar, auditar }) {
+  const ganchos = { entrada: [], saida: [], antesEntrada: [] };   // (v5.8.22) quem quiser saber da chegada e da saída (cobrança do restante)
   // ------------------------------------------------ push
   let chaves = null;
   async function vapid() {
@@ -46,7 +47,7 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
   // ------------------------------------------------ ponto
   const LEG = { manha: ['08:00', 60], tarde: ['13:00', 60], noite: ['18:00', 60] };
   const mins = (h) => { const m = /^(\d\d):(\d\d)$/.exec(h || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
-  const hh = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const hh = (m) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   const agoraSP = () => { const d = new Date(Date.now() - 3 * 3600e3); return { data: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes(), hora: d.toISOString().slice(11, 16) }; };
   const horaSP = (t) => new Date(new Date(t).getTime() - 3 * 3600e3).toISOString().slice(11, 16);
   // (v5.8.7) ⏱️ o tempo conta a partir da CHEGADA: chegou atrasado (trânsito, ônibus, outro cliente)? o cliente ganha o horário completo.
@@ -88,7 +89,13 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
     const hoje = (await db.all(SEL + ` WHERE v.data=? AND v.status NOT IN ('cancelada','falta','dispensada')` + doPerfil(pf), [ag.data, ...valsPerfil(pf)])).map(comJanela).sort((a, b) => a.ini - b.ini);
     const prox = (await db.all(`SELECT v.id, v.data::text AS data, v.horario, v.duracao_min, v.status, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id
       WHERE v.data BETWEEN ?::date AND ?::date + 90 AND v.status IN ('agendada','em_andamento')` + doPerfil(pf) + ' ORDER BY v.data, v.horario LIMIT 400', [ag.data, ag.data, ...valsPerfil(pf)])).map(comJanela);   // (v5.8.21) a escala inteira (90 dias), não só 7
-    res.json({ agora: ag, conf: await conf(), hoje, proximas: prox.map((v) => ({ id: v.id, data: v.data, inicio: v.inicio, termino: v.termino, cliente: v.cliente, status: v.status })) });
+    // (v5.8.23) ⏳ horários de cuidados sem a entrada paga (a equipe não vai até pagar ou o Administrador liberar)
+    const ids = [...hoje.map((v) => v.id), ...prox.map((v) => v.id)]; const semE = new Set();
+    if (ids.length) (await db.all(`SELECT v.id FROM visitas v JOIN contratos k ON k.id=v.contrato_id WHERE v.id = ANY(?::int[]) AND k.status='aguardando_pagamento' AND NOT COALESCE(k.liberado_sem_entrada, FALSE)
+        AND EXISTS (SELECT 1 FROM pagamentos g3 WHERE g3.contrato_id=k.id AND g3.status <> 'cancelado')
+        AND NOT EXISTS (SELECT 1 FROM pagamentos g WHERE g.contrato_id=k.id AND g.status IN ('pago','em_analise') AND (g.parcela='entrada' OR NOT EXISTS (SELECT 1 FROM pagamentos g2 WHERE g2.contrato_id=k.id AND g2.parcela='entrada' AND g2.status <> 'cancelado')))`, [ids]).catch(() => [])).forEach((x) => semE.add(x.id));
+    hoje.forEach((v) => { v.sem_entrada = semE.has(v.id); });
+    res.json({ agora: ag, conf: await conf(), hoje, proximas: prox.map((v) => ({ id: v.id, data: v.data, inicio: v.inicio, termino: v.termino, cliente: v.cliente, status: v.status, sem_entrada: semE.has(v.id) })) });
   }));
   app.post('/api/admin/ponto/:id/entrada', auth, h(async (req, res) => {
     const v = await visita(req.params.id); const C = await conf(); const ag = agoraSP();
@@ -96,6 +103,7 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
     if (v.checkin_em) return res.json({ ok: true, ja: true, hora: horaSP(v.checkin_em) });
     if (v.data !== ag.data) throw erro(400, `Esta visita é do dia ${v.data.split('-').reverse().join('/')}. O ponto só pode ser batido no dia.`);
     if (ag.min < v.ini - Number(C.antes_min)) throw erro(400, `Ainda não é o horário: a visita começa às ${v.inicio}. Dá para bater o ponto a partir das ${hh(Math.max(0, v.ini - Number(C.antes_min)))}.`);
+    for (const f of ganchos.antesEntrada) { const m = await f(v, req); if (m) throw erro(400, m); }   // (v5.8.23) ⏳ sem a entrada de 75% a equipe não vai
     const b0 = req.body || {}; const dEnt = distM(v, Number(b0.lat), Number(b0.lng));
     await db.run("UPDATE visitas SET status='em_andamento', checkin_em=NOW(), checkin_lat=?, checkin_lng=?, checkin_dist_m=?, cuidador_id=COALESCE(cuidador_id, ?) WHERE id=?", [okNum(b0.lat) ? Number(b0.lat) : null, okNum(b0.lng) ? Number(b0.lng) : null, dEnt, req.usuario.id, v.id]);
     const eu = await db.get('SELECT nome FROM equipe WHERE id=?', [req.usuario.id]); const nome = String((eu || {}).nome || 'A cuidadora').split(' ')[0];
@@ -103,6 +111,7 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
     const atr = Math.max(0, ag.min - v.ini);
     await avisar(v.cliente_id, `🟢 ${nome} chegou`, `Ponto de entrada às ${ag.hora}. Fica até as ${v.termino}${atr >= 5 ? ` (o tempo conta a partir da chegada: você tem o horário completo)` : ''}.`, '#/area');
     await auditar(req, 'Ponto de entrada', `Visita #${v.id} · ${ag.hora}${ondeTxt(dEnt)}`); res.json({ ok: true, hora: ag.hora, termino: v.termino, dist_m: dEnt });
+    for (const f of ganchos.entrada) Promise.resolve().then(() => f(v)).catch((e) => console.warn('[ponto] gancho entrada', e.message));
   }));
   app.post('/api/admin/ponto/:id/saida', auth, h(async (req, res) => {
     const v = await visita(req.params.id); const C = await conf(); const ag = agoraSP(); const b = req.body || {};
@@ -119,6 +128,7 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
     const eu = await db.get('SELECT nome FROM equipe WHERE id=?', [req.usuario.id]); const nome = String((eu || {}).nome || 'A cuidadora').split(' ')[0];
     await avisar(v.cliente_id, `🔴 ${nome} saiu`, `Ponto de saída às ${ag.hora}. Ficou ${dur >= 60 ? Math.floor(dur / 60) + 'h' + (dur % 60 ? String(dur % 60).padStart(2, '0') : '') : dur + ' min'} com o seu pet.${rot.length ? ` Rotina: ${rot.filter((x) => x.ok).length} de ${rot.length} feitos.` : ''}`, '#/area/relatorios');
     await auditar(req, 'Ponto de saída', `Visita #${v.id} · ${ag.hora}${ondeTxt(dSai)}${obs ? ' · ' + obs : ''}`); res.json({ ok: true, hora: ag.hora, minutos: dur, dist_m: dSai });
+    for (const f of ganchos.saida) Promise.resolve().then(() => f(v)).catch((e) => console.warn('[ponto] gancho saída', e.message));
   }));
   app.get('/api/admin/ponto/folha', auth, h(async (req, res) => {
     const mes = /^\d{4}-\d{2}$/.test(req.query.mes || '') ? req.query.mes : agoraSP().data.slice(0, 7); const pf = req.query.perfil;
@@ -136,5 +146,5 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
       localizacao_antes_min: 'localizacao_antes_min' in b ? Math.max(120, Math.min(360, Math.round(Number(b.localizacao_antes_min) || 120))) : atual.localizacao_antes_min };
     await salvarCfg('ponto', v); res.json(v);
   }));
-  return { avisar, enviarPush, vapid, janelasHoje };
+  return { avisar, enviarPush, vapid, janelasHoje, ganchos };
 };

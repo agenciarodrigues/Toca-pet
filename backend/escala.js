@@ -48,6 +48,7 @@ function viagem(E, o, d) {
 module.exports = function ({ db, cfg }) {
   async function conf() { const E = Object.assign({}, PADRAO, (await cfg('escala')) || {}); E.dias = Object.assign({}, PADRAO.dias, E.dias || {}); return E; }
   // tudo que ocupa alguém entre duas datas: { id: { data: [[ini, fim, rotulo]] } }  (null = vale para todos)
+  const somaD = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
   async function ocupacao(de, ate, ignorarContrato) {
     const occ = {}; const por = (id, data, a, b, rot, extra) => { const k = id == null ? 'todos' : String(id); ((occ[k] = occ[k] || {})[data] = occ[k][data] || []).push(Object.assign({ ini: a, fim: b, rotulo: rot }, extra || {})); };
     const vis = await db.all(`SELECT v.id, v.data::text AS data, v.horario, v.duracao_min, v.cuidador_id, v.cuidador2_id, v.contrato_id, c.nome AS cliente, c.id AS cliente_id, c.lat, c.lng, c.bairro FROM visitas v JOIN clientes c ON c.id=v.cliente_id
@@ -70,6 +71,12 @@ module.exports = function ({ db, cfg }) {
     }
     const bl = await db.all('SELECT id, cuidador_id, data::text AS data, de, ate, motivo FROM escala_bloqueios WHERE data BETWEEN ? AND ?', [de, ate]);
     for (const x of bl) por(x.cuidador_id, x.data, x.de ? min(x.de) : 0, x.ate ? min(x.ate) : 1440, 'fechado', { bloqueio_id: x.id, motivo: x.motivo, dia_todo: !x.de });
+    // (v5.8.22) 🗓️ semana fixa de cada um: fora dos dias/horários da pessoa, ela está "fechada" (o site oferece o outro, se estiver livre)
+    const sem = await db.all("SELECT id, semana FROM equipe WHERE ativo AND semana IS NOT NULL").catch(() => []);
+    if (sem.length) { for (let d = de; d <= ate; d = somaD(d, 1)) { const dow = new Date(d + 'T12:00:00Z').getUTCDay();
+      for (const e of sem) { const x = (e.semana || {})[dow] || (e.semana || {})[String(dow)]; if (!x) continue;
+        if (!x.ativo) { por(e.id, d, 0, 1440, 'fechado', { motivo: 'fora da semana fixa', dia_todo: true, semana: true }); continue; }
+        const a1 = min(x.de), z1 = min(x.ate === '24:00' ? '23:59' : x.ate); if (a1 != null && a1 > 0) por(e.id, d, 0, a1, 'fechado', { motivo: 'fora da semana fixa', semana: true }); if (z1 != null && z1 < 1439) por(e.id, d, x.ate === '24:00' ? 1440 : z1, 1440, 'fechado', { motivo: 'fora da semana fixa', semana: true }); } } }
     return occ;
   }
   // por que [a, b) não serve para essas pessoas nesse dia? null = serve

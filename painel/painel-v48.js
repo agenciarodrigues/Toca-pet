@@ -33,7 +33,8 @@
     if (!M.some((m) => m.k === 'visitas')) M.splice(1, 0, { k: 'visitas', n: 'Visitas', i: 'visita', cor: '#FFE3CC' });
     if (!M.some((m) => m.k === 'galeria') && M.some((m) => m.k === 'site')) M.splice(M.findIndex((m) => m.k === 'site') + 1, 0, { k: 'galeria', n: 'Galeria do site', i: 'galeria', cor: '#FFDCE2' });
     if (!M.some((m) => m.k === 'termos') && M.some((m) => m.k === 'clientes') && !(P.eu && (P.eu.papel === 'freelancer' || P.eu.perfil_restrito))) M.push({ k: 'termos', n: 'Termo de uso', i: 'termo', cor: '#E6DDFF' });
-    const base = BASE.filter((k) => M.some((m) => m.k === k));
+    const trabalha = !!(P.eu && (P.eu.papel === 'freelancer' || P.eu.perfil_restrito));   // (v5.8.22) TuTu, CARINA e freelancer: o Roteiro do dia fica na barra
+    const base = (trabalha ? ['inicio', 'roteiro', 'visitas', 'agenda'] : BASE).filter((k) => M.some((m) => m.k === k));
     for (const m of M) m.base = base.includes(m.k);
     { const d = M.find((m) => m.k === 'diario'); if (d && M.filter((m) => m.base).length < 5) d.base = true; }   // freelancer e perfil: o Diário fica na barra
     // a barra de baixo segue a ordem: Início, Visitas, Pedidos, Agenda, Clientes (e o Diário no fim)

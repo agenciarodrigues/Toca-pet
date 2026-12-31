@@ -234,6 +234,14 @@ ALTER TABLE equipe ADD COLUMN IF NOT EXISTS foto_origem TEXT;
 ALTER TABLE clientes ADD COLUMN IF NOT EXISTS wifi_rede TEXT;
 ALTER TABLE clientes ADD COLUMN IF NOT EXISTS wifi_senha TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS equipe_slug ON equipe (slug) WHERE slug IS NOT NULL;
+-- v5.8.22: lembretes automáticos de cobrança, semana fixa de cada um, "estou a caminho", renovação e recuperar clientes do Flow
+ALTER TABLE pagamentos ADD COLUMN IF NOT EXISTS lembretes JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE equipe ADD COLUMN IF NOT EXISTS semana JSONB;
+ALTER TABLE visitas ADD COLUMN IF NOT EXISTS a_caminho_em TIMESTAMPTZ;
+ALTER TABLE visitas ADD COLUMN IF NOT EXISTS a_caminho_min INTEGER;
+ALTER TABLE contratos ADD COLUMN IF NOT EXISTS renovar_avisado_em TIMESTAMPTZ;
+-- v5.8.23: sem a entrada de 75% a equipe não vai (o Administrador pode liberar); o horário é solto 12h antes
+ALTER TABLE contratos ADD COLUMN IF NOT EXISTS liberado_sem_entrada BOOLEAN NOT NULL DEFAULT FALSE;
 `;
 
 async function preparar() {

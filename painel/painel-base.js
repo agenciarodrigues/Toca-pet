@@ -73,7 +73,7 @@
   P.DSEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   P.MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   P.HOR = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite' };
-  P.ST_VIS = { agendada: 'Agendada', em_andamento: 'Em andamento', feita: 'Feita', cancelada: 'Cancelada', falta: 'Não aconteceu' };
+  P.ST_VIS = { agendada: 'Agendada', em_andamento: 'Em andamento', feita: 'Feita', cancelada: 'Cancelada', falta: 'Não aconteceu', dispensada: 'Cliente dispensou' };   // (v5.8.24) sem 'undefined'
   P.ST_PAG = { pendente: 'Pendente', em_analise: 'Para conferir', pago: 'Pago', cancelado: 'Cancelado' };
   P.ST_CT = { em_analise: 'Pedido para analisar', recusado: 'Recusado', aguardando_pagamento: 'Aguardando pagamento', ativo: 'Ativo', pausado: 'Pausado', concluido: 'Concluído', cancelado: 'Cancelado' };
   P.horaDe = (h) => P.HOR[h] || h || '';   // (v4) cuidado por hora guarda "09:00"

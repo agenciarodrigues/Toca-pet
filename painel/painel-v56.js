@@ -27,7 +27,8 @@
   function montar(L) {
     const M = P.MENU || []; const por = {}; for (const m of M) por[m.k] = m;
     const usados = new Set(); const pega = (k) => { const m = por[k]; if (!m || usados.has(k)) return null; usados.add(k); return m; };
-    const padraoBarra = () => { const b = ['inicio', 'visitas', 'pedidos', 'agenda', 'clientes'].filter((k) => por[k]); if (b.length < 5 && por.montar && por.financeiro) b.push('financeiro'); else if (b.length < 5 && por.diario) b.push('diario'); return b; };   // (v5.8.17) Administrador: dinheiro na barra, não o diário   // a mesma barra de sempre
+    const trabalha = !!(P.eu && (P.eu.papel === 'freelancer' || P.eu.perfil_restrito));   // (v5.8.22) TuTu, CARINA e freelancer: Roteiro do dia na barra
+    const padraoBarra = () => { const b = (trabalha ? ['inicio', 'roteiro', 'visitas', 'agenda', 'diario'] : ['inicio', 'visitas', 'pedidos', 'agenda', 'clientes']).filter((k) => por[k]); if (b.length < 5 && por.montar && por.financeiro) b.push('financeiro'); else if (b.length < 5 && por.diario) b.push('diario'); return b; };   // (v5.8.17) Administrador: dinheiro na barra, não o diário   // a mesma barra de sempre
     let barra = (L ? L.barra : padraoBarra()).map(pega).filter(Boolean);
     if (por.montar && !barra.includes(por.montar)) { usados.add('montar'); barra.splice(Math.min(1, barra.length), 0, por.montar); if (barra.length > MAX_BARRA) { const fora = barra.pop(); usados.delete(fora.k); } }   // (v5.8.17) Administrador: "Montar escala" sempre na barra de baixo
     if (!barra.length && M.length) barra = [pega(M[0].k)];

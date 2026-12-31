@@ -69,8 +69,9 @@
         <span class="dia-rot">📅 Diária, por pet</span>
         <div class="dia-precos"><div><span aria-hidden="true">🐶</span><b>${brl0(d.cao)}</b><small>por cão, por dia</small></div><div><span aria-hidden="true">🐱</span><b>${brl0(d.gato)}</b><small>por gato, por dia</small></div></div>
         <p class="dia-inclui">Cada diária dá direito a <b>até ${h} horas de cuidado no dia</b> (${h} horários de 1 hora).</p>
-        <ul class="dia-regras"><li><i aria-hidden="true">⭐</i><span><b>Horários seguidos, no mesmo local:</b> ex.: das 9h às ${9 + h}h.</span></li>
-          ${K.horarios_seguidos !== false ? `<li><i aria-hidden="true">💬</i><span><b>Horários separados no mesmo dia?</b> Só combinando com o suporte, conforme a região. Cada horário separado conta como uma diária nova.</span></li>` : `<li><i aria-hidden="true">🌅</i><span><b>Também pode:</b> um de manhã e outro à tarde ou à noite (até as 21h).</span></li>`}
+        <ul class="dia-regras">${K.horarios_seguidos === true ? `<li><i aria-hidden="true">⭐</i><span><b>Horários seguidos, no mesmo local:</b> ex.: das 9h às ${9 + h}h.</span></li>` : `<li><i aria-hidden="true">⏰</i><span><b>Você escolhe o 1º e o 2º horário.</b> O ideal é um perto do outro: um de manhã e outro à tarde (ex.: 9h e 14h). Pelo mesmo valor da diária.</span></li>`}
+          ${(() => { const A = { ativo: true, valor: 10, desde: '18:00', ...(K.adicional_noturno || {}) }; return A.ativo !== false && Number(A.valor) > 0 ? `<li><i aria-hidden="true">🌙</i><span><b>Horário da noite</b> (a partir das ${hTxt0(A.desde)}): + ${brl0(A.valor)} por dia.</span></li>` : ''; })()}
+          ${K.horarios_seguidos === true ? `<li><i aria-hidden="true">💬</i><span><b>Horários separados no mesmo dia?</b> Só combinando com o suporte, conforme a região. Cada horário separado conta como uma diária nova.</span></li>` : ''}
           ${K.saida_cao && K.saida_cao.ativo !== false && K.saida_cao.inclusa !== false ? `<li><i aria-hidden="true">🦮</i><span><b>Cães: saidinha de ${Number(K.saida_cao.minutos) || 30} min inclusa</b> em cada horário de 1 hora (na diária de ${h} horas são ${h} saidinhas).${PS && PS.ativo !== false ? ` Quer um passeio à parte? ${brl0(PS.valor_hora)} por hora, na opção Só passeio.` : ''}</span></li>` : ''}
           ${K.ultima_hora && K.ultima_hora.ativo !== false ? `<li><i aria-hidden="true">⚡</i><span><b>Pedido de última hora</b> (para hoje${Number(K.ultima_hora.dias) >= 1 ? ' ou amanhã' : ''}), se tiver horário livre: diária de 🐶 ${brl0((K.ultima_hora.valor_dia || {}).cao)} e 🐱 ${brl0((K.ultima_hora.valor_dia || {}).gato)} por pet, com ${h} horas por direito. Pedido feito à noite (a partir das ${hTxt0(K.ultima_hora.noite_desde)}) para o mesmo dia: só ${Number(K.ultima_hora.noite_horas) || 1} hora naquele dia.</span></li>` : `<li><i aria-hidden="true">⚡</i><span><b>Só 1 hora ou de última hora?</b> Pode pedir, se tiver horário livre: o valor é o mesmo da diária, sem taxa.</span></li>`}</ul>
       </div>
@@ -526,12 +527,32 @@
     setTimeout(() => { if (!animOk('trilha')) { $$('.cpm', m).forEach((x) => x.classList.add('on')); return; } const ms = $$('.cpm', m); let i = 0; const ch = $('#cp-chat', m);
       const prox = () => { if (!m.isConnected || i >= ms.length) return; ms[i].classList.add('dig'); setTimeout(() => { ms[i].classList.remove('dig'); ms[i].classList.add('on'); i++; setTimeout(prox, 600); }, 600); }; ch.classList.add('tocando'); prox(); }, 350);
   }
+  // (v5.8.22) 💳 faixa de pagamento: entrada para confirmar, restante até o fim do último horário, atrasado ou conferindo
+  function cobrancaFaixa(l) {
+    if (!Array.isArray(l) || !l.length) return '';
+    const ord = { atrasado: 0, hoje: 1, entrada: 2, aberto: 3, conferindo: 4 }; const p = l.slice().sort((a, b) => ord[a.urgencia] - ord[b.urgencia])[0];
+    const tot = l.filter((x) => x.urgencia !== 'conferindo').reduce((s, x) => s + Number(x.valor), 0);
+    const T = { atrasado: ['🔴', 'Pagamento em aberto', `Ficou em aberto ${brl(p.valor)}${p.ultimo_dia ? ' do cuidado de ' + dataBR(p.ultimo_dia) : ''}. Pague pelo Pix, por favor.`],
+      hoje: ['⏳', p.parcela === 'restante' ? 'Hoje é o último dia: falta o restante' : 'Vence hoje', `${brl(p.valor)}${p.limite ? ` até o fim do último horário (<b>${esc(p.limite)}</b>)` : ''}. Pague antes de terminarmos: é rapidinho pelo Pix.`],
+      entrada: ['🐾', 'Falta a entrada para confirmar', `Pague ${brl(p.valor)}${p.limite_entrada ? ` <b>${esc(p.limite_entrada)}</b>` : ''} para garantir o seu horário. Sem a entrada, a equipe não vai e o horário é liberado. O restante fica para o último dia.`],
+      aberto: ['💳', 'Pagamento em aberto', `${brl(tot)} em aberto${p.vencimento ? ' · vence ' + dataBR(p.vencimento) : ''}.`],
+      conferindo: ['🔎', 'Recebemos o seu comprovante', 'Estamos conferindo. Você recebe o aviso quando confirmar.'] }[p.urgencia];
+    return `<div class="pg-faixa pg-${p.urgencia}" role="status"><span class="pg-ic" aria-hidden="true">${T[0]}</span><div><b>${T[1]}</b><small>${T[2]}</small></div>${p.urgencia === 'conferindo' ? '' : `<a class="bt pequeno ${p.urgencia === 'atrasado' ? 'laranja' : ''}" href="#/area/pagar/${p.id}">Pagar com Pix</a>`}</div>`;
+  }
+  async function areaRenovar(el, id) {   // (v5.8.22) 🔁 renovação com 1 toque
+    const cts = await api('GET', '/cliente/contratos'); const c = cts.find((x) => String(x.id) === String(id));
+    if (!c || !(c.detalhe || {}).casa) { location.hash = '#/area/contratar'; return; }
+    toast('🔁 Montamos igual ao último cuidado. Confira os dias e envie.', 5000); repetirPedido(c);
+  }
   async function areaInicio(el) {
     const [vis, cts, pts] = await Promise.all([api('GET', `/cliente/visitas?de=${hojeISO()}&ate=${somaDias(hojeISO(), 30)}`), api('GET', '/cliente/contratos'), S.site.fidelidade && S.site.fidelidade.ativa ? api('GET', '/cliente/patinhas').catch(() => null) : null]);
     const p = S.perfil, alertas = [];
     if (!p.rua || !p.bairro) alertas.push(`<div class="alerta"><span>📍 Complete o endereço onde o pet fica.</span><a class="bt pequeno" href="#/area/dados">Completar</a></div>`);
     if (!S.pets.length) alertas.push(`<div class="alerta"><span>🐾 Cadastre o seu pet para montar o cuidado.</span><a class="bt pequeno" href="#/area/pet/novo">Cadastrar pet</a></div>`);
-    if (S.cont.pag) alertas.push(`<div class="alerta"><span>💳 Você tem ${S.cont.pag} pagamento${S.cont.pag > 1 ? 's' : ''} aguardando.</span><a class="bt pequeno" href="#/area/pagamentos">Pagar</a></div>`);
+    const cobr = await api('GET', '/cliente/cobranca-agora').catch(() => []);   // (v5.8.22) 💳 o que pagar agora, com o horário limite
+    const faixaPg = cobrancaFaixa(cobr);
+    if (!faixaPg && S.cont.pag) alertas.push(`<div class="alerta"><span>💳 Você tem ${S.cont.pag} pagamento${S.cont.pag > 1 ? 's' : ''} aguardando.</span><a class="bt pequeno" href="#/area/pagamentos">Pagar</a></div>`);
+    if (faixaPg) alertas.unshift(faixaPg);
     if (p.atendido === false) alertas.push(`<div class="alerta suave"><span>Ainda não atendemos ${esc(p.distrito || p.bairro)}. Avisamos você quando chegarmos aí.</span></div>`);
     const agora = vis.find((v) => v.status === 'em_andamento');
     const prox = vis.filter((v) => v.status === 'agendada');
@@ -625,12 +646,27 @@
     const d = new Date(v.data + 'T12:00:00');
     return `<div class="visita"><div class="dia"><small>${DSEM[d.getDay()]}</small><b>${d.getDate()}</b><small>${MESES[d.getMonth()].slice(0, 3)}</small></div>
       <div style="flex:1;min-width:0"><b>${esc(faixaVisita(v))}${v.tipo === 'apresentacao' ? ' · visita de apresentação' : v.tipo === 'segunda' ? ' · 2ª visita' : v.tipo === 'passeio' ? ' · 🦮 passeio' : ''}</b><br>${v.cuidador ? `<span class="quem-mini">${v.cuidador_foto ? `<img src="${imgPub(v.cuidador_foto)}" alt="">` : `<i>${esc(v.cuidador[0])}</i>`}Com ${esc(v.cuidador.split(' ')[0])}${v.cuidador2 ? ' e ' + esc(v.cuidador2.split(' ')[0]) : ''}</span>` : '<small>Quem vai: a confirmar</small>'}</div>
-      <span class="st ${v.status}">${ST_VIS[v.status] || v.status}</span></div>`;
+      ${aCaminho(v)}<span class="st ${v.status}">${ST_VIS[v.status] || v.status}</span></div>`;
+  }
+  // (v5.8.22) 🚗 "a caminho": mostra a previsão de chegada até a equipe bater o ponto
+  function aCaminho(v) {
+    if (v.status !== 'agendada' || !v.a_caminho_em) return ''; const t = new Date(v.a_caminho_em).getTime(); if (Date.now() - t > 3 * 3600e3) return '';
+    const ch = new Date(t + (Number(v.a_caminho_min) || 20) * 60000); const hm = String(ch.getHours()).padStart(2, '0') + ':' + String(ch.getMinutes()).padStart(2, '0');
+    return `<span class="a-caminho" title="Previsão de chegada"><i aria-hidden="true">🚗</i> A caminho · chega por volta das ${hm}</span>`;
   }
   const cardPet = (p) => (agendarNiveis(), `<a class="pet-card" href="#/area/pet/${p.id}"><span class="pc-nv" data-pc-nv="${p.id}" hidden></span><div class="foto ${p.especie}">${fotoPet(p)}</div><div class="inf"><b>${esc(p.nome)}</b><small>${p.especie === 'gato' ? 'Gato' : 'Cão'}${p.raca ? ' · ' + esc(p.raca) : ''}</small></div></a>`);
 
   async function areaPets(el) {
-    el.innerHTML = `<div class="cartao"><h2>Meus pets</h2><div class="lista-pets">${S.pets.map(cardPet).join('')}<a class="pet-novo" href="#/area/pet/novo">${Ilustra.pata}<span>Cadastrar pet</span></a></div></div>`;
+    el.innerHTML = `<div class="cartao"><h2>Meus pets</h2><div class="lista-pets">${S.pets.map(cardPet).join('')}<a class="pet-novo" href="#/area/pet/novo">${Ilustra.pata}<span>Cadastrar pet</span></a></div></div><div id="rk-box"></div>`;
+    rankingPets(el.querySelector('#rk-box')).catch(() => {});   // (v5.8.22) 🏆 quem mais vem para as escalas
+  }
+  async function rankingPets(box) {
+    if (!box || S.pets.length < 2) return; const r = await cartoesPet(true); if (!r || !box.isConnected) return;
+    const l = r.cartoes.slice().sort((a, b) => a.posicao - b.posicao); const top = l.slice(0, 3); const med = ['🥇', '🥈', '🥉'];
+    const podio = [top[1], top[0], top[2]].filter(Boolean);
+    box.innerHTML = `<div class="cartao rk"><h2>🏆 Quem mais vem para as escalas</h2><p class="sub" style="margin:-4px 0 12px">Cada cuidado pago, visita feita e avaliação conta pontos para o cartão do pet.</p>
+      <div class="rk-podio">${podio.map((c) => { const pet = S.pets.find((p) => p.id === c.pet_id) || {}; return `<a class="rk-lugar l${c.posicao} nv-${c.nivel.id}" href="#/area/pet/${c.pet_id}"><span class="rk-med">${med[c.posicao - 1]}</span><span class="rk-foto ${c.especie}">${fotoPet(pet)}</span><b>${esc(c.nome)}</b><small>${c.pontos} pts · ${c.nivel.emoji} ${esc(c.nivel.nome)}</small><i class="rk-deg">${c.posicao}º</i></a>`; }).join('')}</div>
+      ${l.length > 3 ? `<ol class="rk-resto" start="4">${l.slice(3).map((c) => `<li><a href="#/area/pet/${c.pet_id}"><b>${esc(c.nome)}</b><span>${c.pontos} pts · ${c.nivel.emoji} ${esc(c.nivel.nome)}</span></a></li>`).join('')}</ol>` : ''}</div>`;
   }
 
   // ====================================================================
@@ -645,15 +681,18 @@
     cartoesProm = api('GET', '/cliente/pets/cartoes').then((r) => { cartoesCache = r; cartoesEm = Date.now(); return r; }).catch(() => null).finally(() => { cartoesProm = null; });
     return cartoesProm;
   }
+  // (v5.8.22) na hora de montar a escala, cada pet aparece com o mini cartão do nível dele
+  const petSel = (p, marcado) => (agendarNiveis(), `<label class="pet-sel" data-psel="${p.id}"><input type="checkbox" data-pet="${p.id}" ${marcado ? 'checked' : ''}><span class="ps-card"><span class="ps-foto ${p.especie}">${fotoPet(p)}</span><span class="ps-t"><b>${esc(p.nome)}</b><small data-psn>${p.especie === 'gato' ? '🐱 Gato' : '🐶 Cão'}</small></span><i class="ps-ok" aria-hidden="true">✓</i></span></label>`);
   function agendarNiveis() { clearTimeout(nivTimer); nivTimer = setTimeout(async () => {
     const r = await cartoesPet(); if (!r) return;
+    document.querySelectorAll('[data-psel]').forEach((x) => { const c = r.cartoes.find((k) => String(k.pet_id) === x.dataset.psel); if (!c) return; x.classList.add('nv-' + c.nivel.id); const sm = x.querySelector('[data-psn]'); if (sm) sm.textContent = `${c.nivel.emoji} ${c.nivel.nome}${r.cartoes.length > 1 ? ` · ${c.posicao}º no ranking` : ''}`; });
     document.querySelectorAll('[data-pc-nv]').forEach((x) => { const c = r.cartoes.find((k) => String(k.pet_id) === x.dataset.pcNv); if (!c) return;
       x.hidden = false; x.className = 'pc-nv nv-' + c.nivel.id; x.textContent = c.nivel.emoji + ' ' + c.nivel.nome; x.title = `Cartão ${c.nivel.nome} · ${c.pontos} pontos`; });
   }, 30); }
   function cartaoPetHTML(c, p, r) {
     const n = c.nivel, px = c.proximo; const marca = esc((S.site.site.marca || {}).nome || 'Pata & Lar');
     const num = String(c.pet_id).padStart(6, '0').replace(/(\d{3})(\d{3})/, '$1 $2');
-    const ladder = r.niveis.map((x, i) => `<li class="${i < n.i ? 'ok' : i === n.i ? 'agora' : ''} nv-${x.id}"><i>${i <= n.i ? x.emoji : '🔒'}</i><span><b>${esc(x.nome)}</b><small>${x.pts} pts · ${esc(x.premio)}</small></span></li>`).join('');
+    const ladder = r.niveis.map((x, i) => `<li class="${i < n.i ? 'ok' : i === n.i ? 'agora' : ''} nv-${x.id}"><button type="button" data-cp-prev="${x.id}" data-cp-nome="${esc(x.nome)}" aria-label="Ver a prévia do cartão ${esc(x.nome)}"><i>${i <= n.i ? x.emoji : '🔒'}</i><span><b>${esc(x.nome)}</b><small>${x.pts} pts · ${esc(x.premio)}</small></span><em class="cp-ver">${i === n.i ? 'o seu' : 'ver ›'}</em></button></li>`).join('');
     return `<div class="cp-cena"><button type="button" class="cp-cartao nv-${n.id}" aria-label="Cartão ${esc(n.nome)} de ${esc(c.nome)}. Toque para virar e ver como subir de nível." data-cp-virar>
       <div class="cp-face cp-frente"><span class="cp-brilho" aria-hidden="true"></span><span class="cp-holo" aria-hidden="true"></span><span class="cp-faiscas" aria-hidden="true">${'<i></i>'.repeat(n.i >= 3 ? 8 : 0)}</span>
         <div class="cp-topo"><span class="cp-marca">${marca}</span><span class="cp-nivel">${n.emoji} ${esc(n.nome)}</span></div>
@@ -665,7 +704,7 @@
         <ul class="cp-regras">${r.regras.map(([ic, t, pt]) => `<li><i>${ic}</i><span>${esc(t)}</span><b>+${pt}</b></li>`).join('')}</ul>
         <div class="cp-stats"><span><b>${c.pedidos}</b> pedido${c.pedidos === 1 ? '' : 's'}</span><span><b>${c.visitas}</b> visita${c.visitas === 1 ? '' : 's'}</span><span><b>${c.avaliacoes}</b> avaliaç${c.avaliacoes === 1 ? 'ão' : 'ões'}</span></div></div>
     </button></div>
-    <div class="cp-escada"><h3>🏆 A jornada de ${esc(c.nome)}</h3><ol>${ladder}</ol>${px ? `<a class="bt laranja pequeno" href="#/area/contratar">Fazer um pedido para ${esc(c.nome)} (+100 pts)</a>` : ''}</div>`;
+    <div class="cp-escada"><h3>🏆 A jornada de ${esc(c.nome)}</h3>${r.cartoes.length > 1 ? `<p class="cp-rank">🏅 <b>${c.posicao}º lugar</b> entre os seus ${r.cartoes.length} pets</p>` : ''}<p class="sub" style="margin:-2px 0 10px">Toque num nível para ver como o cartão fica.</p><ol>${ladder}</ol>${px ? `<a class="bt laranja pequeno" href="#/area/contratar">Fazer um pedido para ${esc(c.nome)} (+100 pts)</a>` : ''}</div>`;
   }
   async function montarCartaoPet(box, p) {
     if (!box) return; box.innerHTML = '<div class="cp-carregando"></div>';
@@ -674,6 +713,15 @@
     box.innerHTML = cartaoPetHTML(c, p, r);
     const cart = box.querySelector('.cp-cartao'); const mexe = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     cart.onclick = () => cart.classList.toggle('virado');
+    // 👀 prévia dos próximos cartões: toca no nível e o cartão mostra como fica (volta sozinho)
+    let tPrev = null; const classeReal = 'nv-' + c.nivel.id;
+    box.querySelector('.cp-escada').addEventListener('click', (ev) => { const b = ev.target.closest('[data-cp-prev]'); if (!b) return;
+      clearTimeout(tPrev); cart.classList.remove('virado'); [...cart.classList].filter((k) => k.startsWith('nv-')).forEach((k) => cart.classList.remove(k)); cart.classList.add('nv-' + b.dataset.cpPrev);
+      const fr = cart.querySelector('.cp-faiscas'); const iNv = r.niveis.findIndex((x) => x.id === b.dataset.cpPrev); if (fr) fr.innerHTML = '<i></i>'.repeat(iNv >= 3 ? 8 : 0);
+      let tag = box.querySelector('.cp-previa'); if (!tag) { tag = document.createElement('div'); tag.className = 'cp-previa'; box.querySelector('.cp-cena').prepend(tag); }
+      const real = b.dataset.cpPrev === c.nivel.id; tag.textContent = real ? `Este é o seu cartão ${c.nivel.nome}` : `👀 Prévia: cartão ${b.dataset.cpNome}`; tag.classList.toggle('real', real);
+      cart.classList.remove('previa-in'); void cart.offsetWidth; cart.classList.add('previa-in'); box.querySelector('.cp-cena').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      tPrev = setTimeout(() => { [...cart.classList].filter((k) => k.startsWith('nv-')).forEach((k) => cart.classList.remove(k)); cart.classList.add(classeReal); if (fr) fr.innerHTML = '<i></i>'.repeat(c.nivel.i >= 3 ? 8 : 0); if (tag) tag.remove(); }, 5000); });
     if (mexe) {
       cart.addEventListener('pointermove', (ev) => { const b = cart.getBoundingClientRect(); const x = (ev.clientX - b.left) / b.width, y = (ev.clientY - b.top) / b.height;
         cart.style.setProperty('--rx', ((0.5 - y) * 14).toFixed(1) + 'deg'); cart.style.setProperty('--ry', ((x - 0.5) * 18).toFixed(1) + 'deg'); cart.style.setProperty('--gx', (x * 100).toFixed(0) + '%'); cart.style.setProperty('--gy', (y * 100).toFixed(0) + '%'); });
@@ -788,7 +836,9 @@
     const mi = (h) => { const [a, b] = String(h).split(':').map(Number); return a * 60 + b; };
     const sobrepoe = (h) => E.chegadas.some((c) => c !== h && Math.abs(mi(c) - mi(h)) < E.horas * 60);
     // (v5.6) horários SEGUIDOS no mesmo local: o cuidador já está na casa. Separados = combinar com o suporte (WhatsApp)
-    const soSeguidos = K.horarios_seguidos !== false;
+    const soSeguidos = K.horarios_seguidos === true;   // (v5.8.24) padrão: 1º e 2º horário livres, com aviso para ficarem perto
+    const AN = () => ({ ativo: true, valor: 10, desde: '18:00', ...(K.adicional_noturno || {}) }); const ehNoite = (h) => AN().ativo !== false && Number(AN().valor) > 0 && mi(h) >= mi(AN().desde || '18:00');
+    const noiteSel = () => E.chegadas.some(ehNoite); const longeSel = () => { const o = E.chegadas.slice().sort(); return o.length > 1 && mi(o[o.length - 1]) - mi(o[0]) > 8 * 60; };
     const coladoBloco = (h) => { const o = E.chegadas.slice().sort(); return !o.length || mi(h) === mi(o[o.length - 1]) + E.horas * 60 || mi(h) === mi(o[0]) - E.horas * 60; };
     const linkSuporte = () => zapPrincipal() ? `<a class="link-suporte" href="${zap('Olá! Preciso de horários separados no mesmo dia para o cuidado do meu pet. Podemos combinar?')}" target="_blank" rel="noopener">💬 Precisa de horários separados no mesmo dia? Combine com o suporte</a>` : '';
     if (soSeguidos && E.chegadas.length > 1) { const o = E.chegadas.slice().sort(); const b = [o[0]]; for (let i = 1; i < o.length && mi(o[i]) === mi(o[i - 1]) + E.horas * 60; i++) b.push(o[i]); E.chegadas = b; }
@@ -851,15 +901,15 @@
       const colado = (hh) => E.chegadas.some((c) => Math.abs(mi(c) - mi(hh)) === E.horas * 60);
       const temColado = E.chegadas.length > 0 && hs.some((h) => h.livre && !E.chegadas.includes(h.hora) && !sobrepoe(h.hora) && colado(h.hora));
       const ordSel = E.chegadas.slice().sort(); const seguidos = ordSel.slice(0, minV).every((c, i) => i === 0 || mi(c) - mi(ordSel[i - 1]) === E.horas * 60);
-      const dicaPer = minV > 1 ? `<div class="dica-per ${E.chegadas.length >= minV && !seguidos ? 'aviso' : ''}">${E.chegadas.length >= minV ? (seguidos ? `✅ Horários seguidos, no mesmo local: perfeito.` : `💡 Você escolheu horários separados${perSel.length > 1 ? ` (${perSel.map(nomePer).join(' e ').toLowerCase()})` : ''}. Pode, sim! Se der, prefira seguidos: fica mais fácil garantir o horário certinho.`)
+      const dicaPer = minV > 1 ? `<div class="dica-per ${E.chegadas.length >= minV && !seguidos ? 'aviso' : ''}"><span class="dica-txt">${E.chegadas.length >= minV ? (seguidos ? `✅ Horários seguidos, no mesmo local: perfeito.` : longeSel() ? `⚠️ <b>Seus horários estão longe um do outro</b>${perSel.length > 1 ? ` (${perSel.map(nomePer).join(' e ').toLowerCase()})` : ''}. Pode, sim! Mas o ideal é <b>um perto do outro</b>, como um de manhã e outro à tarde: o seu pet fica menos tempo sozinho entre uma visita e outra.` : `✅ Ótimo: horários perto um do outro${perSel.length > 1 ? ` (${perSel.map(nomePer).join(' e ').toLowerCase()})` : ''}.`) + (noiteSel() ? ` <span class="dica-noite">🌙 Horário da noite: <b>+ ${brl0(AN().valor)} por dia</b>.</span>` : '')
         : E.chegadas.length && temColado ? `⭐ A ${minV}ª hora já está paga na diária. Os horários com estrela ficam colados no que você escolheu (seguidos), o jeito que mais recomendamos. Se não precisar, pode enviar só com 1.`
         : E.chegadas.length ? (soSeguidos ? `⭐ A ${minV}ª hora já está paga na diária, mas não sobrou horário colado neste dia. Pode enviar só com 1 hora (mesmo valor) ou escolher outro dia.` : `⭐ A ${minV}ª hora já está paga na diária. Não sobrou horário colado neste dia: escolha outro${perSel.length === 1 ? ' (as estrelas marcam os do mesmo período)' : ''}, ou envie só com 1.`)
-        : `⭐ ${esc(VD.texto || 'De preferência, escolha os horários seguidos (ex.: 9h e 10h). Também pode ser um de manhã e outro à tarde ou à noite.')}`}<small>Horário riscado = já está com outro cliente ou não dá tempo de chegar de uma casa até a outra. O site confere isso na hora.</small>${soSeguidos ? linkSuporte() : ''}</div>` : '';
+        : `⭐ ${esc(VD.texto || 'De preferência, escolha os horários seguidos (ex.: 9h e 10h). Também pode ser um de manhã e outro à tarde ou à noite.')}`}</span><small>Horário riscado = já está com outro cliente ou não dá tempo de chegar de uma casa até a outra. O site confere isso na hora.</small>${soSeguidos ? linkSuporte() : ''}</div>` : '';
       return dicaPer + (H.periodos || []).map((p) => { const l = hs.filter((h) => h.periodo === p.id); if (!l.length) return ''; const n = l.filter((h) => h.livre).length;
         const ord = E.chegadas.slice().sort();
         return `<div class="per-bloco"><h4>${ic[p.id] || '🕘'} ${esc(p.nome)}${p.de ? ` <span class="per-faixa">${hTxt(p.de)} às ${hTxt(p.ate)}</span>` : ''} <small>${n ? n + ' livre' + (n > 1 ? 's' : '') : 'lotado'}</small></h4><div class="horas-vivo">${l.map((h) => { const sel = E.chegadas.includes(h.hora); const bloq = !sel && h.livre && sobrepoe(h.hora);
           const rec = !sel && h.livre && !bloq && E.chegadas.length > 0 && E.chegadas.length < minV && (soSeguidos ? coladoBloco(h.hora) : temColado ? colado(h.hora) : perSel.length === 1 && h.periodo === perSel[0]);
-          return `<button type="button" class="hora-bt ${h.livre ? '' : 'ocupado'} ${bloq ? 'junto' : ''} ${rec ? 'recomendado' : ''}" data-hora="${h.hora}" ${h.livre && !bloq ? '' : 'disabled'} aria-pressed="${sel}" aria-label="${h.hora}${h.livre ? '' : ', ocupado'}${rec ? ', recomendado' : ''}">${rec ? '<i class="estrela-rec" aria-hidden="true">⭐</i>' : ''}${h.hora}${sel ? `<small>${ord.indexOf(h.hora) >= minV ? 'hora extra' : ord.indexOf(h.hora) + 1 + 'º horário'}</small>` : ''}${h.livre && (h.com || []).length ? `<small class="hora-com">com ${esc(h.com.join(' ou '))}</small>` : ''}</button>`; }).join('')}</div></div>`; }).join('');
+          return `<button type="button" class="hora-bt ${h.livre ? '' : 'ocupado'} ${bloq ? 'junto' : ''} ${rec ? 'recomendado' : ''}" data-hora="${h.hora}" ${h.livre && !bloq ? '' : 'disabled'} aria-pressed="${sel}" aria-label="${h.hora}${h.livre ? '' : ', ocupado'}${rec ? ', recomendado' : ''}">${rec ? '<i class="estrela-rec" aria-hidden="true">⭐</i>' : ''}${h.hora}${sel ? `<small>${ord.indexOf(h.hora) >= minV ? 'hora extra' : ord.indexOf(h.hora) + 1 + 'º horário'}</small>` : ''}${h.livre && ehNoite(h.hora) ? `<small class="hora-noite">🌙 + ${brl0(AN().valor)}</small>` : ''}${h.livre && (h.com || []).length ? `<small class="hora-com">com ${esc(h.com.join(' ou '))}</small>` : ''}</button>`; }).join('')}</div></div>`; }).join('');
     }
     // (v5.3) ⏱️ hora extra sempre à vista: um toque põe 1 hora colada no último horário (se a agenda tiver)
     function livresExtra() {
@@ -881,7 +931,7 @@
       const tabs = PS.ativo && caes().length ? `<div class="seg tipo-seg" role="group"><button type="button" data-tipo="casa" aria-pressed="${E.tipo === 'casa'}">🏡 ${esc(K.nome || 'Cuidado em casa')}</button><button type="button" data-tipo="passeio" aria-pressed="${E.tipo === 'passeio'}">🦮 Só passeio</button></div>` : '';
       const vivo = H && H.em ? `<span class="ao-vivo-mini"><i></i>ao vivo · ${H.em.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>` : '';
       const casa = `
-        <div class="cartao passo-c"><h3>Quais pets vamos cuidar?</h3><div class="opcoes">${S.pets.map((p) => `<label class="opcao"><input type="checkbox" data-pet="${p.id}" ${E.pets.includes(p.id) ? 'checked' : ''}><span>${p.especie === 'gato' ? '🐱' : '🐶'} ${esc(p.nome)}</span></label>`).join('')}</div>
+        <div class="cartao passo-c"><h3>Quais pets vamos cuidar?</h3><div class="opcoes pets-sel">${S.pets.map((p) => petSel(p, E.pets.includes(p.id))).join('')}</div>
           ${g ? `<div class="grupo-chip" style="--g:${esc(g.cor || '#FFD45C')}"><b>${esc(g.nome)}</b><span>${esc(g.texto || '')}${Number(g.profissionais) > 1 ? ' · <b>2 cuidadores de animais</b>' : ''}</span></div>` : esps.length > (K.max_pets || 5) ? `<div class="alerta suave"><span>Mais de ${K.max_pets || 5} pets? Chame no WhatsApp que montamos junto.</span><a class="bt pequeno" href="${zap('Olá! Tenho ' + esps.length + ' pets e quero um orçamento.')}" target="_blank" rel="noopener">WhatsApp</a></div>` : ''}
           ${(() => { const { d, x, h } = diariaDe(K); return `<div class="nota-diaria"><b>📅 Diária: ${nC ? `🐶 ${brl0(d.cao)} por cão` : ''}${nC && nG ? ' · ' : ''}${nG ? `🐱 ${brl0(d.gato)} por gato` : ''}${!nC && !nG ? `🐶 ${brl0(d.cao)} por cão · 🐱 ${brl0(d.gato)} por gato` : ''}</b><span>Cada diária = até ${h} horas de cuidado no dia (com 1 hora, o valor é o mesmo). Todos os pets da casa juntos, como família.</span>
             ${x ? `<span class="nd-extra">⏱️ Hora extra: + ${nC || !nG ? `${brl0(x.cao)} por cão` : ''}${(nC && nG) || (!nC && !nG) ? ' · + ' : ''}${nG || !nC ? `${brl0(x.gato)} por gato` : ''}, por hora. Só se couber na nossa agenda.</span>` : ''}</div>`; })()}</div>
@@ -904,7 +954,7 @@
           ${X.banho && X.banho.ativo ? `<label class="interruptor"><span><b>🛁 Banho em casa</b><br><small style="color:var(--texto2)">${esc(X.banho.texto || 'Na área externa, com os produtos do seu pet')} · + ${brl0(X.banho.valor)} por pet</small></span><input type="checkbox" id="banho" ${E.banho ? 'checked' : ''}></label>` : ''}</details>`;
       const pd = H && H.periodos_dia ? H.periodos_dia : (PS.periodos_dia || []).map((p) => ({ ...p, livre: true }));
       const passeio = `
-        <div class="cartao passo-c"><h3>Quais cães vão passear?</h3><div class="opcoes">${caes().map((p) => `<label class="opcao"><input type="checkbox" data-pet="${p.id}" ${E.pets.includes(p.id) ? 'checked' : ''}><span>🐶 ${esc(p.nome)}</span></label>`).join('')}</div>
+        <div class="cartao passo-c"><h3>Quais cães vão passear?</h3><div class="opcoes pets-sel">${caes().map((p) => petSel(p, E.pets.includes(p.id))).join('')}</div>
           <small class="nota-preco">${(PS.horas || []).map(Number).includes(0.5) && PS.valor_meia ? `30 min ${brl0(PS.valor_meia)} · ` : ''}1 hora ${brl0(PS.valor_hora)} por saída, por cão. ${esc(PS.texto || '')}</small></div>
         <div class="cartao passo-c"><h3>Cada saída dura</h3><div class="seg" role="group">${(PS.horas || [1]).map((h) => `<button type="button" data-ph="${h}" aria-pressed="${Number(E.ph) === Number(h)}">${Number(h) === 0.5 ? '30 min' : String(h).replace('.', ',') + 'h'}<small style="display:block;font-weight:400;opacity:.75">${brl0(Number(h) === 0.5 && PS.valor_meia ? PS.valor_meia : Number(h) * PS.valor_hora)}</small></button>`).join('')}</div>
           <h4 style="margin:14px 0 8px">Quantas vezes por semana? (escolha os dias)</h4><div class="opcoes">${DSEM.map((d, i) => `<label class="opcao"><input type="checkbox" data-pdow="${i}" ${E.pdias.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>
@@ -929,12 +979,14 @@
         <dl><dt>Plano</dt><dd>${esc(O.plano.nome)}</dd><dt>Pets</dt><dd>${esc(petsSel().filter((p) => E.tipo === 'casa' || p.especie === 'cao').map((p) => p.nome).join(', '))}</dd>
           ${C ? `<dt>Dias</dt><dd>${dts.length === 1 ? dataBR(dts[0]) : `${dts.length} dias · ${dataBR(dts[0])} a ${dataBR(dts[dts.length - 1])}`}</dd><dt>${(C.visitas_dia || 1) > 1 ? C.visitas_dia + ' horários por dia' : 'Horário'}</dt><dd>${esc((C.faixas || [C.chegada + ' às ' + C.fim]).join(' e '))}</dd>
             ${C.grupo.profissionais > 1 ? '<dt>Cuidadores de animais</dt><dd>2</dd>' : ''}${C.valor_diarias != null ? `</dl><dl class="rs-valores"><dt>📅 ${Number(C.diarias_dia) > 1 ? `${C.diarias_dia} diárias por dia (horários separados)` : `Diária (${C.horas_incluidas} horas por dia)`} × ${dts.length} dia${dts.length > 1 ? 's' : ''}</dt><dd>${brl(C.valor_diarias)}</dd>
-            ${C.valor_horas_extras ? `<dt>⏱️ Hora extra (+${C.horas_extras_dia}h por dia)</dt><dd>${brl(C.valor_horas_extras)}</dd>` : ''}` : `<dt>Cuidado</dt><dd>${brl(O.total - (C.valor_saida || 0) - (C.valor_itens || 0) - (C.valor_banho || 0))}</dd>`}
+            ${C.valor_horas_extras ? `<dt>⏱️ Hora extra (+${C.horas_extras_dia}h por dia)</dt><dd>${brl(C.valor_horas_extras)}</dd>` : ''}${C.noturno && C.noturno.total ? `<dt>🌙 Adicional noturno (${brl0(C.noturno.valor_dia)} por dia)</dt><dd>${brl(C.noturno.total)}</dd>` : ''}` : `<dt>Cuidado</dt><dd>${brl(O.total - (C.valor_saida || 0) - (C.valor_itens || 0) - (C.valor_banho || 0))}</dd>`}
             ${(C.dias_ultima_hora || []).length ? `<dt>⚡ Última hora</dt><dd>${C.dias_ultima_hora.map(dataBR).join(', ')}</dd>` : ''}${C.valor_saida ? `<dt>Saída com o cão</dt><dd>${brl(C.valor_saida)}</dd>` : C.saida_inclusa ? `<dt>🦮 Saidinha ${C.saida_minutos || 30} min</dt><dd>inclusa</dd>` : ''}${C.valor_itens ? `<dt>Itens nossos</dt><dd>${brl(C.valor_itens)}</dd>` : ''}${C.valor_banho ? `<dt>Banho</dt><dd>${brl(C.valor_banho)}</dd>` : ''}
             ${(C.dias_festivos || []).length ? `<dt>🎉 Data festiva</dt><dd>${C.dias_festivos.map((x) => esc(x.nome)).join(', ')}</dd>` : ''}`
           : `<dt>Saídas</dt><dd>${W.saidas} de ${Number(W.horas) === 0.5 ? '30 min' : String(W.horas).replace('.', ',') + 'h'}</dd><dt>Dias</dt><dd>${esc((W.dias_semana || []).map((d) => DSEM[d]).join(', '))} · ${W.semanas} sem.</dd><dt>Começa</dt><dd>${dataBR(dts[0])}</dd>
             ${(W.dias_festivos || []).length ? `<dt>🎉 Data festiva</dt><dd>${W.dias_festivos.length} dia(s)</dd>` : ''}`}</dl>
         <div class="total"><span>Total</span><b>${brl(O.total)}</b></div>
+        ${(() => { const R = S.site.regra_pagamento; const tot = Math.max(0, O.total - (E.cupomOk ? E.cupomOk.desconto : 0)); if (!R || !tot) return ''; const ent = Math.round(tot * R.entrada_pct) / 100;   // (v5.8.22) 💳 como paga
+          return `<div class="rs-pg"><b>💳 Como você paga</b><div class="rs-pg-l"><span><i>1</i>Agora, para confirmar</span><b>${brl(ent)} <small>(${R.entrada_pct}%)</small></b></div><div class="rs-pg-l"><span><i>2</i>${R.restante === 'fim' ? 'No último dia, até o fim do último horário' : R.restante === 'inicio' ? 'No primeiro dia' : 'No meio do período'}</span><b>${brl(tot - ent)}</b></div><small>Pelo Pix. Sem a entrada, a equipe não vai: o horário fica reservado até 12h antes do primeiro horário. A gente avisa no celular na hora de pagar o restante.</small></div>`; })()}
         ${C && C.valor_horas_extras ? `<p class="rs-extra">⏱️ A hora extra depende da nossa agenda: a confirmação chega pelo app. Se não couber, fica só a diária e o valor cai ${brl(C.valor_horas_extras)}.</p>` : ''}
         ${E.cupomOk ? `<dl style="margin:8px 0"><dt>Cupom ${esc(E.cupomOk.codigo)}</dt><dd>- ${brl(E.cupomOk.desconto)}</dd></dl><div class="total"><span>Você paga</span><b>${brl(Math.max(0, O.total - E.cupomOk.desconto))}</b></div>` : ''}
         ${cb && cb.pts ? `<div class="cb-ganho"><span class="cb-ico">🐾</span><div><b>Você ganha ${cb.pts} ${esc(F.nome)}</b><small>Pontos para trocar por desconto na ${esc((S.site.loja || {}).titulo || 'lojinha')}${lojaAberta() ? '' : ' (ficam guardados até ela abrir)'}</small></div></div>` : ''}
@@ -1978,7 +2030,7 @@
       try {
         await carregarEu(); app.innerHTML = moldura(aba, carregando()); const el = $('#area-corpo');
         const mapa = { '': areaInicio, patinhas: areaPatinhas, pets: areaPets, contratar: areaContratar, diario: areaDiario, visitas: areaVisitas, relatorios: areaDiario, pagamentos: areaPagamentos, conversa: areaConversa, dados: async (e) => { await areaDados(e, /novo=1/.test(qs || '')); const on = !!(await inscricaoAtual()); e.insertAdjacentHTML('beforeend', `<div class="cartao"><h2>🔔 Avisos neste aparelho</h2><p style="color:var(--texto2)">${on ? 'Ligados: você recebe aqui quando batemos o ponto de entrada e de saída, fotos novas e pagamentos.' : 'Desligados. Ligue para saber na hora quando chegamos e saímos.'}</p><button class="bt ${on ? 'claro' : 'laranja'}" data-avisos="${on ? 'desligar' : 'ligar'}">${on ? 'Desligar neste aparelho' : '🔔 Ativar avisos'}</button></div>`); }, avisos: areaAvisos };
-        if (sub === 'pet') await areaPet(el, partes[2]); else if (sub === 'pagar') await areaPagar(el, partes[2]); else await (mapa[sub] || areaInicio)(el);
+        if (sub === 'pet') await areaPet(el, partes[2]); else if (sub === 'pagar') await areaPagar(el, partes[2]); else if (sub === 'renovar') await areaRenovar(el, partes[2]); else await (mapa[sub] || areaInicio)(el);
         agendarTermos(); exigirAvisosPet();   // (v5.8.13) 🔔 avisos obrigatórios para o cliente logado
       } catch (e) { const el = $('#area-corpo'); if (el) erroNa(el, e); }
       return;

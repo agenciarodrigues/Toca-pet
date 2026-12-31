@@ -23,7 +23,7 @@
   const diasTxt = (d) => (d == null ? 'sem vencimento' : d < 0 ? `EXPIRADO há ${-d}d` : d === 0 ? 'vence hoje' : `${d}d`);
   const corDias = (d) => (d == null ? 'cin' : d < 0 ? 'ver' : d <= 5 ? 'am' : 'ok');
   const SITE = 'https://flow-connection.pages.dev';   // mesmo endereço do flow-site/config.js
-  const ABAS = [['', '📥 Pedidos'], ['sync', '🔄 Painel IPTV'], ['clientes', '👥 Clientes'], ['pagamentos', '💵 Pagamentos'], ['indicacoes', '🎁 Indicações'], ['outros', '🔑 Esqueci / teste'], ['base', '🗂️ Base'], ['parceiros', '🤝 Parceiros'], ['avisos', '🔔 Avisos'], ['config', '🎨 Aparência e preços']];
+  const ABAS = [['', '📥 Pedidos'], ['saude', '📊 Saúde'], ['recuperar', '💬 Recuperar'], ['trocas', '🔄 Troca de app'], ['guias', '📲 Guias dos apps'], ['manutencao', '🛠️ Manutenção'], ['sync', '🔄 Painel IPTV'], ['clientes', '👥 Clientes'], ['pagamentos', '💵 Pagamentos'], ['indicacoes', '🎁 Indicações'], ['outros', '🔑 Esqueci / teste'], ['base', '🗂️ Base'], ['parceiros', '🤝 Parceiros'], ['avisos', '🔔 Avisos'], ['config', '🎨 Aparência e preços']];
   const ini = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
   const ha = (d) => { if (!d) return ''; const m = Math.round((Date.now() - new Date(d)) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
   const estado = (d) => (d == null ? ['cin', 'Sem vencimento'] : d < 0 ? ['ver', `Expirado há ${-d} dia${d === -1 ? '' : 's'}`] : d === 0 ? ['ver', 'Vence hoje'] : d <= 5 ? ['am', `Vence em ${d} dia${d === 1 ? '' : 's'}`] : ['ok', `Ativo · ${d} dias`]);
@@ -37,6 +37,7 @@
   P.telas.flow = async (el, partes) => {
     zona(el); const [sub, id] = [(partes[0] || '').split('?')[0], partes[1]];
     if (sub === 'clientes' && id) return telaCliente(el, Number(id));
+    if (P.flowExtra && P.flowExtra[sub]) { el.innerHTML = cab(sub, null) + '<div id="fx"></div>'; return P.flowExtra[sub](el.querySelector('#fx'), el); }   // (v5.8.22)
     const f = { clientes: telaClientes, historico: telaPagamentos, pagamentos: telaPagamentos, indicacoes: telaIndicacoes, outros: telaOutros, base: telaBase, sync: telaSync, parceiros: telaParceiros, config: telaConfig, avisos: telaAvisos }[sub] || telaPedidos;
     return f(el, sub);
   };
@@ -55,8 +56,9 @@
       <div><b>🎁 Mês grátis por indicação</b><span>É separado do pagamento. Fica em 🎁 Indicações: quando um indicado paga a 1ª renovação, quem indicou aparece para você dar o mês grátis com 1 toque.</span></div>
       <div><b>⏰ Lembretes</b><span>No fim desta tela aparecem os que vencem em até 5 dias ou já venceram, com o lembrete pronto no WhatsApp.</span></div></div></details>`;
   async function telaPedidos(el) {
-    const r = await P.api('GET', '/admin/flow/resumo'); const ren = r.pedidos.filter((p) => p.tipo === 'renovacao'); const out = r.pedidos.length - ren.length; const B = r.bonus_pendentes || [];
+    const r = await P.api('GET', '/admin/flow/resumo'); const ren = r.pedidos.filter((p) => p.tipo === 'renovacao'); const trocas = r.pedidos.filter((p) => p.tipo === 'troca_app').length; const out = r.pedidos.length - ren.length - trocas; const B = r.bonus_pendentes || [];
     el.innerHTML = cab('', r) + GUIA(r) + `${r.conferir ? `<a class="fl-alerta" href="#/flow/clientes?f=conferir">⚠️ <b>${r.conferir} cliente(s)</b> ligaram um usuário que não está na sua base. Toque para conferir.</a>` : ''}
+      ${trocas ? `<a class="fl-alerta" href="#/flow/trocas">🔄 <b>${trocas} pedido(s) de troca de aplicativo</b> esperando você chamar no WhatsApp.</a>` : ''}
       ${out ? `<a class="fl-alerta roxo" href="#/flow/outros">🔑 <b>${out} pedido(s)</b> de "esqueci" ou teste grátis esperando resposta.</a>` : ''}
       ${B.length ? `<a class="fl-alerta ouro" href="#/flow/indicacoes">🎁 <b>${B.length} mês(es) grátis por indicação</b> para dar. Toque para ver em 🎁 Indicações.</a>` : ''}
       <section class="fl-bloco"><h3 class="fl-h">📥 Renovações esperando (${ren.length})</h3>${ren.length ? `<div class="fl-peds">${ren.map((p) => cartaoPedido(p, r)).join('')}</div>` : '<div class="fl-vazio">✨ Nenhuma renovação esperando. Quando um cliente pedir, ela aparece aqui e o seu celular avisa (se os avisos estiverem ligados).</div>'}</section>`;

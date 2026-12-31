@@ -131,7 +131,6 @@
         <div class="eqm-dados"><span><b>${duracao(e.minutos)}</b>no ponto</span><span><b>${e.clientes}</b>cliente${e.clientes === 1 ? '' : 's'}</span><span><b>${e.dias}</b>dia${e.dias === 1 ? '' : 's'}</span><span><b>${e.marcadas}</b>ainda marcada${e.marcadas === 1 ? '' : 's'}</span>${e.dispensadas ? `<span><b>${e.dispensadas}</b>dispensada${e.dispensadas === 1 ? '' : 's'}</span>` : ''}${e.corrigidos ? `<span><b>${e.corrigidos}</b>ponto corrigido</span>` : ''}</div></div>`; }).join('')}</div>`;
   }
   P.equipeMesCard = async function (el, mes) {
-    if (P.eu && P.eu.papel === 'freelancer') return;
     const t = el.querySelector('.titulo-tela'); if (!t) return;
     const box = document.createElement('div'); box.className = 'cartao eqm-box'; box.innerHTML = '<p class="sub" style="margin:0">Contando as escalas do mês…</p>'; t.after(box);
     try { const r = await P.api('GET', '/admin/equipe/mes?mes=' + mes); if (!box.isConnected) return;
@@ -160,7 +159,7 @@
 
   // ================================================================== 🔄 servidor ainda atualizando?
   //  O painel (Cloudflare) atualiza em 1 minuto; o servidor (Render) leva 3 a 5. Enquanto isso, um aviso claro em vez de "Endereço não encontrado".
-  const BUILD = '5.8.21';
+  const BUILD = '5.8.26';
   async function conferirServidor(tent) {
     try { const base = P.api_base ? P.api_base() : ''; const r = await fetch(base.replace(/\/$/, '') + '/versao-sistema', { cache: 'no-store' }); const j = r.ok ? await r.json() : null;
       const ok = j && String(j.build || '') >= BUILD; let b = document.getElementById('aviso-servidor');

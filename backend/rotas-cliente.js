@@ -131,30 +131,40 @@ module.exports = function (c) {
 
   // ------------------------------------------------ pets
   // (v5.8.20) 💳 CARTÃO DO PET: cada pet tem o seu cartão, que sobe de nível com os pedidos e as visitas feitas DELE
-  //  pedido confirmado com o pet = +100 pontos · cada visita feita = +10 pontos · avaliação = +20
+  // (v5.8.22) pontos que NÃO sobem rápido demais: só conta cuidado pago, visita feita de verdade e 1 avaliação por cuidado
+  //  pedido pago com o pet = +100 · cada visita feita = +10 (no máximo 2 por dia) · avaliação = +15 (1 por cuidado)
   const NIVEIS_PET = [
     { id: 'filhote', nome: 'Filhote', pts: 0, emoji: '🐾', premio: 'Cartão de boas-vindas' },
-    { id: 'bronze', nome: 'Bronze', pts: 100, emoji: '🥉', premio: 'Selo Bronze no perfil do pet' },
-    { id: 'prata', nome: 'Prata', pts: 300, emoji: '🥈', premio: 'Cartão Prata com brilho' },
-    { id: 'ouro', nome: 'Ouro', pts: 600, emoji: '🥇', premio: 'Cartão Ouro animado' },
-    { id: 'platina', nome: 'Platina', pts: 1000, emoji: '💠', premio: 'Cartão Platina holográfico' },
-    { id: 'diamante', nome: 'Diamante', pts: 1600, emoji: '💎', premio: 'Cartão Diamante com brilho de joia' },
-    { id: 'lenda', nome: 'Lenda', pts: 2500, emoji: '👑', premio: 'Cartão Lenda: o mais raro da casa' },
+    { id: 'bronze', nome: 'Bronze', pts: 150, emoji: '🥉', premio: 'Selo Bronze no perfil do pet' },
+    { id: 'prata', nome: 'Prata', pts: 500, emoji: '🥈', premio: 'Cartão Prata com brilho' },
+    { id: 'ouro', nome: 'Ouro', pts: 1200, emoji: '🥇', premio: 'Cartão Ouro animado' },
+    { id: 'platina', nome: 'Platina', pts: 2500, emoji: '💠', premio: 'Cartão Platina holográfico' },
+    { id: 'diamante', nome: 'Diamante', pts: 4500, emoji: '💎', premio: 'Cartão Diamante com brilho de joia' },
+    { id: 'lenda', nome: 'Lenda', pts: 8000, emoji: '👑', premio: 'Cartão Lenda: o mais raro da casa' },
   ];
-  app.get('/api/cliente/pets/cartoes', auth, h(async (req, res) => {
-    const pets = await db.all('SELECT id, nome, especie FROM pets WHERE cliente_id=? AND ativo ORDER BY id', [req.usuario.id]);
+  async function cartoesDe(clienteId) {
+    const pets = await db.all('SELECT id, nome, especie, foto, criado_em FROM pets WHERE cliente_id=? AND ativo ORDER BY id', [clienteId]);
     const out = [];
     for (const p of pets) {
-      const k = await db.get(`SELECT COUNT(*)::int AS n FROM contratos WHERE cliente_id=? AND pets @> ?::jsonb AND status IN ('ativo','concluido','pausado')`, [req.usuario.id, JSON.stringify([p.id])]);
-      const v = await db.get(`SELECT COUNT(*)::int AS n FROM visitas v JOIN contratos k ON k.id=v.contrato_id WHERE v.cliente_id=? AND v.status='feita' AND k.pets @> ?::jsonb`, [req.usuario.id, JSON.stringify([p.id])]);
-      const a = await db.get(`SELECT COUNT(*)::int AS n FROM avaliacoes a JOIN visitas v ON v.id=a.visita_id JOIN contratos k ON k.id=v.contrato_id WHERE v.cliente_id=? AND k.pets @> ?::jsonb`, [req.usuario.id, JSON.stringify([p.id])]).catch(() => ({ n: 0 }));
-      const pts = (k.n || 0) * 100 + (v.n || 0) * 10 + ((a && a.n) || 0) * 20;
+      const pj = JSON.stringify([p.id]);
+      const k = await db.get(`SELECT COUNT(*)::int AS n FROM contratos k WHERE k.cliente_id=? AND k.pets @> ?::jsonb AND k.status IN ('ativo','concluido','pausado')
+        AND EXISTS (SELECT 1 FROM pagamentos g WHERE g.contrato_id=k.id AND g.status='pago')`, [clienteId, pj]);
+      const v = await db.get(`SELECT COALESCE(SUM(LEAST(n, 2)),0)::int AS n, COUNT(*)::int AS dias FROM (SELECT v.data, COUNT(*) AS n FROM visitas v JOIN contratos k ON k.id=v.contrato_id
+        WHERE v.cliente_id=? AND v.status='feita' AND k.pets @> ?::jsonb GROUP BY v.data) x`, [clienteId, pj]);
+      const a = await db.get(`SELECT COUNT(DISTINCT v.contrato_id)::int AS n FROM avaliacoes a JOIN visitas v ON v.id=a.visita_id JOIN contratos k ON k.id=v.contrato_id WHERE v.cliente_id=? AND k.pets @> ?::jsonb`, [clienteId, pj]).catch(() => ({ n: 0 }));
+      const pts = (k.n || 0) * 100 + (v.n || 0) * 10 + ((a && a.n) || 0) * 15;
       let i = 0; NIVEIS_PET.forEach((x, j) => { if (pts >= x.pts) i = j; });
       const prox = NIVEIS_PET[i + 1] || null;
-      out.push({ pet_id: p.id, nome: p.nome, especie: p.especie, pedidos: k.n || 0, visitas: v.n || 0, avaliacoes: (a && a.n) || 0, pontos: pts, nivel: { ...NIVEIS_PET[i], i },
+      out.push({ pet_id: p.id, nome: p.nome, especie: p.especie, foto: p.foto, desde: p.criado_em, pedidos: k.n || 0, visitas: v.n || 0, dias: v.dias || 0, avaliacoes: (a && a.n) || 0, pontos: pts, nivel: { ...NIVEIS_PET[i], i },
         proximo: prox ? { ...prox, faltam: prox.pts - pts, pct: Math.round(((pts - NIVEIS_PET[i].pts) / (prox.pts - NIVEIS_PET[i].pts)) * 100) } : null });
     }
-    res.json({ niveis: NIVEIS_PET, cartoes: out, regras: [['📦', 'Cada pedido confirmado com o pet', 100], ['✅', 'Cada visita feita', 10], ['⭐', 'Cada avaliação que você deixa', 20]] });
+    // 🏆 ranking dos pets do cliente: quem mais participa das escalas
+    const rk = out.slice().sort((x, y) => y.pontos - x.pontos || y.visitas - x.visitas); rk.forEach((c, i) => { c.posicao = i + 1; });
+    return out;
+  }
+  c.cartoesPetDe = cartoesDe; c.NIVEIS_PET = NIVEIS_PET;
+  app.get('/api/cliente/pets/cartoes', auth, h(async (req, res) => {
+    res.json({ niveis: NIVEIS_PET, cartoes: await cartoesDe(req.usuario.id), regras: [['📦', 'Cada cuidado pago com o pet', 100], ['✅', 'Cada visita feita (até 2 por dia)', 10], ['⭐', 'Uma avaliação por cuidado', 15]] });
   }));
   app.get('/api/cliente/pets', auth, h(async (req, res) => res.json(await db.all('SELECT * FROM pets WHERE cliente_id=? AND ativo ORDER BY id', [req.usuario.id]))));
   async function salvarPet(req, id) {
@@ -262,7 +272,7 @@ module.exports = function (c) {
     const de = /^\d{4}-\d{2}-\d{2}$/.test(req.query.de || '') ? req.query.de : Precos.somaDias(Precos.iso(new Date()), -60);
     const ate = /^\d{4}-\d{2}-\d{2}$/.test(req.query.ate || '') ? req.query.ate : Precos.somaDias(Precos.iso(new Date()), 120);
     res.json(await db.all(`SELECT v.id, v.contrato_id, v.data::text AS data, v.horario, v.tipo, v.status, v.checkin_em, v.checkout_em, v.relatorio, v.comeu, v.passeio_min, v.humor, v.fotos, v.recado, v.tarefas,
-      split_part(e.nome, ' ', 1) AS cuidador, e.foto AS cuidador_foto, e.frase AS cuidador_frase, split_part(e2.nome, ' ', 1) AS cuidador2, e2.foto AS cuidador2_foto, v.duracao_min, v.rotina,
+      split_part(e.nome, ' ', 1) AS cuidador, e.foto AS cuidador_foto, e.frase AS cuidador_frase, v.a_caminho_em, v.a_caminho_min, split_part(e2.nome, ' ', 1) AS cuidador2, e2.foto AS cuidador2_foto, v.duracao_min, v.rotina,
       e.cor AS cuidador_cor, e.especialidade AS cuidador_esp, CASE WHEN e.origem='rodrigues' THEN 'rodrigues' WHEN e.id IS NOT NULL THEN 'equipe' END AS cuidador_selo, CASE WHEN COALESCE(e.origem,'')<>'rodrigues' THEN e.slug END AS cuidador_slug,
       e2.cor AS cuidador2_cor, CASE WHEN e2.origem='rodrigues' THEN 'rodrigues' WHEN e2.id IS NOT NULL THEN 'equipe' END AS cuidador2_selo, CASE WHEN COALESCE(e2.origem,'')<>'rodrigues' THEN e2.slug END AS cuidador2_slug,
       (SELECT a.nota FROM avaliacoes a WHERE a.visita_id=v.id LIMIT 1) AS minha_nota

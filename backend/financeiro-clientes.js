@@ -11,7 +11,7 @@ module.exports = (c) => {
   const n = (x) => Math.round(Number(x || 0) * 100) / 100;
 
   // versão do servidor: o painel avisa quando o Render ainda não terminou de atualizar
-  app.get('/api/versao-sistema', (req, res) => res.json({ build: '5.8.21' }));
+  app.get('/api/versao-sistema', (req, res) => res.json({ build: '5.8.26' }));
 
   // situação da conta de cada cliente (uma consulta só)
   const SQL_CLI = `SELECT c.id, c.nome, c.foto, c.telefone, c.bairro,
@@ -81,10 +81,12 @@ module.exports = (c) => {
   // 👥 equipe no mês: quantas escalas cada um fez (sem valores). O perfil vê só o dele.
   app.get('/api/admin/equipe/mes', auth, h(async (req, res) => {
     const mes = /^\d{4}-\d{2}$/.test(req.query.mes || '') ? req.query.mes : hojeSP().slice(0, 7);
-    const papel = req.usuario.papel; if (papel === 'freelancer') throw erro(403, 'Veja a sua folha de ponto.');
+    const papel = req.usuario.papel;   // (v5.8.22) o freelancer também vê o mês dele
     const eu = Number(req.usuario.id);
     // TuTu, CARINA… (o Administrador não tem agenda própria quando o TuTu tem perfil; freelancer tem a folha dele)
     const todos = (c.Distribuicao ? await c.Distribuicao.equipeAtiva() : await db.all("SELECT id, nome, foto, cor, especialidade, papel FROM equipe WHERE ativo ORDER BY id")).filter((e) => e.papel !== 'freelancer');
+    // freelancers que trabalharam com a gente no mês também aparecem para o Administrador
+    if (papel === 'dono') { const fr = await db.all("SELECT DISTINCT e.id, e.nome, e.foto, e.cor, e.especialidade, e.papel FROM equipe e JOIN visitas v ON e.id IN (v.cuidador_id, v.cuidador2_id) WHERE e.papel='freelancer' AND to_char(v.data,'YYYY-MM')=? ORDER BY e.id", [mes]); todos.push(...fr); }
     const eq = papel === 'dono' ? todos : todos.filter((e) => Number(e.id) === eu).concat(todos.some((e) => Number(e.id) === eu) ? [] : [await db.get('SELECT id, nome, foto, cor, especialidade FROM equipe WHERE id=?', [eu])].filter(Boolean));
     const ant = (() => { const d = new Date(mes + '-15T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); })();
     const out = [];
@@ -96,7 +98,7 @@ module.exports = (c) => {
           COUNT(*) FILTER (WHERE status='feita' AND ponto_ajustado)::int AS corrigidos
         FROM visitas WHERE (cuidador_id=? OR cuidador2_id=?) AND to_char(data,'YYYY-MM')=?`, [e.id, e.id, m]);
       const [a, b] = await Promise.all([q(mes), q(ant)]);
-      out.push({ id: e.id, nome: String(e.nome || '').split(' ')[0], foto: e.foto, cor: e.cor, especialidade: e.especialidade, ...a, mes_passado: { feitas: b.feitas, minutos: b.minutos } });
+      out.push({ id: e.id, nome: String(e.nome || '').split(' ')[0], foto: e.foto, cor: e.cor, especialidade: e.especialidade, freelancer: e.papel === 'freelancer', ...a, mes_passado: { feitas: b.feitas, minutos: b.minutos } });
     }
     res.json({ mes, equipe: out });
   }));

@@ -139,11 +139,17 @@
   // ------------------------------------------------ agenda
   let diaSel = null, cuidSel = null;   // (v4) null = segue o perfil escolhido
   P.aoTrocarPerfil = () => { cuidSel = null; };
+  // (v5.8.24) 📅 PRÓXIMOS DIAS: a escala inteira de quem está selecionado (30 dias), dia por dia — toque para abrir
+  const proxDias = (lista, hoje) => { const l = (Array.isArray(lista) ? lista : []).filter((v) => ['agendada', 'em_andamento'].includes(v.status)).sort((a, b) => (a.data + a.horario < b.data + b.horario ? -1 : 1));
+    if (!l.length) return ''; const dias = [...new Set(l.map((v) => v.data))];
+    return `<section class="prox-dias"><h3>📅 Próximos dias <small>${dias.length} dia${dias.length > 1 ? 's' : ''} · ${l.length} horário${l.length > 1 ? 's' : ''}</small></h3>${dias.map((d) => { const dd = new Date(d + 'T12:00:00Z');
+      return `<div class="pd-dia ${d === hoje ? 'hoje' : ''}"><button type="button" class="pd-data" data-dia="${d}"><b>${dd.getUTCDate()}</b><small>${P.DSEM[dd.getUTCDay()]}</small></button><div class="pd-hs">${l.filter((v) => v.data === d).map((v) => `<button type="button" class="pd-h" data-visita="${v.id}"><b>${esc(P.HOR[v.horario] || v.horario)}</b><span>${esc(v.cliente || '')}${v.cuidador ? ' · ' + esc(String(v.cuidador).split(' ')[0]) : ''}</span></button>`).join('')}</div></div>`; }).join('')}</section>`; };
   P.telas.agenda = async (el) => {
     const hoje = P.hoje(); diaSel = diaSel || hoje;
     const d0 = new Date(diaSel + 'T12:00:00Z'); const ini = P.somaDias(diaSel, -d0.getUTCDay()); const fim = P.somaDias(ini, 6);
     if (cuidSel === null) cuidSel = P.perfilId() ? String(P.perfilId()) : '';
-    const [vis, eq] = await Promise.all([P.api('GET', `/admin/visitas?de=${ini}&ate=${fim}${cuidSel ? '&cuidador=' + cuidSel : ''}`), P.api('GET', '/admin/equipe')]);
+    const fimP = P.somaDias(hoje, 30);   // (v5.8.24) 📅 próximos dias: todos os horários marcados, não só o dia escolhido
+    const [vis, eq, prox] = await Promise.all([P.api('GET', `/admin/visitas?de=${ini}&ate=${fim}${cuidSel ? '&cuidador=' + cuidSel : ''}`), P.api('GET', '/admin/equipe'), P.api('GET', `/admin/visitas?de=${hoje}&ate=${fimP}${cuidSel ? '&cuidador=' + cuidSel : ''}`).catch(() => [])]);
     const porDia = {}; vis.forEach((v) => { if (v.status !== 'cancelada') (porDia[v.data] = porDia[v.data] || []).push(v); });
     const fimV = (v) => ['feita', 'dispensada', 'falta'].includes(v.status);   // (v5.8.18) o que terminou fica em "Escalas feitas"
     const doDia = vis.filter((v) => v.data === diaSel && v.status !== 'cancelada' && !fimV(v)); const nFim = vis.filter((v) => v.data === diaSel && fimV(v)).length;
@@ -152,6 +158,7 @@
       <div class="semana">${Array.from({ length: 7 }, (_, i) => { const d = P.somaDias(ini, i); const n = (porDia[d] || []).length; return `<button data-dia="${d}" aria-pressed="${d === diaSel}" class="${d === hoje ? 'hoje' : ''}"><small>${P.DSEM[i]}</small><b>${Number(d.slice(8))}</b><i>${n || ''}</i></button>`; }).join('')}</div>
       <div class="chips" style="margin-bottom:12px"><label class="chip"><input type="radio" name="cuid" value="" ${!cuidSel ? 'checked' : ''}><span>Todos</span></label>${eq.filter((e) => e.ativo).map((e) => `<label class="chip"><input type="radio" name="cuid" value="${e.id}" ${String(cuidSel) === String(e.id) ? 'checked' : ''}><span><i style="width:10px;height:10px;border-radius:50%;background:${esc(e.cor)};display:inline-block"></i>${esc(e.nome.split(' ')[0])}</span></label>`).join('')}</div>
       <div>${doDia.length ? doDia.map(cardVisita).join('') : P.vazio(nFim ? 'Tudo feito neste dia! 🎉' : 'Nenhuma visita neste dia.', true)}</div>
+      ${proxDias(prox, hoje)}
       ${nFim ? `<a class="fila-feitas" href="#/feitas"><span>📚 ${nFim} já ${nFim > 1 ? 'concluídas' : 'concluída'} neste dia</span><small>ver em Escalas feitas ›</small></a>` : ''}
       <button class="fab" id="nova-visita" aria-label="Marcar visita">${P.ICO.mais_um}</button>`;
     el.onclick = (ev) => {

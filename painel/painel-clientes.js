@@ -125,7 +125,7 @@
   function abaCuidados(el, d, recarregar) {
     el.innerHTML = (d.contratos.length ? d.contratos.map((k) => P.cardContrato(k)).join('') : P.vazio('Nenhum cuidado contratado ainda.')) + `<button class="bt borda cheio" style="margin-top:12px" id="novo-ct">+ Montar cuidado para este cliente</button><button class="bt borda cheio" style="margin-top:8px" id="nova-vis">+ Marcar visita (apresentação ou avulsa)</button>`;
     el.onclick = (ev) => { const b = ev.target.closest('[data-contrato]'); if (b) return P.editarContrato(d.contratos.find((k) => String(k.id) === b.dataset.contrato), recarregar);
-      if (ev.target.closest('#novo-ct')) return P.novoContrato(d.cliente, d.pets.filter((p) => p.ativo), recarregar); if (ev.target.closest('#nova-vis')) P.novaVisita(d.cliente.id, P.hoje(), recarregar); };
+      if (ev.target.closest('#novo-ct')) return P.montarCuidado ? P.montarCuidado(d, null, recarregar) : P.novoContrato(d.cliente, d.pets.filter((p) => p.ativo), recarregar); if (ev.target.closest('#nova-vis')) P.novaVisita(d.cliente.id, P.hoje(), recarregar); };
   }
   function abaVisitas(el, d) {
     const l = d.visitas;
