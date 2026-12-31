@@ -1945,3 +1945,14 @@ body.modo-previa .topo, body.modo-previa .rodape, body.modo-previa .zap-flutua, 
 .rel-dc{display:grid;gap:4px}.rel-h small{color:var(--texto2)}.rel-txt{margin:4px 0;font-style:italic;color:var(--cacau)}
 .rel-midias{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px}.rel-m{position:relative;display:block;aspect-ratio:1;border-radius:12px;overflow:hidden;background:#000}.rel-m img{width:100%;height:100%;object-fit:cover}.rel-m.video i{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:24px;font-style:normal;text-shadow:0 2px 8px rgba(0,0,0,.6)}
 .rel-acoes{display:flex;flex-wrap:wrap;gap:8px}
+/* (v5.8.29) 📅 visitas agrupadas por dia */
+.vd{display:grid;grid-template-columns:62px 1fr;gap:14px;align-items:start;padding:14px 0;border-bottom:1px solid var(--linha)}.vd:last-of-type{border-bottom:0}
+.vd .dia{display:grid;justify-items:center;padding:8px 4px;border-radius:16px;background:color-mix(in srgb,var(--mel) 30%,var(--papel));color:var(--cacau)}.vd .dia b{font-size:24px;line-height:1}.vd .dia small{font-size:11.5px;text-transform:uppercase;font-weight:700}
+.vd.hoje .dia{background:var(--laranja);color:#fff}
+.vd-corpo{display:grid;gap:8px;min-width:0}
+.vd-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--cacau) 5%,var(--papel));border:1px solid var(--linha)}.vd-h b{font-size:15px}.vd-h small{color:var(--texto2)}.vd-h .st{margin-left:auto}
+.vd-mais{display:block;text-align:center;padding:12px;font-weight:700;color:var(--cacau)}
+/* (v5.8.29) 💬 conversa: Suporte + quem está no trabalho */
+.chat-sub{margin:-4px 0 10px;color:var(--texto2);font-size:14px}
+.chat-trab{display:grid;gap:6px;margin-bottom:10px;padding:12px;border-radius:16px;background:color-mix(in srgb,#33D69F 16%,var(--papel));border:1px solid color-mix(in srgb,#33D69F 45%,transparent)}.chat-trab small{color:var(--texto2)}
+.chat-para{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.chat-para span{font-size:13px;font-weight:700}.chat-para button{border:1px solid var(--linha);background:var(--papel);color:var(--cacau);border-radius:999px;padding:6px 12px;font-weight:700;cursor:pointer}.chat-para button[aria-pressed="true"]{background:var(--laranja);color:#fff;border-color:var(--laranja)}

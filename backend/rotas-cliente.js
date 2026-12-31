@@ -301,14 +301,18 @@ module.exports = function (c) {
 
   // ------------------------------------------------ conversa, avisos, avaliação
   app.get('/api/cliente/mensagens', auth, h(async (req, res) => {
-    const l = await db.all('SELECT m.id, m.de, m.texto, m.foto, m.criado_em, split_part(e.nome, \' \', 1) AS equipe_nome FROM mensagens m LEFT JOIN equipe e ON e.id=m.equipe_id WHERE m.cliente_id=? ORDER BY m.id DESC LIMIT 200', [req.usuario.id]);
+    // (v5.8.29) o Administrador aparece como "Suporte"; TuTu e CARINA com o primeiro nome (conversa do trabalho)
+    const l = await db.all("SELECT m.id, m.de, m.texto, m.foto, m.criado_em, CASE WHEN e.papel='dono' THEN 'Suporte' ELSE split_part(e.nome, ' ', 1) END AS equipe_nome, split_part(p.nome, ' ', 1) AS para_nome FROM mensagens m LEFT JOIN equipe e ON e.id=m.equipe_id LEFT JOIN equipe p ON p.id=m.para_equipe_id WHERE m.cliente_id=? ORDER BY m.id DESC LIMIT 200", [req.usuario.id]);
     await db.run("UPDATE mensagens SET lida=TRUE WHERE cliente_id=? AND de='equipe' AND NOT lida", [req.usuario.id]);
     res.json(l.reverse());
   }));
   app.post('/api/cliente/mensagens', auth, h(async (req, res) => {
     const b = req.body || {}; const texto = txt(b.texto, 2000); const foto = b.foto ? await arquivoDoCliente(b.foto, req.usuario.id) : null;
     if (!texto && !foto) throw erro(400, 'Escreva a mensagem.');
-    res.json(await db.get("INSERT INTO mensagens (cliente_id, de, texto, foto) VALUES (?, 'cliente', ?, ?) RETURNING id, de, texto, foto, criado_em", [req.usuario.id, texto, foto]));
+    // (v5.8.29) "para" = quem está no trabalho agora (só enquanto a conversa do trabalho está aberta); senão vai para o Suporte
+    let para = b.para ? Number(b.para) : null; if (para && !(c.janelaConversa && await c.janelaConversa(para, req.usuario.id))) throw erro(400, 'A conversa com a equipe fechou (o trabalho terminou). Sua mensagem pode ir para o Suporte.');
+    res.json(await db.get("INSERT INTO mensagens (cliente_id, de, texto, foto, para_equipe_id) VALUES (?, 'cliente', ?, ?, ?) RETURNING id, de, texto, foto, criado_em", [req.usuario.id, texto, foto, para]));
+    if (para && c.pushEquipe) c.pushEquipe([para], { titulo: '💬 Mensagem do cliente', texto: (texto || '📷 foto').slice(0, 120), link: '#/inicio', tag: 'chat-' + req.usuario.id }).catch(() => {});
   }));
   app.get('/api/cliente/avisos', auth, h(async (req, res) => {
     const l = await db.all('SELECT * FROM notificacoes WHERE cliente_id=? ORDER BY id DESC LIMIT 50', [req.usuario.id]);

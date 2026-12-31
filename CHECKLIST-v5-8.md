@@ -96,3 +96,11 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 - [x] 💬 WhatsApp num toque: no perfil, na aba de cuidados (chamar e mandar o link do site para ele agendar e pagar sozinho) e na lista da Nova escala
 - [x] 🎨 Nova escala: cartões de cliente bonitos (foto redonda certinha, pets com foto, bairro, cuidado ativo) — corrigida a foto esticada
 - [x] Testes: v5828 17/17 + todos os anteriores
+
+## v5.8.29 — 31/12/2026
+- [x] 🛠 Início do Administrador = operação: quem trabalha hoje (foto, quantos horários, em visita agora / próximo), alertas (sem ponto, sem ninguém, sem entrada) e próximos dias da equipe — sem cartões de cliente
+- [x] 📋 Aba nova "Escalas de hoje" (Administrador): separado por quem vai, com o pet, o cliente, o endereço, a hora, a situação e 💬 Cliente / 🗺️ Rota / ▶ Abrir
+- [x] 🐱 Personagem animado do pet com as cores da foto (base, manchas, barriga; pisca, mexe o rabo e a cabeça) + a foto no cantinho
+- [x] 📅 Cliente e perfis: visitas agrupadas por dia (sem repetir o mesmo dia e o mesmo nome)
+- [x] 💬 Conversa: o Administrador aparece para o cliente como "Suporte" (a qualquer hora); TuTu e CARINA só na hora do trabalho (30 min antes até bater a saída); freelancer não conversa
+- [x] Testes: v5829 9/9, v5829b, v5829c 11/11 + anteriores

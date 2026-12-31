@@ -19,7 +19,7 @@
 
   // ================================================================ menu em grupos
   const GRUPO = {
-    inicio: 'Dia a dia', visitas: 'Dia a dia', pedidos: 'Dia a dia', agenda: 'Dia a dia', diario: 'Dia a dia', escala: 'Dia a dia', ponto: 'Dia a dia', aovivo: 'Dia a dia', mapa: 'Dia a dia',
+    inicio: 'Dia a dia', hoje: 'Dia a dia', visitas: 'Dia a dia', pedidos: 'Dia a dia', agenda: 'Dia a dia', diario: 'Dia a dia', escala: 'Dia a dia', ponto: 'Dia a dia', aovivo: 'Dia a dia', mapa: 'Dia a dia',
     clientes: 'Clientes', captacao: 'Clientes', conversas: 'Clientes', avisos: 'Clientes', avaliacoes: 'Clientes', espera: 'Clientes', patinhas: 'Clientes', termos: 'Clientes',
     financeiro: 'Dinheiro', contratos: 'Dinheiro', valores: 'Dinheiro', planos: 'Dinheiro', loja: 'Dinheiro',
     site: 'Site', galeria: 'Site', prints: 'Site', letreiro: 'Site', bairros: 'Site', qrcode: 'Site',

@@ -72,9 +72,9 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
     return { agora: ag, antes_min: C.localizacao_antes_min, por };
   }
   const SEL = `SELECT v.id, v.data::text AS data, v.horario, v.duracao_min, v.status, v.tipo, v.checkin_em, v.checkout_em, v.cuidador_id, v.cuidador2_id, v.ponto_obs, v.rotina, v.checkin_dist_m, v.checkout_dist_m,
-      c.id AS cliente_id, c.lat AS cliente_lat, c.lng AS cliente_lng, c.nome AS cliente, c.foto AS cliente_foto, c.bairro, c.rua, c.numero, e.nome AS cuidador,
-      (SELECT json_agg(json_build_object('nome', p.nome, 'especie', p.especie)) FROM pets p WHERE p.cliente_id=c.id AND p.ativo) AS pets
-    FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e ON e.id=v.cuidador_id`;
+      c.id AS cliente_id, c.lat AS cliente_lat, c.lng AS cliente_lng, c.nome AS cliente, c.foto AS cliente_foto, c.bairro, c.rua, c.numero, c.telefone AS cliente_telefone, e.nome AS cuidador, e2.nome AS cuidador2, v.local,
+      (SELECT json_agg(json_build_object('id', p.id, 'nome', p.nome, 'especie', p.especie, 'foto', p.foto, 'cores', p.cores) ORDER BY p.id) FROM pets p WHERE p.cliente_id=c.id AND p.ativo) AS pets
+    FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e ON e.id=v.cuidador_id LEFT JOIN equipe e2 ON e2.id=v.cuidador2_id`;   // (v5.8.29) foto e cores do pet (personagem animado), WhatsApp do cliente e quem vai junto
   const comJanela = (v) => { Object.assign(v, janela(v)); const l = Array.isArray(v.rotina) ? v.rotina : []; v.rotina_feitos = l.filter((x) => x.ok).length; v.rotina_total = l.length; delete v.rotina; return v; };
   const okNum = (x) => x != null && x !== '' && isFinite(Number(x));
   const distM = (v, lat, lng) => { if (!okNum(lat) || !okNum(lng) || !okNum(v.cliente_lat)) return null; const R = 6371000, r = Math.PI / 180; const dLat = (v.cliente_lat - lat) * r, dLng = (v.cliente_lng - lng) * r;
@@ -87,7 +87,7 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
   app.get('/api/admin/ponto/hoje', auth, h(async (req, res) => {
     const ag = agoraSP(); const pf = req.query.perfil;
     const hoje = (await db.all(SEL + ` WHERE v.data=? AND v.status NOT IN ('cancelada','falta','dispensada')` + doPerfil(pf), [ag.data, ...valsPerfil(pf)])).map(comJanela).sort((a, b) => a.ini - b.ini);
-    const prox = (await db.all(`SELECT v.id, v.data::text AS data, v.horario, v.duracao_min, v.status, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id
+    const prox = (await db.all(`SELECT v.id, v.data::text AS data, v.horario, v.duracao_min, v.status, v.cuidador_id, v.cuidador2_id, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id
       WHERE v.data BETWEEN ?::date AND ?::date + 90 AND v.status IN ('agendada','em_andamento')` + doPerfil(pf) + ' ORDER BY v.data, v.horario LIMIT 400', [ag.data, ag.data, ...valsPerfil(pf)])).map(comJanela);   // (v5.8.21) a escala inteira (90 dias), não só 7
     // (v5.8.23) ⏳ horários de cuidados sem a entrada paga (a equipe não vai até pagar ou o Administrador liberar)
     const ids = [...hoje.map((v) => v.id), ...prox.map((v) => v.id)]; const semE = new Set();
@@ -95,7 +95,7 @@ module.exports = function ({ app, db, cfg, salvarCfg, h, erro, txt, auth, authCl
         AND EXISTS (SELECT 1 FROM pagamentos g3 WHERE g3.contrato_id=k.id AND g3.status <> 'cancelado')
         AND NOT EXISTS (SELECT 1 FROM pagamentos g WHERE g.contrato_id=k.id AND g.status IN ('pago','em_analise') AND (g.parcela='entrada' OR NOT EXISTS (SELECT 1 FROM pagamentos g2 WHERE g2.contrato_id=k.id AND g2.parcela='entrada' AND g2.status <> 'cancelado')))`, [ids]).catch(() => [])).forEach((x) => semE.add(x.id));
     hoje.forEach((v) => { v.sem_entrada = semE.has(v.id); });
-    res.json({ agora: ag, conf: await conf(), hoje, proximas: prox.map((v) => ({ id: v.id, data: v.data, inicio: v.inicio, termino: v.termino, cliente: v.cliente, status: v.status, sem_entrada: semE.has(v.id) })) });
+    res.json({ agora: ag, conf: await conf(), hoje, proximas: prox.map((v) => ({ id: v.id, data: v.data, inicio: v.inicio, termino: v.termino, cliente: v.cliente, status: v.status, sem_entrada: semE.has(v.id), cuidador_id: v.cuidador_id, cuidador2_id: v.cuidador2_id })) });
   }));
   app.post('/api/admin/ponto/:id/entrada', auth, h(async (req, res) => {
     const v = await visita(req.params.id); const C = await conf(); const ag = agoraSP();

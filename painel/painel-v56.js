@@ -7,7 +7,7 @@
   const esc = P.esc || ((s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   // ordem recomendada: o que mais se usa no dia primeiro; o que quase não se mexe por último
   const RECOMENDADO = [
-    ['Dia a dia', ['inicio', 'montar', 'feitas', 'pedidos', 'visitas', 'agenda', 'escala', 'diario', 'ponto', 'aovivo', 'mapa']],
+    ['Dia a dia', ['inicio', 'hoje', 'montar', 'feitas', 'pedidos', 'visitas', 'agenda', 'escala', 'diario', 'ponto', 'aovivo', 'mapa']],
     ['Clientes', ['clientes', 'conversas', 'avisos', 'captacao', 'avaliacoes', 'espera', 'patinhas', 'termos']],
     ['Dinheiro', ['financeiro', 'valores', 'contratos', 'planos', 'loja']],
     ['Site', ['site', 'vitrine', 'galeria', 'prints', 'bairros', 'letreiro', 'qrcode']],

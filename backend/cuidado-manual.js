@@ -414,4 +414,5 @@ module.exports = function (c) {
     const l = (await db.all(SELAG, [k.id])).map(({ cuidador_id, cuidador2_id, ponto_obs, ...v }) => v);
     res.json({ visitas: l, combinado: (((k.detalhe || {}).casa || (k.detalhe || {}).passeio || {}).agenda || []) });
   }));
+  return { pushEquipe };   // (v5.8.29) o servidor usa para avisar quem está no trabalho
 };

@@ -566,7 +566,13 @@ module.exports = function (c) {
   }));
   app.get('/api/admin/conversas/:id', auth, h(async (req, res) => {
     const id = Number(req.params.id);
-    const l = await db.all('SELECT m.id, m.de, m.texto, m.foto, m.criado_em, e.nome AS equipe_nome FROM mensagens m LEFT JOIN equipe e ON e.id=m.equipe_id WHERE m.cliente_id=? ORDER BY m.id DESC LIMIT 300', [id]);
+    // (v5.8.29) perfil (TuTu/CARINA): só a conversa do trabalho de hoje com este cliente; o Administrador vê tudo
+    const ePerfil = req.usuario.papel === 'perfil'; const jan = ePerfil && c.janelaConversa ? await c.janelaConversa(req.usuario.id, id) : null;
+    if (ePerfil && !jan) throw erro(403, 'A conversa com o cliente abre só na hora do trabalho (30 min antes até a saída).');
+    const l = ePerfil ? await db.all(`SELECT m.id, m.de, m.texto, m.foto, m.criado_em, CASE WHEN e.papel='dono' THEN 'Suporte' ELSE e.nome END AS equipe_nome FROM mensagens m LEFT JOIN equipe e ON e.id=m.equipe_id
+          WHERE m.cliente_id=? AND m.criado_em::date = (NOW() AT TIME ZONE 'America/Sao_Paulo')::date AND (m.equipe_id=? OR m.para_equipe_id=?) ORDER BY m.id DESC LIMIT 200`, [id, req.usuario.id, req.usuario.id])
+      : await db.all("SELECT m.id, m.de, m.texto, m.foto, m.criado_em, CASE WHEN e.papel='dono' THEN 'Suporte (você)' ELSE e.nome END AS equipe_nome, p.nome AS para_nome FROM mensagens m LEFT JOIN equipe e ON e.id=m.equipe_id LEFT JOIN equipe p ON p.id=m.para_equipe_id WHERE m.cliente_id=? ORDER BY m.id DESC LIMIT 300", [id]);
+    if (ePerfil) { await db.run("UPDATE mensagens SET lida=TRUE WHERE cliente_id=? AND de='cliente' AND para_equipe_id=? AND NOT lida", [id, req.usuario.id]); return res.json({ cliente: await db.get('SELECT id, nome, foto FROM clientes WHERE id=?', [id]), mensagens: l.reverse(), trabalho: jan }); }
     await db.run("UPDATE mensagens SET lida=TRUE WHERE cliente_id=? AND de='cliente' AND NOT lida", [id]);
     res.json({ cliente: await db.get('SELECT id, nome, foto, telefone FROM clientes WHERE id=?', [id]), mensagens: l.reverse() });
   }));
@@ -575,7 +581,8 @@ module.exports = function (c) {
     if (!texto && !foto) throw erro(400, 'Escreva a mensagem.');
     if (!(await db.get('SELECT id FROM clientes WHERE id=?', [id]))) throw erro(404, 'Cliente não encontrado.');
     if (foto) await db.run("UPDATE arquivos SET dono_tipo='cliente', dono_id=?, publico=FALSE WHERE id=?", [id, foto]);
-    res.json(await db.get("INSERT INTO mensagens (cliente_id, de, equipe_id, texto, foto) VALUES (?, 'equipe', ?, ?, ?) RETURNING id, de, texto, foto, criado_em", [id, req.usuario.id, texto, foto]));
+    if (req.usuario.papel === 'perfil' && !(c.janelaConversa && await c.janelaConversa(req.usuario.id, id))) throw erro(403, 'A conversa fechou: só dá para falar com o cliente na hora do trabalho.');   // (v5.8.29)
+    res.json(await db.get("INSERT INTO mensagens (cliente_id, de, equipe_id, texto, foto, para_equipe_id) VALUES (?, 'equipe', ?, ?, ?, ?) RETURNING id, de, texto, foto, criado_em", [id, req.usuario.id, texto, foto, req.usuario.papel === 'perfil' ? req.usuario.id : null]));
   }));
 
   // ------------------------------------------------ avisos para os clientes

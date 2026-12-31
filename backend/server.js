@@ -399,6 +399,9 @@ async function limiteFreela(req) {
     if (u === '/api/admin/pedidos' && m === 'GET') { req.query.perfil = String(id); return null; }
     if ((x = /^\/api\/admin\/clientes\/(\d+)$/.exec(u)) && m === 'GET') return (await meuCliente(x[1])) ? null : nao();
     if (u === '/api/admin/contadores') return { freelancer: true, perfil: true };
+    // (v5.8.29) 💬 TuTu e CARINA conversam com o cliente só na hora do trabalho (a rota confere a janela)
+    if (u === '/api/admin/conversa/trabalho' && m === 'GET') return null;
+    if ((x = /^\/api\/admin\/conversas\/(\d+)$/.exec(u)) && ['GET', 'POST'].includes(m)) return (ctx.janelaConversa && await ctx.janelaConversa(id, Number(x[1]))) ? null : nao();
   }
   // (v4.9) o próprio perfil (foto, frase, biografia e a página no site): cada um mexe no seu
   if ((x = /^\/api\/admin\/equipe\/(\d+)(\/pagina)?$/.exec(u)) && (m === 'PUT' || (m === 'GET' && x[2])) && Number(x[1]) === id) return null;
@@ -634,9 +637,9 @@ require('./vitrine')(ctx);   // (v5.7) 🏆 pet shops parceiros no site (página
 ctx.avisarAdmin = require('./avisos-admin')({ ...ctx, AvisosFim, enviarPush: Ponto.enviarPush }).avisarAdmin;
 require('./financeiro-clientes')(ctx);
 { const Cob = require('./cobranca-auto')({ ...ctx, Ponto }); ctx.situacaoEntrada = Cob.situacaoEntrada; ctx.prazoEntrada = Cob.prazoEntrada; }
-require('./inteligencia')({ ...ctx, avisar: Ponto.avisar, enviarPush: Ponto.enviarPush, Ponto });   // (v5.8.27) ☀️ roteiro 7h, 🌙 véspera 20h, 📄 relatório final
+{ const I = require('./inteligencia')({ ...ctx, avisar: Ponto.avisar, enviarPush: Ponto.enviarPush, Ponto }); ctx.janelaConversa = I.janelaConversa; }   // (v5.8.27) ☀️ roteiro 7h, 🌙 véspera 20h, 📄 relatório final
 require('./operacao')({ ...ctx, Escala });   // (v5.8.22) 🗺️ roteiro, 🚗 a caminho, 🗓️ semana fixa, 🔁 renovação, 📊 fechamento e 💾 cópia   // (v5.8.22) 💳 75% + restante até o fim do último horário, lembretes automáticos   // (v5.8.21) 💰 financeiro por cliente, painel geral e equipe no mês
-require('./cuidado-manual')({ ...ctx, enviarPush: Ponto.enviarPush });   // (v5.8.16) 🗓️ montar o cuidado pelo perfil do cliente   // (v5.8.2) 🔔 avisos no celular do administrador (ntfy)
+{ const CM = require('./cuidado-manual')({ ...ctx, enviarPush: Ponto.enviarPush }); ctx.pushEquipe = CM.pushEquipe; }   // (v5.8.16) 🗓️ montar o cuidado pelo perfil do cliente   // (v5.8.2) 🔔 avisos no celular do administrador (ntfy)
 async function lembrarRestantes() {
   return;   // (v5.8.22) substituído pela cobrança no automático (cobranca-auto.js), que avisa na hora certa e não repete
   const hojeSP = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);

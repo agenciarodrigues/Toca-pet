@@ -79,5 +79,37 @@ module.exports = function (c) {
     const r = await db.get("SELECT COUNT(*)::int AS n FROM visitas WHERE contrato_id=? AND status IN ('agendada','em_andamento')", [v.contrato_id]);
     if (r && r.n === 0) await avisar(v.cliente_id, '📄 O relatório do cuidado está pronto', 'Veja os dias, os horários, as fotos e as anotações. Se gostou, deixe sua avaliação 💛', '#/area/relatorio/' + v.contrato_id).catch(() => {});
   });
-  return { avisarDia };
+  // (v5.8.29) 🎨 cores da pelagem do pet (o painel tira da foto uma vez e guarda): o personagem animado fica com a cara dele
+  app.post('/api/admin/pets/:id/cores', autenticar('equipe'), h(async (req, res) => {
+    const b = (req.body || {}).cores || {}; const hex = (x) => (/^#[0-9a-f]{6}$/i.test(String(x || '')) ? String(x).toLowerCase() : null);
+    const cores = { base: hex(b.base), manchas: hex(b.manchas), barriga: hex(b.barriga), padrao: ['liso', 'manchas', 'tricolor', 'listras'].includes(b.padrao) ? b.padrao : 'liso', foto: Number(b.foto) || null };
+    if (!cores.base) throw erro(400, 'Cor inválida.');
+    await db.run('UPDATE pets SET cores=?::jsonb WHERE id=?', [JSON.stringify(cores), Number(req.params.id)]); res.json({ ok: true, cores });
+  }));
+  // ====================================================================
+  // (v5.8.29) 💬 CONVERSA: o Administrador fala como "Suporte" (a qualquer hora). TuTu e CARINA falam com o cliente
+  //  SÓ durante o trabalho (de 30 min antes do horário até bater a saída). Fechou o trabalho, fecha a conversa.
+  //  Freelancer da Rodrigues não conversa com cliente.
+  // ====================================================================
+  const minSP = () => { const a = agoraSP(); return a.getUTCHours() * 60 + a.getUTCMinutes(); };
+  const mm = (h0) => { const m = /^(\d\d):(\d\d)$/.exec(hm(h0) || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  async function janelas(filtro, vals) {   // horários de hoje com a conversa aberta
+    const l = await db.all(`SELECT v.id, v.cliente_id, v.horario, v.duracao_min, v.status, v.checkin_em, v.cuidador_id, v.cuidador2_id, e1.nome AS n1, e1.foto AS f1, e1.papel AS p1, e2.nome AS n2, e2.foto AS f2, e2.papel AS p2
+      FROM visitas v LEFT JOIN equipe e1 ON e1.id=v.cuidador_id LEFT JOIN equipe e2 ON e2.id=v.cuidador2_id WHERE v.data=? AND v.status IN ('agendada','em_andamento') AND ${filtro}`, [hojeSP(), ...vals]);
+    const agora = minSP(); const out = [];
+    for (const v of l) { const ini = mm(v.horario); if (ini == null) continue; const fim = ini + (Number(v.duracao_min) || 60);
+      const aberta = v.status === 'em_andamento' || (agora >= ini - 30 && agora <= fim + 15); if (!aberta) continue;
+      for (const [id, n, f, pp] of [[v.cuidador_id, v.n1, v.f1, v.p1], [v.cuidador2_id, v.n2, v.f2, v.p2]]) if (id && pp !== 'freelancer') out.push({ visita_id: v.id, cliente_id: v.cliente_id, equipe_id: Number(id), nome: String(n || '').split(' ')[0], foto: f, desde: ini - 30, ate: v.status === 'em_andamento' ? null : fim + 15, na_casa: v.status === 'em_andamento' }); }
+    return out;
+  }
+  c.janelaConversa = async (equipeId, clienteId) => (await janelas('(v.cuidador_id=? OR v.cuidador2_id=?) AND v.cliente_id=?', [equipeId, equipeId, clienteId]))[0] || null;
+  app.get('/api/cliente/conversa/trabalho', autenticar('cliente'), h(async (req, res) => {
+    const l = await janelas('v.cliente_id=?', [req.usuario.id]); const vistos = new Set();
+    res.json({ abertos: l.filter((x) => !vistos.has(x.equipe_id) && vistos.add(x.equipe_id)).map((x) => ({ id: x.equipe_id, nome: x.nome, foto: x.foto, na_casa: x.na_casa })) });
+  }));
+  // TuTu e CARINA: com quais clientes a conversa está aberta agora
+  app.get('/api/admin/conversa/trabalho', autenticar('equipe'), h(async (req, res) => {
+    const l = await janelas('(v.cuidador_id=? OR v.cuidador2_id=?)', [req.usuario.id, req.usuario.id]); res.json({ abertas: l.filter((x) => x.equipe_id === Number(req.usuario.id)) });
+  }));
+  return { avisarDia, janelaConversa: c.janelaConversa };
 };

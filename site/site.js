@@ -567,7 +567,7 @@
       + (F ? cartaoFidelidade(F, true) + notaGuardadas(F) : '')
       + (F && S.site.loja && S.site.loja.visivel && F.saldo_reais > 0 ? `<a class="usa-cb" href="#/loja"><span>🛍️ Você tem <b>${brl(F.saldo_reais)}</b> de desconto em patinhas para usar na ${esc(S.site.loja.titulo || 'lojinha')}.</span><b>Ver produtos</b></a>` : '')
       + `<div class="cartao"><h2>Meus pets</h2><div class="lista-pets">${S.pets.map(cardPet).join('')}<a class="pet-novo" href="#/area/pet/novo">${Ilustra.pata}<span>Cadastrar pet</span></a></div></div>
-      <div class="cartao"><h2>Próximas visitas</h2>${prox.length ? prox.slice(0, 5).map(linhaVisita).join('') : `<div class="vazio"><p>Nenhuma visita marcada.</p>${S.pets.length ? '<a class="bt laranja" href="#/area/contratar">Montar o cuidado</a>' : ''}</div>`}</div>
+      <div class="cartao"><h2>Próximas visitas</h2>${prox.length ? diasVisitas(prox, 4) : `<div class="vazio"><p>Nenhuma visita marcada.</p>${S.pets.length ? '<a class="bt laranja" href="#/area/contratar">Montar o cuidado</a>' : ''}</div>`}</div>
       ${ativos.length ? `<div class="cartao"><h2>Seus pedidos e cuidados</h2>${ativos.map(cartaoContrato).join('')}</div>` : ''}
       ${(() => { const u = cts.find((c) => ['concluido', 'ativo', 'aguardando_pagamento'].includes(c.status) && (c.detalhe || {}).casa); if (!u || !S.pets.length) return ''; const d = u.detalhe; const nomesP = (u.pets || []).map((id) => (S.pets.find((p) => p.id === id) || {}).nome).filter(Boolean);
         return `<div class="cartao repetir-card"><div><b>🔁 Pedir de novo</b><small>${esc((d.plano || {}).nome || 'Cuidado em casa')} · ${esc(nomesP.join(' e ') || 'seus pets')} · ${(d.casa.chegadas || [d.casa.chegada]).filter(Boolean).map(esc).join(' e ')} · ${String(d.casa.horas).replace('.', ',')}h</small></div><button class="bt laranja pequeno" data-repetir="${u.id}">Escolher a data</button></div>`; })()}`;
@@ -658,6 +658,16 @@
       <div class="qc-txt"><small>QUEM VAI NA SUA CASA</small><b>${n1}${n2 ? ' e ' + n2 : ''}</b>${seloEq(v.cuidador_selo)}${esp ? `<span class="qc-esp">${esp}</span>` : ''}${v.cuidador_frase ? `<em>“${esc(v.cuidador_frase)}”</em>` : ''}
         <span>${DSEM[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]} · ${esc(faixaVisita(v))}</span><span class="qc-ok">🟢 Você recebe um aviso quando chegar e quando sair</span>
         ${v.cuidador_slug ? `<a class="qc-link" href="#/equipe/${esc(v.cuidador_slug)}">Conhecer ${n1} ›</a>` : ''}</div></div>`;
+  }
+  // (v5.8.29) 📅 visitas AGRUPADAS POR DIA: um cartão por dia, com os horários dentro (sem repetir o dia e o nome)
+  function diasVisitas(l, maxDias) {
+    const dias = [...new Set(l.map((v) => v.data))].sort(); const mostra = maxDias ? dias.slice(0, maxDias) : dias; const hj = hojeISO();
+    const html = mostra.map((dt) => { const vs = l.filter((v) => v.data === dt).sort((a, b) => String(faixaVisita(a)).localeCompare(String(faixaVisita(b)))); const d = new Date(dt + 'T12:00:00');
+      const quem = [...new Set(vs.map((v) => v.cuidador).filter(Boolean))]; const q0 = vs.find((v) => v.cuidador);
+      return `<div class="vd ${dt === hj ? 'hoje' : ''}"><div class="dia"><small>${dt === hj ? 'hoje' : DSEM[d.getDay()]}</small><b>${d.getDate()}</b><small>${MESES[d.getMonth()].slice(0, 3)}</small></div>
+        <div class="vd-corpo">${quem.length ? `<span class="quem-mini">${q0 && q0.cuidador_foto ? `<img src="${imgPub(q0.cuidador_foto)}" alt="">` : `<i>${esc(quem[0][0])}</i>`}Com ${esc(quem.map((n) => n.split(' ')[0]).join(' e '))}</span>` : ''}
+          ${vs.map((v) => `<div class="vd-h"><b>${esc(faixaVisita(v))}</b>${v.tipo === 'apresentacao' ? '<small>visita de apresentação</small>' : v.tipo === 'passeio' ? '<small>🦮 passeio</small>' : ''}<span class="st ${v.status}">${ST_VIS[v.status] || v.status}</span>${aCaminho(v)}</div>`).join('')}</div></div>`; }).join('');
+    return html + (maxDias && dias.length > maxDias ? `<a class="vd-mais" href="#/area/visitas">Ver todos os ${dias.length} dias ›</a>` : '');
   }
   function linhaVisita(v) {
     const d = new Date(v.data + 'T12:00:00');
@@ -1321,7 +1331,7 @@
     const l = await api('GET', `/cliente/visitas?de=${hojeISO()}&ate=${somaDias(hojeISO(), 120)}`);
     const cts = await api('GET', '/cliente/contratos');
     const canc = cts.filter((c) => ['aguardando_pagamento', 'ativo'].includes(c.status) && Number(c.feitas) === 0);
-    el.innerHTML = quemVaiCard(l.find((v) => ['agendada', 'em_andamento'].includes(v.status))) + `<div class="cartao"><h2>Próximas visitas</h2>${l.length ? l.map(linhaVisita).join('') : '<div class="vazio">Nenhuma visita marcada.</div>'}</div>
+    el.innerHTML = quemVaiCard(l.find((v) => ['agendada', 'em_andamento'].includes(v.status))) + `<div class="cartao"><h2>Próximas visitas</h2>${l.length ? diasVisitas(l) : '<div class="vazio">Nenhuma visita marcada.</div>'}</div>
       ${canc.length ? `<div class="cartao"><h3>Precisa cancelar?</h3><p style="color:var(--texto2);margin:4px 0 10px">Grátis até ${S.site.planos.cancelamento_horas || 48}h antes da primeira visita.</p>${canc.map((c) => `<button class="bt claro pequeno" data-cancelar="${c.id}">Cancelar ${esc(nomePlano(c.plano))} de ${dataBR(c.inicio)}</button>`).join(' ')}</div>` : ''}`;
     el.onclick = async (ev) => { const b = ev.target.closest('[data-cancelar]'); if (!b) return; if (!confirm('Cancelar este cuidado?')) return; try { await api('POST', `/cliente/contratos/${b.dataset.cancelar}/cancelar`); toast('Cuidado cancelado.'); rotear(); } catch (e) { toast(e.message, 6000); } };
   }
@@ -1348,17 +1358,23 @@
 
   // ------------------------------------------------ conversa e avisos
   async function areaConversa(el) {
-    el.innerHTML = `<div class="cartao chat"><h2>Conversa com a equipe</h2><div class="chat-lista" id="chat-lista">${carregando()}</div>
+    el.innerHTML = `<div class="cartao chat"><h2>💬 Conversa com o Suporte</h2><p class="chat-sub">Dúvidas, recados e o que precisar, a qualquer hora.</p><div id="chat-trab"></div><div class="chat-lista" id="chat-lista">${carregando()}</div>
       <form class="chat-form" id="chat-form"><label class="bt-icone" aria-label="Enviar foto">📷<input type="file" accept="image/*" id="chat-foto"></label><textarea id="chat-txt" placeholder="Escreva aqui…" rows="1"></textarea><button class="bt" type="submit" aria-label="Enviar">Enviar</button></form></div>`;
     const lista = $('#chat-lista'); let ultimo = 0;
     async function puxar() {
       const l = await api('GET', '/cliente/mensagens'); const fim = l.length ? l[l.length - 1].id : 0; if (fim === ultimo && lista.dataset.ok) return; ultimo = fim; lista.dataset.ok = 1;
-      lista.innerHTML = l.length ? l.map((m) => `<div class="bal ${m.de === 'cliente' ? 'eu' : ''}">${m.texto ? esc(m.texto) : ''}${m.foto ? `<img src="${img(m.foto)}" alt="Foto" data-ampliar="${img(m.foto)}">` : ''}<small>${m.de === 'equipe' ? esc((m.equipe_nome || 'Equipe').split(' ')[0]) + ' · ' : ''}${new Date(m.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('')
+      lista.innerHTML = l.length ? l.map((m) => `<div class="bal ${m.de === 'cliente' ? 'eu' : ''}">${m.texto ? esc(m.texto) : ''}${m.foto ? `<img src="${img(m.foto)}" alt="Foto" data-ampliar="${img(m.foto)}">` : ''}<small>${m.de === 'equipe' ? esc(m.equipe_nome || 'Suporte') + ' · ' : m.para_nome ? 'para ' + esc(m.para_nome) + ' · ' : ''}${new Date(m.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></div>`).join('')
         : `<div class="vazio">${Ilustra.cao}<p>Mande uma mensagem: dúvidas, recados para a visita, o que precisar.</p></div>`;
       lista.scrollTop = lista.scrollHeight; S.cont.msgs = 0; montarMenu();
     }
-    await puxar(); clearInterval(S.poll); S.poll = setInterval(() => { if (!document.hidden && location.hash.startsWith('#/area/conversa')) puxar().catch(() => {}); else clearInterval(S.poll); }, 8000);
-    const enviar = async (corpo) => { await api('POST', '/cliente/mensagens', corpo); await puxar(); };
+    // (v5.8.29) 🟢 na hora do trabalho dá para falar direto com quem está na sua casa (TuTu ou CARINA); fora disso, com o Suporte
+    let para = null; let abertos = [];
+    async function trabalho() { try { abertos = (await api('GET', '/cliente/conversa/trabalho')).abertos || []; } catch (e) { abertos = []; } if (para && !abertos.some((a) => a.id === para)) para = null;
+      const box = $('#chat-trab'); if (!box) return; box.innerHTML = abertos.length ? `<div class="chat-trab"><b>🟢 ${esc(abertos.map((a) => a.nome).join(' e '))} ${abertos[0].na_casa ? 'está na sua casa agora' : 'está a caminho'}</b><small>Na hora do trabalho você pode falar direto. Depois, a conversa volta para o Suporte.</small>
+        <div class="chat-para"><span>Mandar para:</span><button type="button" data-para="" aria-pressed="${!para}">💬 Suporte</button>${abertos.map((a) => `<button type="button" data-para="${a.id}" aria-pressed="${para === a.id}">🐾 ${esc(a.nome)}</button>`).join('')}</div></div>` : ''; }
+    await Promise.all([puxar(), trabalho()]); clearInterval(S.poll); S.poll = setInterval(() => { if (!document.hidden && location.hash.startsWith('#/area/conversa')) { puxar().catch(() => {}); trabalho(); } else clearInterval(S.poll); }, 8000);
+    $('#chat-trab').onclick = (ev) => { const b = ev.target.closest('[data-para]'); if (!b) return; para = b.dataset.para ? Number(b.dataset.para) : null; trabalho(); };
+    const enviar = async (corpo) => { await api('POST', '/cliente/mensagens', para ? { ...corpo, para } : corpo); await puxar(); };
     $('#chat-form').onsubmit = async (ev) => { ev.preventDefault(); const t = $('#chat-txt'); const v = t.value.trim(); if (!v) return; t.value = ''; try { await enviar({ texto: v }); } catch (e) { t.value = v; toast(e.message); } };
     $('#chat-txt').onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && matchMedia('(min-width: 721px)').matches) { ev.preventDefault(); $('#chat-form').requestSubmit(); } };
     $('#chat-foto').onchange = async (ev) => { const f = ev.target.files[0]; if (!f) return; try { toast('Enviando a foto…'); const id = await enviarFoto(f, 'chat'); await enviar({ foto: id }); } catch (e) { toast(e.message); } ev.target.value = ''; };

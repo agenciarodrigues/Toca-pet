@@ -116,7 +116,7 @@
     async function puxar() {
       const r = await P.api('GET', '/admin/conversas/' + id); const lista = $('#cl'); if (!lista) return; $('#titulo').textContent = r.cliente ? r.cliente.nome : 'Conversa';
       const fim = r.mensagens.length ? r.mensagens[r.mensagens.length - 1].id : 0; if (fim === ult) return; ult = fim;
-      lista.innerHTML = r.mensagens.length ? r.mensagens.map((m) => `<div class="bal ${m.de === 'equipe' ? 'eu' : ''}">${m.texto ? esc(m.texto) : ''}${m.foto ? `<a href="${P.img(m.foto)}" target="_blank" rel="noopener"><img src="${P.img(m.foto)}" alt="Foto"></a>` : ''}<small>${m.de === 'equipe' ? esc((m.equipe_nome || '').split(' ')[0]) + ' · ' : ''}${P.quando(m.criado_em)}</small></div>`).join('') : P.vazio('Comece a conversa.');
+      lista.innerHTML = r.mensagens.length ? r.mensagens.map((m) => `<div class="bal ${m.de === 'equipe' ? 'eu' : ''}">${m.texto ? esc(m.texto) : ''}${m.foto ? `<a href="${P.img(m.foto)}" target="_blank" rel="noopener"><img src="${P.img(m.foto)}" alt="Foto"></a>` : ''}<small>${m.de === 'equipe' ? esc(/^Suporte/.test(m.equipe_nome || '') ? m.equipe_nome : (m.equipe_nome || '').split(' ')[0]) + ' · ' : m.para_nome ? '→ para ' + esc(String(m.para_nome).split(' ')[0]) + ' · ' : ''}${P.quando(m.criado_em)}</small></div>`).join('') : P.vazio('Comece a conversa.');
       lista.scrollTop = lista.scrollHeight; P.contadores();
     }
     await puxar(); const tm = setInterval(() => { if (!document.hidden) puxar().catch(() => {}); }, 7000); P.limparTela = () => clearInterval(tm);
