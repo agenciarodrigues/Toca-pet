@@ -198,7 +198,7 @@
             else { linha(`Enviando foto ${i + 1} de ${arqs.length}…`, i / arqs.length); const rf = await P.reduzirFoto(a); const x = await P.api('POST', `/admin/diario/${id2}/foto`, rf); midias.push({ id: x.id, tipo: 'foto', status: 'pronto', arquivo_id: x.arquivo_id }); }
           } catch (e) { erros++; P.toast(e.message, 6000); }
         }
-        linha(erros ? `${arqs.length - erros} de ${arqs.length} enviados` : 'Enviado ✅', 1); setTimeout(() => { if (prog.isConnected) prog.innerHTML = ''; }, 2500);
+        linha(erros ? `${arqs.length - erros} de ${arqs.length} enviados · ${erros} não ${erros > 1 ? 'foram' : 'foi'} (veja o aviso)` : `Enviado ✅${arqs.length > 1 ? ` (${arqs.length})` : ''}`, 1); setTimeout(() => { if (prog.isConnected) prog.innerHTML = ''; }, erros ? 9000 : 2500);
         const s = await P.api('GET', `/admin/diario/${id2}/status`); midias = s.midias || midias;
       } catch (e) { P.toast(e.message); } finally { enviando--; passo3(); }
     });

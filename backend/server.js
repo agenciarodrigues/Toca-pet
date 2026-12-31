@@ -429,6 +429,10 @@ async function guardarArquivo({ dataUrl, tipo, dono_tipo, dono_id, publico }) {
   const mime = m[1].toLowerCase(); if (!MIMES.includes(mime)) throw erro(400, 'Envie uma foto (JPG, PNG ou WEBP) ou um PDF.');
   const buf = Buffer.from(m[2], 'base64'); if (buf.length > 6 * 1024 * 1024) throw erro(400, 'Arquivo grande demais (máximo 6 MB).');
   if (buf.length < 50) throw erro(400, 'Arquivo vazio.');
+  // (v5.8.19) confere se o arquivo é mesmo o que diz ser (foto com defeito não entra)
+  const ASS = { 'image/jpeg': (b) => b[0] === 0xFF && b[1] === 0xD8, 'image/jpg': (b) => b[0] === 0xFF && b[1] === 0xD8, 'image/png': (b) => b.slice(0, 4).toString('hex') === '89504e47',
+    'image/webp': (b) => b.slice(0, 4).toString() === 'RIFF' && b.slice(8, 12).toString() === 'WEBP', 'application/pdf': (b) => b.slice(0, 4).toString() === '%PDF' };
+  if (ASS[mime] && !ASS[mime](buf)) throw erro(400, mime === 'application/pdf' ? 'Esse PDF está com defeito. Tente outro.' : 'Essa foto está com defeito (não abre). Tente outra ou tire pelo botão 📷 Tirar foto.');
   const r = await db.get('INSERT INTO arquivos (dono_tipo, dono_id, tipo, publico, mime, dados, tamanho) VALUES (?,?,?,?,?,?,?) RETURNING id', [dono_tipo, dono_id || null, tipo || 'foto', !!publico, mime, buf, buf.length]);
   return r.id;
 }

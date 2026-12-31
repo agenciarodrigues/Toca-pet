@@ -13,13 +13,33 @@
   const durTxt = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
 
   // foto do celular → JPEG de até 1600 px (leve, ~200 KB)
-  function reduzir(arquivo, max = 1600) {
+  // (v5.8.19) mais à prova de celular: foto gigante (50/200 MP) é aberta já reduzida (não estoura a memória);
+  // se o navegador não abrir a foto, manda a original (JPG/PNG/WEBP até 6 MB); HEIC sem suporte → explica o que fazer
+  const desenhar = (fonte, w0, h0, max) => { const k = Math.min(1, max / Math.max(w0, h0)); const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(fonte, 0, 0, w, h); const d = c.toDataURL('image/jpeg', 0.8);
+    c.width = 1; c.height = 1; if (!/^data:image\/jpeg;base64,./.test(d) || d.length < 200) throw new Error('vazio'); return { dataUrl: d, largura: w, altura: h }; };
+  function porImagem(arquivo, max) {
     return new Promise((ok, falhou) => {
-      const url = URL.createObjectURL(arquivo); const im = new Image(); const t = setTimeout(() => { URL.revokeObjectURL(url); falhou(new Error('Não deu para abrir essa foto.')); }, 20000);
-      im.onload = () => { clearTimeout(t); try { const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)); const w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k);
-        const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url); ok({ dataUrl: c.toDataURL('image/jpeg', 0.8), largura: w, altura: h }); } catch (e) { falhou(e); } };
-      im.onerror = () => { clearTimeout(t); URL.revokeObjectURL(url); falhou(new Error('Essa foto não abriu. Tente outra.')); }; im.src = url;
+      const url = URL.createObjectURL(arquivo); const im = new Image(); const t = setTimeout(() => { URL.revokeObjectURL(url); falhou(new Error('demorou')); }, 25000);
+      im.onload = () => { clearTimeout(t); try { const r = desenhar(im, im.naturalWidth, im.naturalHeight, max); URL.revokeObjectURL(url); ok(r); } catch (e) { URL.revokeObjectURL(url); falhou(e); } };
+      im.onerror = () => { clearTimeout(t); URL.revokeObjectURL(url); falhou(new Error('não abriu')); }; im.src = url;
     });
+  }
+  async function porBitmap(arquivo, max) {
+    if (!window.createImageBitmap) throw new Error('sem bitmap');
+    let bm = await createImageBitmap(arquivo, { resizeWidth: max, resizeQuality: 'high', imageOrientation: 'from-image' });
+    if (bm.height > bm.width) { bm.close && bm.close(); bm = await createImageBitmap(arquivo, { resizeHeight: max, resizeQuality: 'high', imageOrientation: 'from-image' }); }
+    try { return desenhar(bm, bm.width, bm.height, max); } finally { bm.close && bm.close(); }
+  }
+  const lerOriginal = (arquivo) => new Promise((ok, falhou) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => falhou(new Error('não leu')); fr.readAsDataURL(arquivo); });
+  async function reduzir(arquivo, max = 1600) {
+    const tipo = String(arquivo.type || '').toLowerCase(); const nome = String(arquivo.name || '').toLowerCase();
+    const heic = /hei[cf]/.test(tipo) || /\.(heic|heif)$/.test(nome);
+    const ordem = arquivo.size > 8 * 1048576 ? [porBitmap, porImagem] : [porImagem, porBitmap];
+    for (const f of ordem) { try { return await f(arquivo, max); } catch (e) { /* tenta o outro jeito */ } }
+    if (!heic && /^image\/(jpeg|png|webp)$/.test(tipo) && arquivo.size <= 6 * 1048576) { const d = await lerOriginal(arquivo); return { dataUrl: d, largura: null, altura: null }; }
+    throw new Error(heic ? 'Essa foto está no formato HEIC (alta eficiência) e este celular não abre ela aqui. Use o botão 📷 Tirar foto, ou na câmera do celular troque o formato da foto para JPEG ("Mais compatível").'
+      : 'Essa foto não abriu. Tente tirar pelo botão 📷 Tirar foto.');
   }
   // vídeo vai direto (com barra de progresso); o servidor converte para 480p
   function enviarVideo(rid, arquivo, progresso) {

@@ -24,6 +24,7 @@ const ST = { na_fila: 'Na fila', enviada: 'Enviada', aceita: 'Aceita', sem_freel
 module.exports = function ({ app, db, h, erro, txt, auth, somenteDono, auditar, avisar, assinar, Bairros, guardarArquivo }) {
   const URL_R = () => String(process.env.RODRIGUES_PONTE_URL || '').trim().replace(/\/+$/, '');
   const SEG = () => String(process.env.RODRIGUES_PONTE_SEGREDO || '');
+  let temFila = true;   // (v5.8.19) ao ligar o servidor confere a fila 1 vez; depois só quando entra pedido
   const ligada = () => /^https?:\/\//.test(URL_R()) && SEG().length >= 24;
   const assinatura = (tempo, corpo) => crypto.createHmac('sha256', SEG()).update(`${tempo}.${corpo}`).digest('hex');
   const LEG = { manha: ['08:00', 60], tarde: ['13:00', 60], noite: ['18:00', 60] };
@@ -74,12 +75,13 @@ module.exports = function ({ app, db, h, erro, txt, auth, somenteDono, auditar, 
       if (!r.ok) throw new Error(j.erro || 'A Rodrigues respondeu ' + r.status);
       await db.run("UPDATE ponte_solicitacoes SET status='enviada', rodrigues_pedido_id=?, ultimo_erro=NULL, tentativas=tentativas+1, atualizado_em=NOW() WHERE id=?", [j.rodrigues_pedido_id != null ? String(j.rodrigues_pedido_id) : null, id]);
     } catch (e) {
-      await db.run("UPDATE ponte_solicitacoes SET status=CASE WHEN tentativas >= 20 THEN 'erro' ELSE 'na_fila' END, ultimo_erro=?, tentativas=tentativas+1, atualizado_em=NOW() WHERE id=?", [String(e.name === 'AbortError' ? 'A Rodrigues demorou para responder.' : e.message).slice(0, 200), id]);
+      temFila = true; await db.run("UPDATE ponte_solicitacoes SET status=CASE WHEN tentativas >= 20 THEN 'erro' ELSE 'na_fila' END, ultimo_erro=?, tentativas=tentativas+1, atualizado_em=NOW() WHERE id=?", [String(e.name === 'AbortError' ? 'A Rodrigues demorou para responder.' : e.message).slice(0, 200), id]);
     } finally { clearTimeout(tm); }
     return db.get('SELECT * FROM ponte_solicitacoes WHERE id=?', [id]);
   }
   // fila: tenta de novo o que não foi (a cada 5 min)
-  setInterval(async () => { if (!ligada()) return; try { const l = await db.all("SELECT id FROM ponte_solicitacoes WHERE status='na_fila' AND tentativas < 20 ORDER BY id LIMIT 10"); for (const x of l) await enviar(x.id); } catch (e) { /* tenta depois */ } }, 5 * 60000).unref();
+  // (v5.8.19) 💤 economia do Neon: só pergunta ao banco quando sabe que tem pedido na fila (antes perguntava a cada 5 min e o banco nunca dormia)
+  setInterval(async () => { if (!ligada() || !temFila) return; try { const l = await db.all("SELECT id FROM ponte_solicitacoes WHERE status='na_fila' AND tentativas < 20 ORDER BY id LIMIT 10"); if (!l.length) { temFila = false; return; } for (const x of l) await enviar(x.id); } catch (e) { /* tenta depois */ } }, 5 * 60000).unref();
 
   async function criar(req, b) {
     let ids = (Array.isArray(b.visitas) ? b.visitas : []).map(Number).filter(Boolean);
@@ -96,6 +98,7 @@ module.exports = function ({ app, db, h, erro, txt, auth, somenteDono, auditar, 
     const areas = await areasDe(ids);
     const s = await db.get(`INSERT INTO ponte_solicitacoes (contrato_id, cliente_id, visitas, areas, valor_hora, sexo, observacoes, criado_por) VALUES (?,?,?,?,?,?,?,?) RETURNING *`,
       [vis[0].contrato_id, vis[0].cliente_id, JSON.stringify(ids), JSON.stringify(areas), vh, ['feminino', 'masculino'].includes(b.sexo) ? b.sexo : 'tanto_faz', txt(b.observacoes, 400), req.usuario.id]);
+    temFila = true;   // (v5.8.19) entrou pedido novo: o relógio volta a olhar a fila
     await auditar(req, 'Pediu freelancer na Rodrigues', `#${s.id} · ${ids.length} visita(s) · ${areas.map((a) => AREAS[a]).join(', ')}`);
     return s;
   }
@@ -115,7 +118,7 @@ module.exports = function ({ app, db, h, erro, txt, auth, somenteDono, auditar, 
     res.json({ solicitacao: { ...s2, status_nome: ST[s2.status] }, ligada: ligada(), texto_whatsapp: textoZap(p) });
   }));
   app.post('/api/admin/rodrigues/:id/reenviar', auth, somenteDono, h(async (req, res) => {
-    await db.run("UPDATE ponte_solicitacoes SET status='na_fila', tentativas=0 WHERE id=? AND status IN ('erro','na_fila')", [Number(req.params.id)]);
+    temFila = true; await db.run("UPDATE ponte_solicitacoes SET status='na_fila', tentativas=0 WHERE id=? AND status IN ('erro','na_fila')", [Number(req.params.id)]);
     const s = await enviar(Number(req.params.id)); if (!s) throw erro(404, 'Pedido não encontrado.'); res.json({ ...s, status_nome: ST[s.status], ligada: ligada() });
   }));
   app.post('/api/admin/rodrigues/:id/cancelar', auth, somenteDono, h(async (req, res) => {

@@ -181,7 +181,7 @@ module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth
 
   // vídeos que estavam convertendo quando o servidor reiniciou: marca erro (o painel mostra "enviar de novo")
   db.run("UPDATE diario_midias SET status='erro' WHERE status='processando'").catch(() => {});
-  setTimeout(() => limpar().catch(() => {}), 30000); setInterval(() => limpar().catch(() => {}), 3600000);
+  setTimeout(() => limpar().catch(() => {}), 30000); setInterval(() => limpar().catch(() => {}), 6 * 3600000);   // (v5.8.19) 💤 de 6 em 6 h (antes de hora em hora acordava o banco)
   return { limpar, espaco, temVideo: () => !!FFMPEG };
 };
 module.exports.PADRAO = PADRAO;
