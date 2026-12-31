@@ -60,7 +60,7 @@ module.exports = function (c) {
     const horas = Math.max(0.5, Math.min(12, Number(b.horas) || 1)); const minutos = Math.round(horas * 60);
     const dias = Math.min(62, Number(E.dias_a_frente) || 60);
     if (b.plano === 'passeio') {
-      const pp = planos.passeio_hora || {}; const ids = await c.Distribuicao.sugerir(['cao'], 1);
+      const pp = planos.passeio_hora || {}; const ids = await c.Distribuicao.opcoes(['cao'], 1);   // (v5.8.20) qualquer pessoa livre serve
       const per = [];
       for (const p of pp.periodos_dia || []) {
         let calc = null; try { calc = Precos.calcularPasseioHora(planos, { pets: pets.filter((x) => x.especie === 'cao').length ? pets : [{ especie: 'cao' }], horas, periodos: [p.id], dias_semana: b.dias_semana, semanas: b.semanas, inicio }); } catch (e) { per.push({ id: p.id, nome: p.nome, hora: p.hora, livre: false, motivo: e.message }); continue; }
@@ -70,10 +70,13 @@ module.exports = function (c) {
     }
     let calc; try { calc = Precos.calcularCasa(planos, { pets, horas, periodo: b.periodo, chegada: '12:00', sem_minimo: true, inicio, dias_semana: b.dias_semana }); }
     catch (e) { throw erro(400, e.message); }
-    const ids = await c.Distribuicao.sugerir(pets.map((x) => x.especie), calc.casa.grupo.profissionais);
+    const ids = await c.Distribuicao.opcoes(pets.map((x) => x.especie), calc.casa.grupo.profissionais);   // (v5.8.20)
     const hs = await c.Escala.horarios(ids, calc.casa.agenda.map((x) => x.data), minutos, origem);
+    const nomeDe = {}; for (const e of await c.Distribuicao.equipeAtiva()) nomeDe[e.id] = String(e.nome || '').trim().split(/\s+/)[0];
     res.json({ inicio, minimo: minIni, dias: [...new Set(calc.casa.agenda.map((x) => x.data))].length, periodos: hs.periodos.map((p) => ({ id: p.id, nome: p.nome, de: p.de, ate: p.ate })),
-      horarios: hs.horarios.map((x) => ({ hora: x.hora, periodo: x.periodo, livre: x.livre, motivo: x.livre ? null : ['fechado', 'ocupado', 'deslocamento'].includes(x.motivo) ? 'ocupado' : x.motivo })),
+      // (v5.8.20) quem está livre naquele horário (só o primeiro nome): TuTu, CARINA…
+      horarios: hs.horarios.map((x) => ({ hora: x.hora, periodo: x.periodo, livre: x.livre, motivo: x.livre ? null : ['fechado', 'ocupado', 'deslocamento'].includes(x.motivo) ? 'ocupado' : x.motivo,
+        com: x.livre ? [...new Set((x.quem_todos || []).flat())].map((id) => nomeDe[id]).filter(Boolean).slice(0, 3) : [] })),
       calendario: await c.Escala.calendario(ids, minutos, minIni, dias, origem) });
   });
   // público: sem saber onde o cliente mora (pode mandar o bairro); logado: usa o endereço dele para contar o deslocamento

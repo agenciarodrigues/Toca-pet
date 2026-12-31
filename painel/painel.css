@@ -1174,3 +1174,26 @@ html[data-tema=escuro] .fl-lk{ color:#C9A6FF; }
 .hf-recado{margin:0;padding:12px 14px;border-radius:14px;background:var(--areia);white-space:pre-wrap}
 .hf-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
 .hf-fotos img,.hf-fotos video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block;background:#000}
+/* (v5.8.20) Horários do site "de todos": cada um com a sua agenda */
+.fatia .fat-pess{ display:flex; flex-wrap:wrap; gap:3px; margin-top:4px; justify-content:center; }
+.fatia .fp{ font-style:normal; font-size:10px; font-weight:700; line-height:1.2; padding:2px 5px; border-radius:6px; background:rgba(255,255,255,.08); white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.fatia .fp.livre{ background:rgba(76,175,80,.22); }
+.fatia .fp.visita{ background:rgba(255,152,0,.22); }
+.fatia .fp.fechado{ background:rgba(229,57,53,.2); }
+.cal-grade .dia-folga-de{ display:block; font-style:normal; font-size:8.5px; line-height:1; opacity:.8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+/* (v5.8.20) 📅 agenda completa do cuidado */
+.ag-comp{ display:grid; gap:8px; }
+.ag-comp .ag-topo{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap; }
+.ag-comp .ag-topo small{ color:var(--texto2, #b9a99a); }
+.ag-dia{ display:grid; grid-template-columns:48px 1fr; gap:8px; align-items:start; padding:6px 0; border-top:1px solid var(--linha, rgba(255,255,255,.08)); }
+.ag-dia.passou{ opacity:.72; }
+.ag-dia.hoje .ag-data{ background:var(--laranja, #F28C38); color:#fff; }
+.ag-data{ display:grid; place-items:center; border-radius:12px; padding:4px 0; background:rgba(255,255,255,.06); line-height:1.05; }
+.ag-data b{ font-size:18px; } .ag-data small{ font-size:10.5px; text-transform:lowercase; }
+.ag-hs{ display:grid; gap:6px; }
+.ag-h{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:8px 10px; border-radius:12px; border:1px solid var(--linha, rgba(255,255,255,.1)); background:rgba(255,255,255,.03); color:inherit; font:inherit; cursor:pointer; }
+.ag-h:focus-visible{ outline:2px solid var(--laranja, #F28C38); outline-offset:2px; }
+.ag-h .ag-hora{ font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.ag-h .ag-info{ flex:1; min-width:0; font-size:13px; } .ag-h .ag-info small{ display:block; opacity:.8; }
+.ag-h i{ font-style:normal; opacity:.6; }
+.ag-h.st-feita{ border-color:rgba(76,175,80,.4); } .ag-h.st-em_andamento{ border-color:rgba(76,175,80,.8); } .ag-h.st-dispensada, .ag-h.st-cancelada{ opacity:.6; }

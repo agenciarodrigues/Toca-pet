@@ -560,14 +560,38 @@
       const rp = ev.target.closest('[data-repetir]'); if (rp) { const c = cts.find((x) => String(x.id) === rp.dataset.repetir); if (c) repetirPedido(c); return; }
       const ins = ev.target.closest('[data-instalar]'); if (ins) { instalarApp(ins); return; }
       const fi = ev.target.closest('[data-instalar-fechar]'); if (fi) { try { localStorage.setItem('pet_instalar_fechado', '1'); } catch (e2) { /* ok */ } fi.closest('.instalar-card').remove(); return; }
+      const ag = ev.target.closest('[data-agenda-ct]'); if (ag) { agendaCliente(ag.dataset.agendaCt, ag); return; }   // (v5.8.20)
       const b = ev.target.closest('[data-cancelar-pedido]'); if (!b) return; if (!confirm('Cancelar este pedido?')) return;
       try { await api('POST', `/cliente/contratos/${b.dataset.cancelarPedido}/cancelar`); toast('Pedido cancelado.'); rotear(); } catch (e) { toast(e.message, 6000); } });
     boasVindasConta();
   }
+  // (v5.8.20) 📅 agenda completa do cuidado: todos os dias e horários combinados, com o que já foi feito
+  async function agendaCliente(id, bt) {
+    const box = document.getElementById('ag-cli-' + id); if (!box) return;
+    if (!box.hidden) { box.hidden = true; bt.textContent = '📅 Ver todos os dias e horários'; return; }
+    box.hidden = false; bt.textContent = '📅 Esconder os dias'; box.innerHTML = '<p class="sub">Carregando…</p>';
+    try {
+      const r = await api('GET', `/cliente/contratos/${id}/agenda`); const l = r.visitas || []; const hj = hojeISO(); const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+      const ST = { agendada: '🗓️ Marcado', em_andamento: '🟢 Estamos aí agora', feita: '✅ Feito', dispensada: '🙅 Você dispensou', falta: '⚠️ Não aconteceu', cancelada: '✖️ Cancelado' };
+      const hm = (t) => { if (!t) return ''; const d = new Date(new Date(t).getTime() - 3 * 3600e3); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
+      const dias = [...new Set(l.map((v) => v.data))];
+      box.innerHTML = `${dias.map((d) => { const dd = new Date(d + 'T12:00:00'); return `<div class="agc-dia ${d === hj ? 'hoje' : d < hj ? 'passou' : ''}"><span class="agc-data"><b>${dd.getDate()}</b><small>${DS[dd.getDay()]}</small></span><div class="agc-hs">${l.filter((v) => v.data === d).map((v) =>
+        `<div class="agc-h"><b>${esc(faixaVisita(v))}</b><small>${ST[v.status] || esc(v.status)}${v.cuidador ? ' · ' + esc([v.cuidador, v.cuidador2].filter(Boolean).join(' + ')) : ''}${v.checkin_em ? ` · chegou ${hm(v.checkin_em)}${v.checkout_em ? ', saiu ' + hm(v.checkout_em) : ''}` : ''}</small></div>`).join('')}</div></div>`; }).join('') || '<p class="sub">Os dias aparecem aqui assim que o cuidado for confirmado.</p>'}
+        <p class="agc-nota">⏱️ Todos os dias e horários ficam gravados. Se o trânsito ou o transporte atrasar alguns minutos, <b>o tempo começa a contar quando a gente chega</b> e você recebe o aviso no celular na chegada e na saída.</p>`;
+    } catch (e) { box.innerHTML = `<p class="sub">${esc(e.message)}</p>`; }
+  }
   // (v4) pedido em análise → aceito (aparece quem vai cuidar + Pix) → ativo; ou recusado com o motivo
+  // (v5.8.20) horários do cuidado (também o montado pelo painel, que não tem "faixas")
+  function faixasCasa(C) {
+    if (Array.isArray(C.faixas) && C.faixas.length) return C.faixas.join(' e ');
+    if (C.chegada && C.fim) return C.chegada + ' às ' + C.fim;
+    const mm = (h) => { const m = /^(\d\d):(\d\d)$/.exec(h || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }; const hh = (x) => String(Math.floor(x / 60) % 24).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+    const hs = [...new Set((C.agenda || []).map((a) => a.hora + '|' + (a.minutos || 60)))].map((k) => { const [h, mi] = k.split('|'); const a = mm(h); return a == null ? h : hh(a) + ' às ' + hh(a + Number(mi)); });
+    return hs.join(' e ') || '—';
+  }
   function cartaoContrato(c) {
     const d = c.detalhe || {}; const C = d.casa, W = d.passeio; const nome = (d.plano && d.plano.nome) || nomePlano(c.plano);
-    const quando = C ? `${dataBR(c.inicio)}${(C.agenda || []).length > 1 ? ' · ' + new Set(C.agenda.map((x) => x.data)).size + ' dias' : ''} · ${esc((C.faixas || [C.chegada + ' às ' + C.fim]).join(' e '))}` : W ? `${W.saidas} saídas de ${String(W.horas).replace('.', ',')}h · desde ${dataBR(c.inicio)}` : `Desde ${dataBR(c.inicio)} · ${c.feitas}/${c.total_agendadas} feitas`;
+    const quando = C ? `${dataBR(c.inicio)}${(C.agenda || []).length > 1 ? ' · ' + new Set(C.agenda.map((x) => x.data)).size + ' dias' : ''} · ${esc(faixasCasa(C))}` : W ? `${W.saidas} saídas de ${String(W.horas).replace('.', ',')}h · desde ${dataBR(c.inicio)}` : `Desde ${dataBR(c.inicio)} · ${c.feitas}/${c.total_agendadas} feitas`;
     const quem = (c.cuidadores || []).length ? `<div class="quem-vai">${c.cuidadores.map((e) => `${e.foto ? `<img src="${imgPub(e.foto)}" alt="">` : `<span>${esc((e.nome || '?')[0])}</span>`}<b>${esc(e.nome.split(' ')[0])}</b>`).join('<i>+</i>')}<small>vai na sua casa</small></div>` : '';
     const msg = c.status === 'em_analise' ? '<small class="linha-st">⏳ Estamos conferindo a agenda. Você recebe um aviso aqui assim que confirmarmos.</small>'
       : c.status === 'recusado' ? `<small class="linha-st">${esc(c.motivo_recusa || 'Não conseguimos atender nesse horário.')} <a href="#/area/contratar">Escolher outro horário</a></small>`
@@ -576,6 +600,7 @@
     const linhaTempo = ['recusado', 'cancelado'].includes(c.status) ? '' : `<ol class="ct-tempo">${passos.map(([n, st]) => `<li class="${st > 0 ? 'ok' : st === 0 ? 'agora' : ''}"><i></i><span>${n}</span></li>`).join('')}</ol>`;
     const ajuste = d.ajustado_em && c.status === 'em_analise' ? '<small class="linha-st ajustado">✏️ A equipe ajustou o seu pedido. Confira os detalhes e o valor.</small>' : '';
     return `<div class="visita ct-${c.status}"><div class="dia"><b>${C ? (C.visitas_dia || 1) + 'x' : c.visitas_total}</b><small>${C ? 'por dia' : 'visitas'}</small></div><div style="flex:1;min-width:0"><b>${esc(nome)}</b><br><small>${quando} · ${brl(c.valor_total)}</small>${linhaTempo}${quem}${ajuste}${msg}
+      ${['aguardando_pagamento', 'ativo', 'pausado', 'concluido'].includes(c.status) && (C || W) ? `<div style="margin-top:8px"><button type="button" class="bt claro pequeno" data-agenda-ct="${c.id}">📅 Ver todos os dias e horários</button></div><div class="ag-cli" id="ag-cli-${c.id}" hidden></div>` : ''}
       ${c.status === 'aguardando_pagamento' && c.pagamento_pendente ? `<div style="margin-top:8px"><a class="bt laranja pequeno" href="#/area/pagar/${c.pagamento_pendente}">Pagar com Pix</a></div>` : ''}
       ${c.status === 'em_analise' ? `<div style="margin-top:8px"><button class="bt claro pequeno" data-cancelar-pedido="${c.id}">Cancelar pedido</button></div>` : ''}</div><span class="st ${c.status === 'aguardando_pagamento' || c.status === 'em_analise' ? 'pendente' : ''}">${ST_CT[c.status] || c.status}</span></div>`;
   }
@@ -602,10 +627,62 @@
       <div style="flex:1;min-width:0"><b>${esc(faixaVisita(v))}${v.tipo === 'apresentacao' ? ' · visita de apresentação' : v.tipo === 'segunda' ? ' · 2ª visita' : v.tipo === 'passeio' ? ' · 🦮 passeio' : ''}</b><br>${v.cuidador ? `<span class="quem-mini">${v.cuidador_foto ? `<img src="${imgPub(v.cuidador_foto)}" alt="">` : `<i>${esc(v.cuidador[0])}</i>`}Com ${esc(v.cuidador.split(' ')[0])}${v.cuidador2 ? ' e ' + esc(v.cuidador2.split(' ')[0]) : ''}</span>` : '<small>Quem vai: a confirmar</small>'}</div>
       <span class="st ${v.status}">${ST_VIS[v.status] || v.status}</span></div>`;
   }
-  const cardPet = (p) => `<a class="pet-card" href="#/area/pet/${p.id}"><div class="foto ${p.especie}">${fotoPet(p)}</div><div class="inf"><b>${esc(p.nome)}</b><small>${p.especie === 'gato' ? 'Gato' : 'Cão'}${p.raca ? ' · ' + esc(p.raca) : ''}</small></div></a>`;
+  const cardPet = (p) => (agendarNiveis(), `<a class="pet-card" href="#/area/pet/${p.id}"><span class="pc-nv" data-pc-nv="${p.id}" hidden></span><div class="foto ${p.especie}">${fotoPet(p)}</div><div class="inf"><b>${esc(p.nome)}</b><small>${p.especie === 'gato' ? 'Gato' : 'Cão'}${p.raca ? ' · ' + esc(p.raca) : ''}</small></div></a>`);
 
   async function areaPets(el) {
     el.innerHTML = `<div class="cartao"><h2>Meus pets</h2><div class="lista-pets">${S.pets.map(cardPet).join('')}<a class="pet-novo" href="#/area/pet/novo">${Ilustra.pata}<span>Cadastrar pet</span></a></div></div>`;
+  }
+
+  // ====================================================================
+  // (v5.8.20) 💳 CARTÃO DO PET — cada pet sobe de nível (Filhote → Bronze → Prata → Ouro → Platina → Diamante → Lenda)
+  //  com os pedidos e as visitas feitas dele. Quanto mais alto, mais cor, brilho e animação. Toque para virar e ver como subir.
+  // ====================================================================
+  let cartoesCache = null, cartoesEm = 0, cartoesProm = null, nivTimer = null;
+  async function cartoesPet(forcar) {
+    if (!S.token) return null;
+    if (!forcar && cartoesCache && Date.now() - cartoesEm < 60000) return cartoesCache;
+    if (cartoesProm) return cartoesProm;
+    cartoesProm = api('GET', '/cliente/pets/cartoes').then((r) => { cartoesCache = r; cartoesEm = Date.now(); return r; }).catch(() => null).finally(() => { cartoesProm = null; });
+    return cartoesProm;
+  }
+  function agendarNiveis() { clearTimeout(nivTimer); nivTimer = setTimeout(async () => {
+    const r = await cartoesPet(); if (!r) return;
+    document.querySelectorAll('[data-pc-nv]').forEach((x) => { const c = r.cartoes.find((k) => String(k.pet_id) === x.dataset.pcNv); if (!c) return;
+      x.hidden = false; x.className = 'pc-nv nv-' + c.nivel.id; x.textContent = c.nivel.emoji + ' ' + c.nivel.nome; x.title = `Cartão ${c.nivel.nome} · ${c.pontos} pontos`; });
+  }, 30); }
+  function cartaoPetHTML(c, p, r) {
+    const n = c.nivel, px = c.proximo; const marca = esc((S.site.site.marca || {}).nome || 'Pata & Lar');
+    const num = String(c.pet_id).padStart(6, '0').replace(/(\d{3})(\d{3})/, '$1 $2');
+    const ladder = r.niveis.map((x, i) => `<li class="${i < n.i ? 'ok' : i === n.i ? 'agora' : ''} nv-${x.id}"><i>${i <= n.i ? x.emoji : '🔒'}</i><span><b>${esc(x.nome)}</b><small>${x.pts} pts · ${esc(x.premio)}</small></span></li>`).join('');
+    return `<div class="cp-cena"><button type="button" class="cp-cartao nv-${n.id}" aria-label="Cartão ${esc(n.nome)} de ${esc(c.nome)}. Toque para virar e ver como subir de nível." data-cp-virar>
+      <div class="cp-face cp-frente"><span class="cp-brilho" aria-hidden="true"></span><span class="cp-holo" aria-hidden="true"></span><span class="cp-faiscas" aria-hidden="true">${'<i></i>'.repeat(n.i >= 3 ? 8 : 0)}</span>
+        <div class="cp-topo"><span class="cp-marca">${marca}</span><span class="cp-nivel">${n.emoji} ${esc(n.nome)}</span></div>
+        <div class="cp-meio"><div class="cp-foto ${c.especie}">${fotoPet(p)}</div><div class="cp-nome"><small>Cartão ${esc(n.nome)}</small><b>${esc(c.nome)}</b><span class="cp-num">Nº ${num}</span></div></div>
+        <div class="cp-base"><div class="cp-pts"><b>${c.pontos}</b><small>pontos</small></div>
+          <div class="cp-prog">${px ? `<div class="cp-barra"><i style="width:${Math.max(4, Math.min(100, px.pct))}%"></i></div><small>Faltam <b>${px.faltam}</b> para ${px.emoji} ${esc(px.nome)}</small>` : '<small>👑 Nível máximo. Obrigado pela confiança!</small>'}</div></div>
+        <span class="cp-dica" aria-hidden="true">toque para virar ↻</span></div>
+      <div class="cp-face cp-verso"><div class="cp-v-topo"><b>Como ${esc(c.nome)} sobe de nível</b><span>↻</span></div>
+        <ul class="cp-regras">${r.regras.map(([ic, t, pt]) => `<li><i>${ic}</i><span>${esc(t)}</span><b>+${pt}</b></li>`).join('')}</ul>
+        <div class="cp-stats"><span><b>${c.pedidos}</b> pedido${c.pedidos === 1 ? '' : 's'}</span><span><b>${c.visitas}</b> visita${c.visitas === 1 ? '' : 's'}</span><span><b>${c.avaliacoes}</b> avaliaç${c.avaliacoes === 1 ? 'ão' : 'ões'}</span></div></div>
+    </button></div>
+    <div class="cp-escada"><h3>🏆 A jornada de ${esc(c.nome)}</h3><ol>${ladder}</ol>${px ? `<a class="bt laranja pequeno" href="#/area/contratar">Fazer um pedido para ${esc(c.nome)} (+100 pts)</a>` : ''}</div>`;
+  }
+  async function montarCartaoPet(box, p) {
+    if (!box) return; box.innerHTML = '<div class="cp-carregando"></div>';
+    const r = await cartoesPet(true); const c = r && r.cartoes.find((k) => String(k.pet_id) === String(p.id));
+    if (!c || !box.isConnected) { box.remove(); return; }
+    box.innerHTML = cartaoPetHTML(c, p, r);
+    const cart = box.querySelector('.cp-cartao'); const mexe = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    cart.onclick = () => cart.classList.toggle('virado');
+    if (mexe) {
+      cart.addEventListener('pointermove', (ev) => { const b = cart.getBoundingClientRect(); const x = (ev.clientX - b.left) / b.width, y = (ev.clientY - b.top) / b.height;
+        cart.style.setProperty('--rx', ((0.5 - y) * 14).toFixed(1) + 'deg'); cart.style.setProperty('--ry', ((x - 0.5) * 18).toFixed(1) + 'deg'); cart.style.setProperty('--gx', (x * 100).toFixed(0) + '%'); cart.style.setProperty('--gy', (y * 100).toFixed(0) + '%'); });
+      cart.addEventListener('pointerleave', () => { ['--rx', '--ry'].forEach((k) => cart.style.setProperty(k, '0deg')); });
+    }
+    // subiu de nível desde a última vez? festa!
+    const k = 'pet_nv_' + c.pet_id; let antes = null; try { antes = localStorage.getItem(k); } catch (e) { /* ok */ }
+    if (antes != null && Number(antes) < c.nivel.i) { cart.classList.add('subiu'); confete(); toast(`🎉 ${c.nome} subiu para o cartão ${c.nivel.emoji} ${c.nivel.nome}!`, 6000); }
+    try { localStorage.setItem(k, String(c.nivel.i)); } catch (e) { /* ok */ }
   }
 
   // passaporte (carteirinha) + formulário do pet
@@ -640,7 +717,7 @@
     }
     const v = (k) => esc(p[k] == null ? '' : p[k]);
     const sel = (k, val) => (p[k] === val ? 'selected' : '');
-    el.innerHTML = pass + `<form class="cartao" id="form-pet" style="margin-top:14px" novalidate><h2>${p.id ? 'Perfil de ' + esc(p.nome) : 'Agora, a estrela da casa.'}</h2>
+    el.innerHTML = (p.id ? '<div class="cp-box" id="cartao-pet-box"></div>' : '') + pass + `<form class="cartao" id="form-pet" style="margin-top:14px" novalidate><h2>${p.id ? 'Perfil de ' + esc(p.nome) : 'Agora, a estrela da casa.'}</h2>
       <p class="pet-intro">Só o <b>nome</b> é obrigatório. O resto é opcional: preencha agora ou depois, quando quiser. 💛</p>
       <div class="grade">
         <div class="pet-foto-top"><div id="pet-foto-pv" class="pet-foto-pv">${fotoPet(p)}</div><div><b>Foto do pet</b><small>Uma foto ajuda a equipe a reconhecer ${p.nome ? esc(p.nome) : 'o seu pet'} logo de cara.</small><label class="bt claro pequeno" style="position:relative;margin-top:8px">📷 Escolher foto<input type="file" accept="image/*" id="pet-foto" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div></div>
@@ -688,6 +765,7 @@
       try { const r = p.id ? await api('PUT', '/cliente/pets/' + p.id, corpo) : await api('POST', '/cliente/pets', corpo); await carregarEu(); toast('Pet salvo! 🐾'); location.hash = p.id ? '#/area/pet/' + r.id : (S.pets.length === 1 ? '#/area/contratar' : '#/area/pets'); if (p.id) rotear(); }
       catch (e) { m.className = 'msg erro'; m.textContent = e.message; bt.disabled = false; }
     };
+    if (p.id) montarCartaoPet($('#cartao-pet-box'), p);   // (v5.8.20) 💳 cartão do pet
     const tirar = $('#pet-tirar'); if (tirar) tirar.onclick = async () => { if (!confirm(`Tirar ${p.nome} da sua conta?`)) return; try { await api('DELETE', '/cliente/pets/' + p.id); await carregarEu(); location.hash = '#/area/pets'; } catch (e) { toast(e.message, 5000); } };
   }
 
@@ -781,7 +859,7 @@
         const ord = E.chegadas.slice().sort();
         return `<div class="per-bloco"><h4>${ic[p.id] || '🕘'} ${esc(p.nome)}${p.de ? ` <span class="per-faixa">${hTxt(p.de)} às ${hTxt(p.ate)}</span>` : ''} <small>${n ? n + ' livre' + (n > 1 ? 's' : '') : 'lotado'}</small></h4><div class="horas-vivo">${l.map((h) => { const sel = E.chegadas.includes(h.hora); const bloq = !sel && h.livre && sobrepoe(h.hora);
           const rec = !sel && h.livre && !bloq && E.chegadas.length > 0 && E.chegadas.length < minV && (soSeguidos ? coladoBloco(h.hora) : temColado ? colado(h.hora) : perSel.length === 1 && h.periodo === perSel[0]);
-          return `<button type="button" class="hora-bt ${h.livre ? '' : 'ocupado'} ${bloq ? 'junto' : ''} ${rec ? 'recomendado' : ''}" data-hora="${h.hora}" ${h.livre && !bloq ? '' : 'disabled'} aria-pressed="${sel}" aria-label="${h.hora}${h.livre ? '' : ', ocupado'}${rec ? ', recomendado' : ''}">${rec ? '<i class="estrela-rec" aria-hidden="true">⭐</i>' : ''}${h.hora}${sel ? `<small>${ord.indexOf(h.hora) >= minV ? 'hora extra' : ord.indexOf(h.hora) + 1 + 'º horário'}</small>` : ''}</button>`; }).join('')}</div></div>`; }).join('');
+          return `<button type="button" class="hora-bt ${h.livre ? '' : 'ocupado'} ${bloq ? 'junto' : ''} ${rec ? 'recomendado' : ''}" data-hora="${h.hora}" ${h.livre && !bloq ? '' : 'disabled'} aria-pressed="${sel}" aria-label="${h.hora}${h.livre ? '' : ', ocupado'}${rec ? ', recomendado' : ''}">${rec ? '<i class="estrela-rec" aria-hidden="true">⭐</i>' : ''}${h.hora}${sel ? `<small>${ord.indexOf(h.hora) >= minV ? 'hora extra' : ord.indexOf(h.hora) + 1 + 'º horário'}</small>` : ''}${h.livre && (h.com || []).length ? `<small class="hora-com">com ${esc(h.com.join(' ou '))}</small>` : ''}</button>`; }).join('')}</div></div>`; }).join('');
     }
     // (v5.3) ⏱️ hora extra sempre à vista: um toque põe 1 hora colada no último horário (se a agenda tiver)
     function livresExtra() {
@@ -816,6 +894,7 @@
           <div class="dia-hora">${calendario()}<div class="horarios-vivo">${E.inicio ? `<h4 class="dia-esc">${new Date(E.inicio + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</h4>` : ''}${horariosCasa()}</div></div>
           ${cartaoHoraExtra(nC, nG)}
           <div class="aviso-hora"><span class="ah-ic" aria-hidden="true">⏱️</span><div><b>Seu horário fica reservado só para você.</b> Às vezes o trânsito, o ônibus ou o atendimento anterior atrasam a chegada alguns minutos. Sem problema: <b>o tempo começa a contar quando a gente chega</b> e você recebe o horário completo. Ex.: marcou 9h por 1 hora e chegamos 9h30, ficamos até 10h30. Você recebe um aviso no celular na hora em que chegamos, com o horário de saída.</div></div></div>
+          <div class="aviso-hora"><span class="ah-ic" aria-hidden="true">🏠</span><div><b>O cuidado em casa é feito quando você não está em casa</b> (viagem, trabalho, fim de semana fora). Só no <b>passeio com o cão</b> você pode estar em casa. Embaixo de cada horário livre aparece quem está disponível.</div></div>
         <details class="cartao passo-c extras-d" ${E.saida || E.itens_cao || E.itens_gato || E.banho || E.extrasAbertos ? 'open' : ''}><summary><h3>Extras (se quiser)</h3><small>${K.saida_cao && K.saida_cao.inclusa !== false ? 'Saidinha inclusa, ' : 'Saída com o cão, '}itens nossos${X.banho && X.banho.ativo ? ', banho' : ''}</small></summary>
           ${nC && K.saida_cao && K.saida_cao.ativo !== false && K.saida_cao.inclusa !== false ? `<div class="itens-box"><p><b>🦮 Saidinha inclusa:</b> ${Number(K.saida_cao.minutos) || 30} minutos com o cão em cada horário de 1 hora, sem custo a mais.</p></div>` : ''}
           ${nC && K.saida_cao && K.saida_cao.ativo !== false && K.saida_cao.inclusa === false ? `<label class="interruptor"><span><b>🦮 Saída com o cão</b><br><small style="color:var(--texto2)">${esc(K.saida_cao.texto || 'Passeio no quarteirão durante o cuidado')} · + ${brl0(K.saida_cao.valor)} por cão, por dia</small></span><input type="checkbox" id="saida" ${E.saida ? 'checked' : ''}></label>` : ''}

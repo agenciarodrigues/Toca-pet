@@ -207,7 +207,8 @@
     const r = await P.api('GET', '/admin/visita/' + id); const v = r.visita, c = r.cliente || {}; const d = r.diario; const midias = (d && d.midias || []).filter((m) => m.status === 'pronto');
     const [st, stN] = ROT_ST[v.status] || [v.status, v.status]; const a = mins(v.horario), z = a + (Number(v.duracao_min) || 60);
     const rot = r.rotina || []; const feitos = rot.filter((x) => x.ok);
-    P.folha(`${c.nome || 'Visita'} · ${P.dataBR(v.data)}`, `<div class="hf-det">
+    const podeCorrigir = v.status === 'feita' && (ehAdmin() || P.eu && P.eu.papel !== 'freelancer');
+    const fh = P.folha(`${c.nome || 'Visita'} · ${P.dataBR(v.data)}`, `<div class="hf-det">${podeCorrigir ? '<button type="button" class="bt peq claro" data-hf-corrigir style="justify-self:start">✏️ Corrigir chegada/saída</button>' : ''}
       <div class="hf-cab st-${st}"><div><b>${hh(a)}–${hh(z)}</b><small>${esc((r.pets || []).map((p) => p.nome).join(', ') || 'sem pets cadastrados')}</small></div><span class="me-st">${stN}</span></div>
       <div class="dados">${[['Quem foi', [v.cuidador, v.cuidador2].filter(Boolean).map(nome1).join(' + ') || '—'], ['Chegou', horaSP(v.checkin_em) || '—'], ['Saiu', horaSP(v.checkout_em) || '—'], ['Local', v.local || [c.rua, c.numero, c.bairro].filter(Boolean).join(', ') || '—']]
         .map(([k, x]) => `<div class="linha-dado"><span>${k}</span><b>${esc(x)}</b></div>`).join('')}</div>
@@ -218,5 +219,46 @@
       ${midias.length ? `<div class="hf-fotos">${midias.map((m) => m.tipo === 'video' ? `<video controls preload="none" playsinline ${m.capa_id ? `poster="${P.img(m.capa_id)}"` : ''} src="${P.img(m.arquivo_id)}"></video>` : `<a href="${P.img(m.arquivo_id)}" target="_blank" rel="noopener"><img src="${P.img(m.arquivo_id)}" alt="" loading="lazy"></a>`).join('')}</div>
         ${d.expira_em ? `<small class="sub">As fotos e vídeos ficam guardados até ${P.dataBR(String(d.expira_em).slice(0, 10))}.</small>` : ''}` : `<p class="sub">${v.status === 'dispensada' ? 'Horário dispensado pelo cliente: ninguém precisou ir.' : 'Nenhuma foto nesta visita.'}</p>`}
     </div>`);
+    const bc = fh.querySelector('[data-hf-corrigir]'); if (bc) bc.onclick = () => { fh.fechar(); setTimeout(() => P.corrigirPonto({ ...v, cliente: c.nome }, () => { const t = document.getElementById('tela'); if (t && location.hash.startsWith('#/feitas')) P.telas.feitas(t); }), 350); };
   }
+
+  // ====================================================================
+  // (v5.8.20) ⏱️ CORRIGIR O PONTO (chegada e saída) — Administrador, TuTu e CARINA
+  // ====================================================================
+  P.corrigirPonto = function (v, depois) {
+    const en = horaSP(v.checkin_em), sa = horaSP(v.checkout_em);
+    const f = P.folha('⏱️ Corrigir o horário', `<form class="grade" id="cp-f">
+      <p class="sub" style="margin:0">${esc(v.cliente || '')} · ${P.dataBR(v.data)} · marcado às ${esc(hm(v.horario))}</p>
+      <div class="grade g2"><label class="campo"><span>Chegou às</span><input type="time" id="cp-en" value="${en}" required></label><label class="campo"><span>Saiu às</span><input type="time" id="cp-sa" value="${sa}"></label></div>
+      <label class="campo"><span>Por que está corrigindo?</span><select id="cp-mot"><option>bateu o ponto na hora errada</option><option>sem internet no local</option><option>celular sem bateria</option><option>esqueceu de bater o ponto</option><option>o app não abriu</option><option>outro motivo</option></select></label>
+      <small class="sub">Deixe "Saiu às" vazio se ainda está na casa. Fica marcado como "corrigido" na folha de ponto${ehAdmin() ? '' : ' e o Administrador recebe o aviso'}.</small>
+      <div class="msg" id="cp-msg"></div><button class="bt laranja cheio">Salvar o horário</button></form>`, { aoFechar: depois });
+    f.querySelector('#cp-f').onsubmit = async (ev) => { ev.preventDefault(); const m = f.querySelector('#cp-msg'); m.className = 'msg'; m.textContent = 'Salvando…';
+      try { await P.api('PUT', `/admin/escala/visitas/${v.id}/ponto`, { entrada: f.querySelector('#cp-en').value, saida: f.querySelector('#cp-sa').value, motivo: f.querySelector('#cp-mot').value });
+        P.toast('✅ Horário corrigido'); f.fechar(); } catch (e) { m.className = 'msg erro'; m.textContent = e.message; } };
+  };
+
+  // ====================================================================
+  // (v5.8.20) 📅 AGENDA COMPLETA de um cuidado: cada dia, horário, quem vai, chegada e saída — toque para ajustar
+  // ====================================================================
+  const ST_AG = { agendada: ['🗓️', 'Marcado'], em_andamento: ['🟢', 'Na casa agora'], feita: ['✅', 'Feito'], dispensada: ['🙅', 'Cliente dispensou'], falta: ['⚠️', 'Não foi'], cancelada: ['✖️', 'Cancelado'] };
+  P.agendaCompleta = async function (kid, box, modo) {
+    box.innerHTML = '<p class="sub">Carregando os dias…</p>';
+    let r; try { r = await P.api('GET', `/admin/contratos/${kid}/agenda`); } catch (e) { box.innerHTML = `<p class="sub">${esc(e.message)}</p>`; return; }
+    const l = r.visitas || []; const dias = [...new Set(l.map((v) => v.data))]; const hoje = P.hoje();
+    const feitas = l.filter((v) => v.status === 'feita').length, ativos = l.filter((v) => !['cancelada', 'dispensada'].includes(v.status)).length;
+    box.innerHTML = `<div class="ag-comp"><div class="ag-topo"><b>📅 Agenda completa</b><small>${dias.length} dia${dias.length === 1 ? '' : 's'} · ${ativos} horário${ativos === 1 ? '' : 's'} · ${feitas} feito${feitas === 1 ? '' : 's'}</small></div>
+      ${l.length ? dias.map((d) => { const dd = new Date(d + 'T12:00:00Z'); return `<div class="ag-dia ${d === hoje ? 'hoje' : d < hoje ? 'passou' : ''}"><div class="ag-data"><b>${dd.getUTCDate()}</b><small>${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][dd.getUTCDay()]} ${String(dd.getUTCMonth() + 1).padStart(2, '0')}</small></div><div class="ag-hs">${l.filter((v) => v.data === d).map((v) => {
+          const [ic, nm] = ST_AG[v.status] || ['•', v.status]; const a = mins(v.horario), z = a + (Number(v.duracao_min) || 60);
+          const ponto = v.checkin_em ? `chegou ${horaSP(v.checkin_em)}${v.checkout_em ? ' · saiu ' + horaSP(v.checkout_em) : ''}${v.ponto_ajustado ? ' ✏️' : ''}` : '';
+          return `<button type="button" class="ag-h st-${v.status}" data-agv="${v.id}" data-agd="${v.data}"><span class="ag-hora">${hh(a)}–${hh(z)}</span><span class="ag-info">${ic} ${nm}${[v.cuidador, v.cuidador2].filter(Boolean).length ? ' · ' + esc([v.cuidador, v.cuidador2].filter(Boolean).join(' + ')) : ' · sem ninguém'}${ponto ? `<small>${esc(ponto)}</small>` : ''}</span><i aria-hidden="true">✏️</i></button>`; }).join('')}</div></div>`; }).join('') : '<p class="sub">Nenhum dia marcado neste cuidado.</p>'}
+      <small class="sub">Toque num horário para ajustar o dia, a hora, quem vai, ou corrigir a chegada e a saída.</small></div>`;
+    box.onclick = async (ev) => { const b = ev.target.closest('[data-agv]'); if (!b) return; const v = l.find((x) => x.id === Number(b.dataset.agv)); if (!v) return;
+      const volta = () => P.agendaCompleta(kid, box, modo);
+      if (['feita', 'em_andamento'].includes(v.status)) return P.corrigirPonto({ ...v, cliente: (r.contrato || {}).cliente }, volta);
+      if (!ehAdmin()) return P.toast('Para mudar dia, hora ou quem vai, peça ao Administrador.');
+      if (['cancelada'].includes(v.status)) return P.toast('Este horário foi cancelado.');
+      try { const [lista, eq] = await Promise.all([P.api('GET', `/admin/visitas?de=${v.data}&ate=${v.data}`), carregarEquipe()]); const x = (Array.isArray(lista) ? lista : lista.visitas || []).find((y) => y.id === v.id);
+        if (!x) return P.toast('Não achei este horário.'); editar(x, eq, volta); } catch (e) { P.toast(e.message); } };
+  };
 })();

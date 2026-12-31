@@ -288,16 +288,23 @@ module.exports = function (c) {
   }
   // (v4.1) escala: o dia de cada perfil em fatias de horário; um toque fecha ou abre (o site atualiza na hora)
   const DIA = /^\d{4}-\d{2}-\d{2}$/, HHR = /^([01]\d|2[0-3]):[0-5]\d$|^24:00$/;
+  const pessoasAgenda = async () => (await c.Distribuicao.equipeAtiva()).filter((e) => e.papel !== 'freelancer');   // (v5.8.20) TuTu, CARINA…
   const idPerfil = async (x) => { if (x == null || x === '' || x === 'todos') return null; const e = await db.get('SELECT id FROM equipe WHERE id=? AND ativo', [Number(x)]); if (!e) throw erro(400, 'Perfil não encontrado.'); return e.id; };
   app.get('/api/admin/escala/dia', auth, h(async (req, res) => {
-    if (!DIA.test(req.query.data || '')) throw erro(400, 'Data inválida.'); res.json(await c.Escala.diaPainel(await idPerfil(req.query.perfil), req.query.data));
+    if (!DIA.test(req.query.data || '')) throw erro(400, 'Data inválida.'); const pid = await idPerfil(req.query.perfil);
+    res.json(await c.Escala.diaPainel(pid, req.query.data, pid ? null : await pessoasAgenda()));   // (v5.8.20) "de todos": cada um com a sua agenda
   }));
   app.get('/api/admin/escala/mes', auth, h(async (req, res) => {
     const de = DIA.test(req.query.de || '') ? req.query.de : hoje(); const id = await idPerfil(req.query.perfil);
     const ate = Precos.somaDias(de, 41); const occ = await c.Escala.ocupacao(de, ate); const E = await c.Escala.conf(); const out = [];
+    const pess = id ? [] : await pessoasAgenda();
     for (let i = 0; i < 42; i++) { const d = Precos.somaDias(de, i); const l = id ? [...((occ.todos || {})[d] || []), ...((occ[String(id)] || {})[d] || [])] : Object.values(occ).flatMap((o) => o[d] || []);
+      // (v5.8.20) "de todos": o dia só aparece fechado se fechou para a equipe inteira ou se TODOS fecharam o dia (CARINA de folga não fecha o dia do TuTu)
+      const diaTodoDe = (k) => ((occ[k] || {})[d] || []).some((o) => o.rotulo === 'fechado' && o.dia_todo);
+      const fechado = id ? l.some((o) => o.rotulo === 'fechado' && o.dia_todo) : (diaTodoDe('todos') || (pess.length > 0 && pess.every((p) => diaTodoDe(String(p.id)))));
+      const fechadoDe = id ? [] : pess.filter((p) => diaTodoDe(String(p.id))).map((p) => String(p.nome || '').split(' ')[0]);
       out.push({ data: d, trabalha: !!(E.dias[new Date(d + 'T12:00:00Z').getUTCDay()] || {}).ativo, visitas: new Set(l.filter((o) => o.rotulo === 'visita').map((o) => o.visita_id)).size,
-        pedidos: new Set(l.filter((o) => o.rotulo === 'pedido').map((o) => o.pedido_id)).size, fechado: l.some((o) => o.rotulo === 'fechado' && o.dia_todo), horas_fechadas: l.filter((o) => o.rotulo === 'fechado' && !o.dia_todo).length }); }
+        pedidos: new Set(l.filter((o) => o.rotulo === 'pedido').map((o) => o.pedido_id)).size, fechado, fechado_de: fechado ? [] : fechadoDe, horas_fechadas: l.filter((o) => o.rotulo === 'fechado' && !o.dia_todo).length }); }
     res.json(out);
   }));
   app.post('/api/admin/escala/fechar', auth, h(async (req, res) => {
@@ -514,6 +521,19 @@ module.exports = function (c) {
   app.post('/api/admin/pagamentos/:id/cancelar', auth, h(async (req, res) => {
     const p = await db.get('SELECT * FROM pagamentos WHERE id=?', [Number(req.params.id)]); if (!p) throw erro(404, 'Pagamento não encontrado.');
     await db.run("UPDATE pagamentos SET status='cancelado' WHERE id=?", [p.id]); await c.aoCancelarPagamento(p).catch(() => {}); await auditar(req, 'Cancelou a cobrança #' + p.id, null); res.json({ ok: true });
+  }));
+  // (v5.8.20) ✏️ ajustar uma cobrança em aberto: valor, vencimento e descrição (o cliente é avisado se o valor mudar)
+  app.put('/api/admin/pagamentos/:id', auth, h(async (req, res) => {
+    if (req.usuario.papel !== 'dono') throw erro(403, 'Só o Administrador ajusta cobranças.');
+    const p = await db.get('SELECT * FROM pagamentos WHERE id=?', [Number(req.params.id)]); if (!p) throw erro(404, 'Pagamento não encontrado.');
+    if (!['pendente', 'em_analise'].includes(p.status)) throw erro(400, 'Só dá para ajustar cobrança em aberto. Pagamento confirmado: use o recibo; cancelado: crie outra cobrança.');
+    const b = req.body || {}; const valor = b.valor == null || b.valor === '' ? Number(p.valor) : Math.round(Number(String(b.valor).replace(/\./g, '').replace(',', '.')) * 100) / 100;
+    if (!(valor > 0)) throw erro(400, 'Valor inválido.');
+    const venc = b.vencimento && /^\d{4}-\d{2}-\d{2}$/.test(String(b.vencimento)) ? b.vencimento : (p.vencimento || null);
+    const desc = txt(b.descricao, 200) || p.descricao;
+    await db.run('UPDATE pagamentos SET valor=?, vencimento=?, descricao=? WHERE id=?', [valor, venc, desc, p.id]);
+    if (valor !== Number(p.valor)) notificar(p.cliente_id, 'Cobrança ajustada', `${desc} · agora R$ ${valor.toFixed(2).replace('.', ',')}`, '#/area/pagamentos');
+    await auditar(req, 'Ajustou a cobrança #' + p.id, `R$ ${Number(p.valor).toFixed(2)} → R$ ${valor.toFixed(2)}${venc ? ' · vence ' + String(venc).slice(0, 10) : ''}`); res.json({ ok: true });
   }));
   app.post('/api/admin/pagamentos', auth, h(async (req, res) => {
     const b = req.body || {}; const cli = await db.get('SELECT id, nome FROM clientes WHERE id=?', [Number(b.cliente_id)]); if (!cli) throw erro(400, 'Escolha o cliente.');

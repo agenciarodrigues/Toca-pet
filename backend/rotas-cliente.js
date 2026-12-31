@@ -130,6 +130,32 @@ module.exports = function (c) {
   }));
 
   // ------------------------------------------------ pets
+  // (v5.8.20) 💳 CARTÃO DO PET: cada pet tem o seu cartão, que sobe de nível com os pedidos e as visitas feitas DELE
+  //  pedido confirmado com o pet = +100 pontos · cada visita feita = +10 pontos · avaliação = +20
+  const NIVEIS_PET = [
+    { id: 'filhote', nome: 'Filhote', pts: 0, emoji: '🐾', premio: 'Cartão de boas-vindas' },
+    { id: 'bronze', nome: 'Bronze', pts: 100, emoji: '🥉', premio: 'Selo Bronze no perfil do pet' },
+    { id: 'prata', nome: 'Prata', pts: 300, emoji: '🥈', premio: 'Cartão Prata com brilho' },
+    { id: 'ouro', nome: 'Ouro', pts: 600, emoji: '🥇', premio: 'Cartão Ouro animado' },
+    { id: 'platina', nome: 'Platina', pts: 1000, emoji: '💠', premio: 'Cartão Platina holográfico' },
+    { id: 'diamante', nome: 'Diamante', pts: 1600, emoji: '💎', premio: 'Cartão Diamante com brilho de joia' },
+    { id: 'lenda', nome: 'Lenda', pts: 2500, emoji: '👑', premio: 'Cartão Lenda: o mais raro da casa' },
+  ];
+  app.get('/api/cliente/pets/cartoes', auth, h(async (req, res) => {
+    const pets = await db.all('SELECT id, nome, especie FROM pets WHERE cliente_id=? AND ativo ORDER BY id', [req.usuario.id]);
+    const out = [];
+    for (const p of pets) {
+      const k = await db.get(`SELECT COUNT(*)::int AS n FROM contratos WHERE cliente_id=? AND pets @> ?::jsonb AND status IN ('ativo','concluido','pausado')`, [req.usuario.id, JSON.stringify([p.id])]);
+      const v = await db.get(`SELECT COUNT(*)::int AS n FROM visitas v JOIN contratos k ON k.id=v.contrato_id WHERE v.cliente_id=? AND v.status='feita' AND k.pets @> ?::jsonb`, [req.usuario.id, JSON.stringify([p.id])]);
+      const a = await db.get(`SELECT COUNT(*)::int AS n FROM avaliacoes a JOIN visitas v ON v.id=a.visita_id JOIN contratos k ON k.id=v.contrato_id WHERE v.cliente_id=? AND k.pets @> ?::jsonb`, [req.usuario.id, JSON.stringify([p.id])]).catch(() => ({ n: 0 }));
+      const pts = (k.n || 0) * 100 + (v.n || 0) * 10 + ((a && a.n) || 0) * 20;
+      let i = 0; NIVEIS_PET.forEach((x, j) => { if (pts >= x.pts) i = j; });
+      const prox = NIVEIS_PET[i + 1] || null;
+      out.push({ pet_id: p.id, nome: p.nome, especie: p.especie, pedidos: k.n || 0, visitas: v.n || 0, avaliacoes: (a && a.n) || 0, pontos: pts, nivel: { ...NIVEIS_PET[i], i },
+        proximo: prox ? { ...prox, faltam: prox.pts - pts, pct: Math.round(((pts - NIVEIS_PET[i].pts) / (prox.pts - NIVEIS_PET[i].pts)) * 100) } : null });
+    }
+    res.json({ niveis: NIVEIS_PET, cartoes: out, regras: [['📦', 'Cada pedido confirmado com o pet', 100], ['✅', 'Cada visita feita', 10], ['⭐', 'Cada avaliação que você deixa', 20]] });
+  }));
   app.get('/api/cliente/pets', auth, h(async (req, res) => res.json(await db.all('SELECT * FROM pets WHERE cliente_id=? AND ativo ORDER BY id', [req.usuario.id]))));
   async function salvarPet(req, id) {
     const b = req.body || {}; const o = limparPet(b);
@@ -184,11 +210,12 @@ module.exports = function (c) {
     // 4 ou 5 pets → os dois). O Pix só aparece depois que alguém aceita, e só então o cliente vê quem vai cuidar.
     let cupom = null; if (p.b.cupom) cupom = (await c.validarCupom(p.b.cupom, id, 'cuidado', p.calc.total)).cupom.codigo;
     const prof = p.calc.casa ? p.calc.casa.grupo.profissionais : 1;
-    const sug = await c.Distribuicao.sugerir(p.pets.map((x) => x.especie), prof);
+    const opsQuem = await c.Distribuicao.opcoes(p.pets.map((x) => x.especie), prof);   // (v5.8.20) a sugestão primeiro, depois quem mais pode
     // (v4.1) o horário ainda está livre? (alguém pode ter acabado de pegar, como no cinema)
     const ag = ((p.calc.casa || p.calc.passeio || {}).agenda) || [];
     const ori = await db.get('SELECT id AS cliente_id, lat, lng, bairro FROM clientes WHERE id=?', [req.usuario.id]);
-    const choque = await c.Escala.conferir(sug, ag, null, ori && (ori.lat != null || ori.bairro) ? ori : null);
+    const melhorQuem = await c.Escala.melhor(opsQuem, ag, null, ori && (ori.lat != null || ori.bairro) ? ori : null);
+    const sug = melhorQuem.ids; const choque = melhorQuem.choques;   // quem está livre vira a sugestão (CARINA ocupada → TuTu)
     if (choque.length) { const x = choque[0]; const d = x.data.split('-').reverse().slice(0, 2).join('/');
       throw erro(409, x.motivo === 'folga' || x.motivo === 'fora' ? `Não atendemos nesse horário em ${d}. Escolha outro horário.` : x.motivo === 'passou' ? `O horário de ${d} às ${x.hora} já passou ou está muito em cima. Escolha outro.`
         : x.motivo === 'deslocamento' ? `Às ${x.hora} de ${d} não dá tempo de chegar até você (estamos em outro cliente longe). Escolha outro horário.` : `O horário de ${d} às ${x.hora} acabou de ser reservado. Escolha outro horário livre.`); }

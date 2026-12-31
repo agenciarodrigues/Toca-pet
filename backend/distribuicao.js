@@ -28,5 +28,18 @@ module.exports = function ({ db, cfg, tutuId }) {
     const R = await cfg('distribuicao') || {}; if (R.decide === 'auto') return sug;
     return [];
   }
-  return { regras, sugerir, entrada, equipeAtiva };
+  // (v5.8.20) quem PODE atender, em ordem: primeiro a sugestão da regra, depois as outras pessoas da equipe que cuidam
+  // dessas espécies (quem é só de gatos não pega cão). Se a CARINA está ocupada e o TuTu livre, o horário continua livre.
+  async function opcoes(especies, profissionais) {
+    const R = await regras(); const prim = await sugerir(especies, profissionais);
+    const temC = especies.includes('cao'), temG = especies.includes('gato');
+    // TuTu cuida de cão e gato; CARINA só de gato → cão só vai para quem cuida de cão. Freelancer não entra na agenda do site.
+    const pode = R.equipe.filter((e) => e.papel !== 'freelancer' && !(temC && e.especialidade === 'gatos') && !(temG && e.especialidade === 'caes')).map((e) => Number(e.id));
+    const lista = [prim]; const chave = (l) => l.slice().sort().join(',');
+    const vistos = new Set([chave(prim)]);
+    if (Number(profissionais) >= 2) { for (let i = 0; i < pode.length; i++) for (let j = i + 1; j < pode.length; j++) { const l = [pode[i], pode[j]]; if (!vistos.has(chave(l))) { vistos.add(chave(l)); lista.push(l); } } }
+    else for (const id of pode) { const l = [id]; if (!vistos.has(chave(l))) { vistos.add(chave(l)); lista.push(l); } }
+    return lista.filter((l) => l.length);
+  }
+  return { regras, sugerir, entrada, equipeAtiva, opcoes };
 };

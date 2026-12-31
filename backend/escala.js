@@ -91,14 +91,17 @@ module.exports = function ({ db, cfg }) {
   }
   const periodoDe = (E, m) => (E.periodos.find((p) => m >= min(p.de) && m < min(p.ate)) || E.periodos[E.periodos.length - 1] || {}).id;
   // horários de começo de um dia para quem vai cuidar (minutos de serviço), conferindo todas as datas do pedido
+  // (v5.8.20) ids pode ser uma lista de OPÇÕES ([[carina], [tutu]]): o horário é livre se ALGUMA pessoa (ou dupla) estiver livre
+  const OPS = (ids) => (Array.isArray(ids) && Array.isArray(ids[0]) ? ids : [ids || []]);
   async function horarios(ids, datas, minutos, origem) {
     const E = await conf(); datas = [...new Set(datas)].sort(); if (!datas.length) return { periodos: E.periodos, horarios: [] };
     const occ = await ocupacao(datas[0], datas[datas.length - 1]);
     const d0 = E.dias[diaSemana(datas[0])] || {};
     const lista = [];
     for (const { a, periodo } of comecos(E, d0, minutos)) {
-      const ruins = datas.map((d) => [d, motivo(E, occ, ids, d, a, a + minutos, origem)]).filter((x) => x[1]);
-      lista.push({ hora: hhmm(a), periodo, livre: !ruins.length, motivo: ruins.length ? ruins[0][1] : null, dias_ocupados: ruins.length });
+      let melhor = null; const livresCom = [];
+      for (const op of OPS(ids)) { const ruins = datas.map((d) => [d, motivo(E, occ, op, d, a, a + minutos, origem)]).filter((x) => x[1]); if (!melhor || ruins.length < melhor.length) melhor = ruins; if (!ruins.length) livresCom.push(op); }
+      lista.push({ hora: hhmm(a), periodo, livre: !melhor.length, motivo: melhor.length ? melhor[0][1] : null, dias_ocupados: melhor.length, quem: livresCom[0] || null, quem_todos: livresCom });
     }
     return { periodos: E.periodos, horarios: lista };
   }
@@ -108,21 +111,31 @@ module.exports = function ({ db, cfg }) {
     const occ = await ocupacao(de, ate); const out = [];
     for (let i = 0; i < dias; i++) {
       const data = new Date(Date.parse(de + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10); const dia = E.dias[diaSemana(data)] || {};
-      let livres = 0, total = 0; const fechadoTodo = ['todos', ...ids.map(String)].some((id) => ((occ[id] || {})[data] || []).some((o) => o.rotulo === 'fechado' && o.dia_todo));
-      if (dia.ativo && !fechadoTodo) for (const { a } of comecos(E, dia, minutos)) { total++; if (!motivo(E, occ, ids, data, a, a + minutos, origem)) livres++; }
+      const ops = OPS(ids);
+      let livres = 0, total = 0; const fechadoTodo = ops.every((op) => ['todos', ...op.map(String)].some((id) => ((occ[id] || {})[data] || []).some((o) => o.rotulo === 'fechado' && o.dia_todo)));
+      if (dia.ativo && !fechadoTodo) for (const { a } of comecos(E, dia, minutos)) { total++; if (ops.some((op) => !motivo(E, occ, op, data, a, a + minutos, origem))) livres++; }
       out.push({ data, livres, total, status: !dia.ativo ? 'folga' : fechadoTodo ? 'fechado' : !livres ? 'lotado' : livres <= 2 ? 'poucos' : 'livre' });
     }
     return out;
   }
   // confere um pedido inteiro antes de gravar; devolve a lista de choques
-  async function conferir(ids, agenda, ignorarContrato, origem) {
-    const E = await conf(); if (!agenda.length) return [];
+  async function melhor(ids, agenda, ignorarContrato, origem) {
+    const E = await conf(); const ops = OPS(ids); if (!agenda.length) return { ids: ops[0], choques: [] };
     const ds = agenda.map((x) => x.data).sort(); const occ = await ocupacao(ds[0], ds[ds.length - 1], ignorarContrato);
-    return agenda.map((it) => { const a = min(it.hora); const m = motivo(E, occ, ids, it.data, a, a + (Number(it.minutos) || 60), origem); return m ? { data: it.data, hora: it.hora, motivo: m } : null; }).filter(Boolean);
+    let best = null;
+    for (const op of ops) {
+      const ch = agenda.map((it) => { const a = min(it.hora); const m = motivo(E, occ, op, it.data, a, a + (Number(it.minutos) || 60), origem); return m ? { data: it.data, hora: it.hora, motivo: m } : null; }).filter(Boolean);
+      if (!best || ch.length < best.choques.length) best = { ids: op, choques: ch }; if (!ch.length) break;
+    }
+    return best;
   }
+  async function conferir(ids, agenda, ignorarContrato, origem) { return (await melhor(ids, agenda, ignorarContrato, origem)).choques; }
   // o dia no painel: cada horário com o que tem nele (para abrir e fechar com um toque)
-  async function diaPainel(id, data) {
+  // (v5.8.20) pessoas = [{id, nome}] da agenda (TuTu, CARINA…): na visão "de todos" cada um tem a sua agenda —
+  // o horário só fica ocupado/fechado quando TODOS estão ocupados; a CARINA com visita não tira o horário livre do TuTu
+  async function diaPainel(id, data, pessoas) {
     const E = await conf(); const occ = await ocupacao(data, data); const dia = E.dias[diaSemana(data)] || {}; const passo = Math.max(15, Number(E.passo_min) || 60);
+    if (!id && Array.isArray(pessoas) && pessoas.length) return diaTodos(E, occ, dia, passo, data, pessoas);
     const meus = id ? [...((occ.todos || {})[data] || []), ...((occ[String(id)] || {})[data] || [])] : Object.values(occ).flatMap((o) => o[data] || []);
     const fatias = []; const de = dia.ativo ? min(dia.de) : 9 * 60, ate = dia.ativo ? min(dia.ate) : 21 * 60;
     for (const { a } of comecos(E, dia.ativo ? dia : { ativo: true, de: '09:00', ate: '21:00' }, passo)) {
@@ -133,6 +146,23 @@ module.exports = function ({ db, cfg }) {
     }
     return { data, dia_semana: diaSemana(data), trabalha: !!dia.ativo, de: hhmm(de), ate: hhmm(ate), periodos: E.periodos, fatias, dia_fechado: meus.some((o) => o.rotulo === 'fechado' && o.dia_todo) };
   }
-  return { viagem: (o, d) => viagem(PADRAO, o, d), PADRAO, conf, ocupacao, horarios, calendario, conferir, diaPainel, min, hhmm, agoraSP };
+  function diaTodos(E, occ, dia, passo, data, pessoas) {
+    const geral = (occ.todos || {})[data] || []; const de = dia.ativo ? min(dia.de) : 9 * 60, ate = dia.ativo ? min(dia.ate) : 21 * 60; const fatias = [];
+    const dele = (p) => [...geral, ...((occ[String(p.id)] || {})[data] || [])];
+    for (const { a } of comecos(E, dia.ativo ? dia : { ativo: true, de: '09:00', ate: '21:00' }, passo)) {
+      const b = a + passo; const est = (l) => { const n = l.filter((o) => a < o.fim && b > o.ini); const f = n.find((o) => o.rotulo === 'fechado'), v = n.find((o) => o.rotulo === 'visita'), q = n.find((o) => o.rotulo === 'pedido');
+        return { estado: f ? 'fechado' : v ? 'visita' : q ? 'pedido' : 'livre', cliente: (v || q || {}).cliente || null, f }; };
+      const g = est(geral); const ps = pessoas.map((p) => ({ nome: String(p.nome || '').split(' ')[0], ...est(dele(p)) }));
+      const livres = ps.filter((x) => x.estado === 'livre');
+      const fg = g.f; const todosIguais = ps.every((x) => x.estado === ps[0].estado);
+      const estado = g.estado === 'fechado' ? 'fechado' : livres.length ? 'livre' : todosIguais ? ps[0].estado : (ps.find((x) => x.estado === 'visita') ? 'visita' : ps[0].estado);
+      fatias.push({ hora: hhmm(a), ate: hhmm(b), periodo: periodoDe(E, a), estado, cliente: estado === 'livre' ? null : (ps.find((x) => x.cliente) || {}).cliente || g.cliente || null,
+        bloqueio_id: fg ? fg.bloqueio_id : null, dia_todo: !!(fg && fg.dia_todo), motivo: fg ? fg.motivo : null,
+        livre_com: g.estado === 'fechado' ? [] : livres.map((x) => x.nome), pessoas: ps.map(({ nome, estado: e, cliente }) => ({ nome, estado: e, cliente })) });
+    }
+    const fechTodos = geral.some((o) => o.rotulo === 'fechado' && o.dia_todo);
+    return { data, dia_semana: diaSemana(data), trabalha: !!dia.ativo, de: hhmm(de), ate: hhmm(ate), periodos: E.periodos, fatias, dia_fechado: fechTodos, por_pessoa: true };
+  }
+  return { viagem: (o, d) => viagem(PADRAO, o, d), PADRAO, conf, ocupacao, horarios, calendario, conferir, melhor, diaPainel, min, hhmm, agoraSP };
 };
 module.exports.PADRAO = PADRAO;

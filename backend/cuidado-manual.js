@@ -191,4 +191,53 @@ module.exports = function (c) {
     const mais = l.length > 60; const itens = l.slice(0, 60).map((x) => ({ ...x, entrada: horaSP(x.checkin_em), saida: horaSP(x.checkout_em) }));
     res.json({ itens, mais, proximo: mais ? itens[itens.length - 1].data : null });
   }));
+
+  // ====================================================================
+  // (v5.8.20) ⏱️ CORRIGIR O PRÓPRIO PONTO — o TuTu e a CARINA (perfis de trabalho) e o Administrador
+  //  Bateu o ponto na hora errada (sem querer) ou não conseguiu bater? Corrige a chegada e a saída.
+  //  Fica marcado "acertado" com o motivo, e o Administrador recebe o aviso quando foi a própria pessoa.
+  //  Freelancer não corrige (só o Administrador corrige o dele).
+  // ====================================================================
+  app.put('/api/admin/escala/visitas/:id/ponto', auth, h(async (req, res) => {
+    const id = Number(req.params.id), b = req.body || {};
+    const v = await db.get('SELECT v.*, v.data::text AS data, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id WHERE v.id=?', [id]); if (!v) throw erro(404, 'Horário não encontrado.');
+    const papel = req.usuario.papel; const meu = [v.cuidador_id, v.cuidador2_id].map(Number).includes(Number(req.usuario.id));
+    if (papel === 'freelancer') throw erro(403, 'Peça para o Administrador corrigir o seu horário.');
+    if (papel !== 'dono' && !meu) throw erro(403, 'Este horário é de outra pessoa da equipe.');
+    if (['cancelada', 'dispensada'].includes(v.status)) throw erro(400, 'Este horário foi cancelado ou dispensado.');
+    const en = String(b.entrada || ''), sa = String(b.saida || '');
+    if (!HM.test(en)) throw erro(400, 'Coloque a hora em que chegou.');
+    if (sa && !HM.test(sa)) throw erro(400, 'Hora de saída inválida.');
+    const iEn = instante(v.data, en), iSa = sa ? instante(v.data, sa) : null;
+    if (iSa && new Date(iSa) <= new Date(iEn)) throw erro(400, 'A saída tem que ser depois da chegada.');
+    if (new Date(iEn).getTime() > Date.now() + 10 * 60000) throw erro(400, 'A chegada não pode ser no futuro.');
+    const motivo = txt(b.motivo, 120) || 'bateu o ponto na hora errada';
+    const eu = await db.get('SELECT nome FROM equipe WHERE id=?', [Number(req.usuario.id) || 0]);
+    const quem = papel === 'dono' ? 'Administrador' : (String((eu && eu.nome) || req.usuario.nome || '').split(' ')[0] || 'Equipe');
+    const st = iSa ? 'feita' : 'em_andamento';
+    await db.run('UPDATE visitas SET checkin_em=?, checkout_em=?, status=?, ponto_ajustado=TRUE, ponto_obs=? WHERE id=?',
+      [iEn, iSa, v.status === 'feita' && !iSa ? 'feita' : st, `Ponto corrigido por ${quem} (${motivo})`, id]);
+    if (papel !== 'dono' && c.avisarAdmin) c.avisarAdmin('pedido', `⏱️ ${quem} corrigiu o ponto`, `${v.cliente} · ${dataBR(v.data)}: chegou ${en}${sa ? ', saiu ' + sa : ''} (${motivo}).`);
+    await auditar(req, 'Corrigiu o ponto', `#${id} ${v.cliente} · ${dataBR(v.data)} · chegou ${en}${sa ? ' · saiu ' + sa : ''} · ${motivo}`);
+    res.json({ ok: true, entrada: en, saida: sa || null });
+  }));
+
+  // ====================================================================
+  // (v5.8.20) 📅 AGENDA COMPLETA do cuidado: todos os dias e horários combinados, para o Administrador, a equipe e o cliente
+  // ====================================================================
+  const SELAG = `SELECT v.id, v.data::text AS data, v.horario, v.duracao_min, v.status, v.checkin_em, v.checkout_em, v.ponto_ajustado, v.ponto_obs, v.cuidador_id, v.cuidador2_id,
+      split_part(e.nome, ' ', 1) AS cuidador, split_part(e2.nome, ' ', 1) AS cuidador2
+      FROM visitas v LEFT JOIN equipe e ON e.id=v.cuidador_id LEFT JOIN equipe e2 ON e2.id=v.cuidador2_id WHERE v.contrato_id=? ORDER BY v.data, v.horario`;
+  app.get('/api/admin/contratos/:id/agenda', auth, h(async (req, res) => {
+    const k = await db.get('SELECT k.id, k.cliente_id, k.status, k.detalhe, c.nome AS cliente FROM contratos k JOIN clientes c ON c.id=k.cliente_id WHERE k.id=?', [Number(req.params.id)]);
+    if (!k) throw erro(404, 'Cuidado não encontrado.');
+    let l = await db.all(SELAG, [k.id]);
+    if (req.usuario.papel !== 'dono') { const eu = Number(req.usuario.id); l = l.filter((v) => [v.cuidador_id, v.cuidador2_id].map(Number).includes(eu)); if (!l.length) throw erro(403, 'Este cuidado é de outra pessoa da equipe.'); }
+    res.json({ contrato: { id: k.id, status: k.status, cliente: k.cliente }, visitas: l, combinado: (((k.detalhe || {}).casa || (k.detalhe || {}).passeio || {}).agenda || []) });
+  }));
+  app.get('/api/cliente/contratos/:id/agenda', autenticar('cliente'), h(async (req, res) => {
+    const k = await db.get('SELECT id, status, detalhe FROM contratos WHERE id=? AND cliente_id=?', [Number(req.params.id), req.usuario.id]); if (!k) throw erro(404, 'Cuidado não encontrado.');
+    const l = (await db.all(SELAG, [k.id])).map(({ cuidador_id, cuidador2_id, ponto_obs, ...v }) => v);
+    res.json({ visitas: l, combinado: (((k.detalhe || {}).casa || (k.detalhe || {}).passeio || {}).agenda || []) });
+  }));
 };

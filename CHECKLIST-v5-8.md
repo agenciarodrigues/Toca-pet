@@ -31,3 +31,11 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 2. Pronto: Releases › "Flow Connection — APK mais recente" › flow-connection.apk (link fixo para mandar aos clientes).
 3. Instale, entre com a mesma conta do site: tudo igual (mesma conta, mesmo servidor).
 4. Avisos de vencimento: 5, 3 e 1 dia antes, às 10h (o app pede permissão de notificação na primeira vez).
+
+## v5.8.20 — duas agendas, ponto corrigido, agenda completa, cartão do pet
+1. **Duas agendas (TuTu e CARINA)**: site do cliente › contratar › horários. Se a CARINA tem visita ou fechou o dia, o horário de **gato** continua livre com o TuTu (aparece "com TuTu" embaixo da hora). **Cão** só fica livre se o TuTu estiver livre (a CARINA só cuida de gato). O pedido vai sugerido para quem está livre.
+2. Painel › **Horários do site** (de todos): o dia só fica fechado se os dois fecharem. Nos horários onde um está ocupado aparece quem está livre e quem está com visita.
+3. **Corrigir chegada e saída**: Administrador › Escalas feitas › abra a visita › "✏️ Corrigir chegada/saída". No perfil da CARINA (e no do TuTu): na visita em andamento/feita aparece "✏️ Corrigir horário"; só o próprio horário. O Administrador recebe o aviso.
+4. **Agenda completa**: Administrador › Tutores › cliente › o cuidado: aparece "📅 Agenda completa" com todos os dias e horários (toque para ajustar). No site do cliente: "📅 Ver todos os dias e horários" no cuidado.
+5. Financeiro › abra uma cobrança em aberto › "✏️ Ajustar cobrança" (valor, vencimento, descrição).
+6. Site do cliente › Meus pets: cada pet com o selo do nível. Abra o pet: o **cartão do pet** (toque para virar e ver como subir).
