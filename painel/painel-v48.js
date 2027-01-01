@@ -105,9 +105,9 @@
       <section class="cartao vis-passo" id="p4"><div class="vis-n"><span>4</span><h3>Recado para o cliente <small class="sub">(opcional)</small></h3></div>
         <div class="chips vis-chips">${CHIPS.map((t) => `<button type="button" class="chip" data-chip="${esc(t)}"><span>${esc(t)}</span></button>`).join('')}</div>
         <textarea id="vis-txt" maxlength="1500" placeholder="Ex.: Comeu tudo, passeou e tirou um cochilo no sofá 😺">${esc((r.diario && r.diario.texto) || '')}</textarea></section>
-      ${ehDono() || (P.eu && P.eu.papel !== 'freelancer' && !P.eu.perfil_restrito) ? `<details class="cartao vis-ajustar"><summary>⚙️ Remarcar ou trocar quem vai</summary><form class="grade" id="vis-aj" style="margin-top:10px"><div class="grade g2"><label class="campo"><span>Dia</span><input type="date" name="data" value="${v.data}"></label>
-        <label class="campo"><span>Quem vai</span><select name="cuidador_id"><option value="">A definir</option>${(P.equipe || []).map((e) => `<option value="${e.id}" ${e.id === v.cuidador_id ? 'selected' : ''}>${esc(e.nome)}</option>`).join('')}</select></label></div>
-        <div class="linha-bts"><button class="bt peq">Salvar</button>${v.status !== 'feita' ? '<button type="button" class="bt peq claro" data-st="falta">Não aconteceu</button><button type="button" class="bt peq perigo" data-st="cancelada">Cancelar visita</button>' : ''}</div></form></details>` : ''}
+      ${ehDono() || (P.eu && P.eu.papel !== 'freelancer' && !P.eu.perfil_restrito) ? `<details class="cartao vis-ajustar" open><summary>✏️ Mudar dia, hora ou quem vai</summary><div class="grade" style="margin-top:10px">
+        <p class="sub" style="margin:0">Remarcar, trocar a hora, as horas ou quem vai. Quem vai e o cliente recebem o aviso na hora.</p>
+        <div class="linha-bts"><button type="button" class="bt peq laranja" data-editar-escala>✏️ Mudar este horário</button>${v.status !== 'feita' ? '<button type="button" class="bt peq claro" data-st="falta">Não aconteceu</button><button type="button" class="bt peq perigo" data-st="cancelada">Cancelar visita</button>' : ''}</div></div></details>` : ''}
       <div class="vis-rodape" id="vis-rodape"></div></div>`, { aoFechar: depois });
     const $ = (x) => f.querySelector(x);
     const temConteudo = () => midias.some((m) => m.status === 'pronto') || $('#vis-txt').value.trim();
@@ -183,6 +183,7 @@
     f.addEventListener('click', async (ev) => {
       const ch = ev.target.closest('[data-chip]'); if (ch) { const t = $('#vis-txt'); t.value = (t.value.trim() ? t.value.trim() + ' ' : '') + ch.dataset.chip; ch.classList.add('usado'); return; }
       const tm = ev.target.closest('[data-tirar-m]'); if (tm) { if (!(await P.confirmar('Tirar esta foto/vídeo?', 'Tirar', true))) return; try { await P.api('DELETE', '/admin/diario/midia/' + tm.dataset.tirarM); midias = midias.filter((m) => String(m.id) !== tm.dataset.tirarM); passo3(); } catch (e) { P.toast(e.message); } return; }
+      if (ev.target.closest('[data-editar-escala]')) { f.fechar(); setTimeout(() => (P.editarEscala ? P.editarEscala(v.id, depois) : null), 350); return; }   // (v5.8.33)
       const st = ev.target.closest('[data-st]'); if (st) { if (!(await P.confirmar(st.dataset.st === 'cancelada' ? 'Cancelar esta visita?' : 'Marcar que esta visita não aconteceu?', 'Confirmar', true))) return;
         try { await P.api('PUT', '/admin/visitas/' + v.id, { status: st.dataset.st }); P.toast('Visita atualizada.'); f.fechar(); } catch (e) { P.toast(e.message); } }
     });

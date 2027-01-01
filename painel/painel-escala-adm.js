@@ -74,7 +74,7 @@
     if (partes && /^\d{4}-\d{2}-\d{2}$/.test(partes[0] || '')) { diaSel = partes[0]; history.replaceState(history.state, '', '#/montar'); }   // #/montar/AAAA-MM-DD abre aquele dia
     diaSel = diaSel || P.hoje();
     const ini = inicioSemana(diaSel), fim = P.somaDias(ini, 6);
-    const [lista, eq] = await Promise.all([P.api('GET', `/admin/visitas?de=${ini}&ate=${fim}`), carregarEquipe()]);
+    const [lista, eq, peds] = await Promise.all([P.api('GET', `/admin/visitas?de=${ini}&ate=${fim}`), carregarEquipe(), P.api('GET', '/admin/escala/pedidos-horario').catch(() => [])]);
     const vis = lista.filter((v) => v.status !== 'cancelada');
     const doDia = vis.filter((v) => v.data === diaSel);
     const hoje = P.hoje(); const vHoje = vis.filter((v) => v.data === hoje);
@@ -86,8 +86,9 @@
     const sem = doDia.filter((v) => !v.cuidador_id && filtra(v)); if (sem.length) grupos.push({ e: null, l: sem });
     const d0 = new Date(diaSel + 'T12:00:00Z');
     el.innerHTML = `<div class="me">
-      <section class="me-topo"><div><h2>Montar escala</h2><p>Você monta e acerta. Quem vai atender e o cliente recebem o aviso na hora.</p></div>
-        <div class="me-acoes"><button class="bt laranja me-nova" id="me-nova">＋ Nova escala</button><a class="bt claro me-hist" href="#/feitas">📚 Escalas feitas</a></div></section>
+      <section class="me-topo"><div><h2>Montar escala</h2><p>Você monta e acerta. Quem vai atender e o cliente recebem o aviso na hora.</p><p class="me-dica">✏️ <b>Para mudar um horário já marcado</b> (dia, hora, quantas horas ou quem vai): escolha o dia e toque no horário. Para mudar <b>vários dias de um cliente</b> de uma vez: 🔎 Escalas de um cliente.</p></div>
+        <div class="me-acoes"><button class="bt laranja me-nova" id="me-nova">＋ Nova escala</button><button class="bt claro" id="me-cli">🔎 Escalas de um cliente</button><label class="bt claro me-ir" title="Ir para um dia">📅 Ir para o dia<input type="date" id="me-ir" value="${diaSel}" aria-label="Ir para o dia"></label><a class="bt claro me-hist" href="#/feitas">📚 Escalas feitas</a></div></section>
+      ${peds.length ? `<section class="me-pedidos"><h3>🔁 ${peds.length} pedido${peds.length > 1 ? 's' : ''} de outro horário</h3>${peds.map((p) => `<div class="me-ped"><span class="me-ped-txt"><b>${esc(p.cliente)}</b><small>de <s>${P.dataBR(p.data)} às ${esc(p.horario)}</s> para <b>${P.dataBR(p.data_nova)} às ${esc(p.hora_nova)}</b>${p.cuidador ? ' · com ' + esc(nome1(p.cuidador)) : ''}</small>${p.recado ? `<small>💬 “${esc(p.recado)}”</small>` : ''}</span><span class="linha-bts"><button class="bt peq laranja" data-ped-ok="${p.id}">✅ Aceitar</button><button class="bt peq claro" data-ped-nao="${p.id}">Recusar</button>${p.telefone ? `<a class="bt peq claro" href="${P.zap(p.telefone)}" target="_blank" rel="noopener">💬</a>` : ''}</span></div>`).join('')}</section>` : ''}
       <div class="me-numeros"><div><b>${vHoje.length}</b><span>horários hoje</span></div><div class="${semPonto ? 'alerta' : ''}"><b>${semPonto}</b><span>sem ponto na semana</span></div><div class="${semNinguem ? 'alerta' : ''}"><b>${semNinguem}</b><span>sem ninguém escalado</span></div></div>
       <div class="me-semana"><button class="ico-bt" data-sem="-7" aria-label="Semana anterior">‹</button><div class="me-dias">${[0, 1, 2, 3, 4, 5, 6].map((i) => { const d = P.somaDias(ini, i); const n = vis.filter((v) => v.data === d).length;
         const alerta = vis.some((v) => v.data === d && situacao(v)[0] === 'semponto');
@@ -101,18 +102,22 @@
           return `<button class="me-vis st-${st}" data-vis="${v.id}"><div class="me-hora"><b>${hh(a)}</b><small>${hh(z)}</small></div>
             <div class="me-info"><b>${esc(v.cliente)}</b>${pets ? `<small>${pets}</small>` : ''}${lugar ? `<small>📍 ${esc(lugar)}</small>` : ''}
               <small class="me-ponto">${v.checkin_em ? `🟢 chegou ${horaSP(v.checkin_em)}` : ''}${v.checkout_em ? ` · 🔴 saiu ${horaSP(v.checkout_em)}` : ''}${v.ponto_ajustado ? ' · <em>acertado</em>' : ''}${v.cuidador2 && g.e && v.cuidador2_id !== g.e.id ? ` · com ${esc(nome1(v.cuidador2))}` : v.cuidador && g.e && v.cuidador_id !== g.e.id ? ` · com ${esc(nome1(v.cuidador))}` : ''}</small></div>
-            <span class="me-st">${stN}</span></button>`; }).join('')}</section>`).join('')
+            <span class="me-st">${stN}</span><span class="me-ed-ic" aria-hidden="true">✏️</span></button>`; }).join('')}</section>`).join('')
         : `<div class="me-vazio"><b>Nenhum horário neste dia.</b><p>Toque em "＋ Nova escala" para montar um cuidado.</p></div>`}
     </div>`;
-    const recarregar = () => { if (el.isConnected) P.telas.montar(el).catch(() => {}); };
+    const recarregar = () => { if (el.isConnected && /^#\/montar/.test(location.hash || '#/montar')) P.telas.montar(el).catch(() => {}); };   // (v5.8.33) só se ainda estiver na Montar escala
     P.montarDia = (d) => { diaSel = d; recarregar(); };
     el.onclick = (ev) => { const t = ev.target.closest('button'); if (!t) return;
       if (t.id === 'me-nova') return novaEscala(recarregar);
+      if (t.id === 'me-cli') return escalasCliente(null, recarregar);
+      if (t.dataset.pedOk) return respPedido(t.dataset.pedOk, 'aceitar', recarregar, t);
+      if (t.dataset.pedNao) return respPedido(t.dataset.pedNao, 'recusar', recarregar, t);
       if (t.dataset.dia) { diaSel = t.dataset.dia; return recarregar(); }
       if (t.dataset.sem) { diaSel = P.somaDias(diaSel, Number(t.dataset.sem)); return recarregar(); }
       if ('hoje' in t.dataset) { diaSel = P.hoje(); return recarregar(); }
       if (t.dataset.quem) { quemSel = t.dataset.quem; return recarregar(); }
       if (t.dataset.vis) { const v = vis.find((x) => x.id === Number(t.dataset.vis)); if (v) editar(v, eq, recarregar); } };
+    const ir = el.querySelector('#me-ir'); if (ir) ir.onchange = () => { if (/^\d{4}-\d{2}-\d{2}$/.test(ir.value)) { diaSel = ir.value; recarregar(); } };
   };
   P.telas.montar.titulo = 'Montar escala';
 
@@ -142,6 +147,69 @@
       try { const r = await P.api('POST', '/admin/clientes', { nome: f.querySelector('#ne-nome').value, telefone: f.querySelector('#ne-tel').value, bairro: f.querySelector('#ne-bairro').value }); P.toast(`Cliente criado · login ${r.login}`, 5000); seguir(r.id); }
       catch (e) { m.className = 'msg erro'; m.textContent = e.message; } };
   }
+
+  // ---------------- (v5.8.33) 🔁 pedido de outro horário feito pelo cliente no site
+  async function respPedido(id, acao, depois, bt) {
+    let corpo = {};
+    if (acao === 'recusar') { const mot = prompt('Por que não dá? (o cliente recebe este recado)', 'Não temos esse horário livre.'); if (mot == null) return; corpo.motivo = mot; }
+    bt.disabled = true;
+    const ir = async (forcar) => { try { await P.api('POST', `/admin/escala/pedidos-horario/${id}/${acao}`, { ...corpo, forcar }); P.toast(acao === 'aceitar' ? '✅ Horário mudado. O cliente e quem vai receberam o aviso.' : 'Pedido recusado. O cliente recebeu o recado.', 5000); depois(); }
+      catch (e) { if (/cruzando na escala/.test(e.message) && !forcar) { if (await P.confirmar(e.message + '\n\nMudar mesmo assim?', 'Mudar mesmo assim')) return ir(true); } else P.toast(e.message, 6000); bt.disabled = false; } };
+    ir(false);
+  }
+  // ---------------- (v5.8.33) 🔎 escalas de um cliente: tudo o que está marcado, ✏️ um por um ou mudar vários de uma vez
+  async function escalasCliente(cid, depois) {
+    const eq = await carregarEquipe();
+    const f = P.folha('🔎 Escalas de um cliente', '<div id="ec-raiz"><p class="sub">Carregando…</p></div>', { aoFechar: depois });
+    const raiz = f.querySelector('#ec-raiz');
+    const escolher = () => {
+      raiz.innerHTML = `<label class="campo"><span>De qual cliente?</span><input type="search" id="ec-busca" placeholder="Nome, WhatsApp, bairro ou nome do pet" autocomplete="off"></label><div class="ne-lista" id="ec-lista"><p class="sub">Carregando…</p></div>`;
+      const lista = raiz.querySelector('#ec-lista'); let tm = null;
+      const buscar = async () => { const q = raiz.querySelector('#ec-busca').value.trim();
+        try { const l = (await P.api('GET', '/admin/clientes' + (q ? '?busca=' + encodeURIComponent(q) : ''))).filter((c) => c.status !== 'bloqueado').slice(0, 30);
+          lista.innerHTML = l.length ? l.map((c) => `<div class="ne-cli" data-ec="${c.id}" role="button" tabindex="0"><span class="ne-foto">${c.foto ? `<img src="${P.img(c.foto)}" alt="">` : `<b>${esc((String(c.nome || '?').trim()[0] || '?').toUpperCase())}</b>`}</span><span class="ne-txt"><b>${esc(c.nome)}</b><small>📍 ${esc(c.bairro || 'sem endereço')}${c.ativos ? ` · 🗓️ ${c.ativos} cuidado${c.ativos > 1 ? 's' : ''}` : ''}</small></span><i class="ne-seta" aria-hidden="true">›</i></div>`).join('') : '<p class="sub">Ninguém com esse nome.</p>'; }
+        catch (e) { lista.innerHTML = `<p class="msg erro">${esc(e.message)}</p>`; } };
+      raiz.querySelector('#ec-busca').oninput = () => { clearTimeout(tm); tm = setTimeout(buscar, 250); }; buscar();
+      lista.onclick = (ev) => { const b = ev.target.closest('[data-ec]'); if (b) mostrar(Number(b.dataset.ec)); };
+      lista.onkeydown = (ev) => { if (ev.key === 'Enter') { const b = ev.target.closest('[data-ec]'); if (b) mostrar(Number(b.dataset.ec)); } };
+    };
+    const mostrar = async (id) => {
+      raiz.innerHTML = '<p class="sub">Carregando…</p>';
+      let d; try { d = await P.api('GET', '/admin/escala/cliente/' + id); } catch (e) { raiz.innerHTML = `<p class="msg erro">${esc(e.message)}</p>`; return; }
+      const l = d.visitas; const dias = [...new Set(l.map((v) => v.data))];
+      const ops = (vazio) => `<option value="">${vazio}</option><option value="0">— Ninguém —</option>` + eq.map((e) => `<option value="${e.id}">${esc(e.nome)}</option>`).join('');
+      raiz.innerHTML = `<div class="ec-cab"><button type="button" class="bt peq claro" data-ec-voltar>‹ Outro cliente</button><b>${esc(d.cliente.nome)}</b></div>
+        ${l.length ? `<p class="sub">${l.length} horário${l.length > 1 ? 's' : ''} marcado${l.length > 1 ? 's' : ''} de hoje em diante. Toque em ✏️ para mudar um só, ou marque vários e mude todos de uma vez.</p>
+        <label class="ec-todos"><input type="checkbox" id="ec-todos"> Marcar todos</label>
+        <div class="ec-lista">${dias.map((dd) => { const d0 = new Date(dd + 'T12:00:00Z'); return `<div class="ec-dia"><span class="ec-data"><b>${d0.getUTCDate()}</b><small>${SEM[d0.getUTCDay()]}</small><small>${MES[d0.getUTCMonth()]}</small></span><div class="ec-hs">${l.filter((v) => v.data === dd).map((v) => { const a = mins(v.horario), z = a + (Number(v.duracao_min) || 60);
+          return `<div class="ec-h"><label class="ec-marca"><input type="checkbox" data-ec-id="${v.id}"><b>${hh(a)}–${hh(z)}</b><small>${v.cuidador ? esc(nome1(v.cuidador)) + (v.cuidador2 ? ' + ' + esc(nome1(v.cuidador2)) : '') : '<em>sem ninguém</em>'}${v.pedido ? ` · 🔁 pediu ${P.dataBR(v.pedido.data).slice(0, 5)} às ${esc(v.pedido.horario)}` : ''}</small></label><button type="button" class="bt peq claro" data-ec-ed="${v.id}">✏️</button></div>`; }).join('')}</div></div>`; }).join('')}</div>
+        <div class="mc-bloco ec-lote"><b>✏️ Mudar os marcados</b><small class="sub">Deixe em branco o que não muda.</small>
+          <div class="grade g2"><label class="campo"><span>Nova hora de chegada</span><input type="time" id="ec-hora" step="900"></label><label class="campo"><span>Quantas horas</span><select id="ec-dur"><option value="">Não muda</option>${[0.5, 1, 1.5, 2, 3, 4, 6, 8, 12].map((x) => `<option value="${x}">${String(x).replace('.', ',')}h</option>`).join('')}</select></label></div>
+          <div class="grade g2"><label class="campo"><span>Quem vai</span><select id="ec-c1">${ops('Não muda')}</select></label><label class="campo"><span>Junto</span><select id="ec-c2">${ops('Não muda')}</select></label></div>
+          <div class="msg" id="ec-msg"></div><button type="button" class="bt laranja cheio" id="ec-aplicar">Mudar os marcados e avisar</button></div>`
+        : '<p class="sub">Nada marcado de hoje em diante para este cliente. Para montar, use ＋ Nova escala.</p>'}`;
+      raiz.querySelector('[data-ec-voltar]').onclick = escolher;
+      const todos = raiz.querySelector('#ec-todos'); if (todos) todos.onchange = () => raiz.querySelectorAll('[data-ec-id]').forEach((c) => { c.checked = todos.checked; });
+      raiz.onclick = async (ev) => {
+        const ed = ev.target.closest('[data-ec-ed]'); if (ed) { const v = l.find((x) => x.id === Number(ed.dataset.ecEd)); const vv = await P.api('GET', '/admin/visitas/' + v.id).catch(() => null); if (vv) { f.fechar(); setTimeout(() => editar(vv, eq, () => escalasCliente(id, depois)), 350); } return; }
+        if (ev.target.id !== 'ec-aplicar') return;
+        const ids = [...raiz.querySelectorAll('[data-ec-id]:checked')].map((c) => Number(c.dataset.ecId)); const m = raiz.querySelector('#ec-msg');
+        if (!ids.length) { m.className = 'msg erro'; m.textContent = 'Marque os horários que vão mudar.'; return; }
+        const corpo = { ids }; const hv = raiz.querySelector('#ec-hora').value, dv = raiz.querySelector('#ec-dur').value, c1 = raiz.querySelector('#ec-c1').value, c2 = raiz.querySelector('#ec-c2').value;
+        if (hv) corpo.horario = hv; if (dv) corpo.horas = dv; if (c1 !== '') corpo.cuidador_id = c1 === '0' ? null : Number(c1); if (c2 !== '') corpo.cuidador2_id = c2 === '0' ? null : Number(c2);
+        if (Object.keys(corpo).length < 2) { m.className = 'msg erro'; m.textContent = 'Escolha o que vai mudar (hora, horas ou quem vai).'; return; }
+        if (!(await P.confirmar(`Mudar ${ids.length} horário${ids.length > 1 ? 's' : ''} de ${d.cliente.nome}? O cliente recebe um aviso só e quem vai recebe o resumo.`, 'Mudar e avisar'))) return;
+        const enviar = async (forcar) => { m.className = 'msg'; m.textContent = 'Mudando…';
+          try { const r = await P.api('POST', '/admin/escala/lote', { ...corpo, forcar }); P.toast(`✅ ${r.mudados} horário${r.mudados > 1 ? 's' : ''} mudado${r.mudados > 1 ? 's' : ''}. Avisos enviados.`, 5000); mostrar(id); }
+          catch (e) { if (/cruzando na escala/.test(e.message) && !forcar) { m.textContent = ''; if (await P.confirmar(e.message + '\n\nMudar mesmo assim?', 'Mudar mesmo assim')) return enviar(true); return; } m.className = 'msg erro'; m.textContent = e.message; } };
+        enviar(false);
+      };
+    };
+    if (cid) mostrar(cid); else escolher();
+  }
+  P.escalasCliente = escalasCliente;
+  // (v5.8.33) ✏️ abrir o editor de um horário de qualquer tela (visita, Escalas de hoje, cliente)
+  P.editarEscala = async (id, depois) => { try { const [v, eq] = await Promise.all([P.api('GET', '/admin/visitas/' + id), carregarEquipe()]); editar(v, eq, depois || (() => P.rotear && P.rotear())); } catch (e) { P.toast(e.message); } };
 
   // ---------------- ✏️ editar um horário (e acertar o ponto)
   function editar(v, eq, depois) {

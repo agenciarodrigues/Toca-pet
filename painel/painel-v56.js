@@ -15,25 +15,42 @@
     ['Flow IPTV', ['flow']],   // (v5.8) o negócio do IPTV: separado da pet, só no Administrador
     ['Sistema', ['instalar', 'avisoscel', 'config', 'senhas', 'auditoria']]
   ];
+  // (v5.8.33) Administrador: menu reorganizado por assunto (tudo de escala junto, depois clientes, dinheiro…)
+  const RECOMENDADO_ADM = [
+    ['🗓️ Escalas', ['montar', 'hoje', 'feitas', 'escala', 'ponto', 'aovivo', 'mapa', 'cartoes']],
+    ['🐾 Clientes', ['clientes', 'pedidos', 'conversas', 'avisos', 'avaliacoes', 'espera', 'patinhas', 'captacao', 'termos']],
+    ['💰 Dinheiro', ['financeiro', 'contratos', 'valores', 'planos', 'loja']],
+    ['👥 Equipe', ['equipe', 'rotinas', 'rodrigues', 'meuperfil']],
+    ['🌐 Site dos clientes', ['site', 'galeria', 'vitrine', 'prints', 'bairros', 'letreiro', 'qrcode']],
+    ['📺 Flow IPTV', ['flow']],
+    ['⚙️ Sistema', ['config', 'senhas', 'auditoria', 'instalar', 'avisoscel']]
+  ];
+  const VERSAO_MENU = 2;   // arrumação salva antes disso: o Administrador recebe a nova ordem (os nomes trocados continuam)
+  const ehAdmMenu = () => chave() === 'admin';
+  const recomendado = () => (ehAdmMenu() ? RECOMENDADO_ADM : RECOMENDADO);
   const MAX_BARRA = 5;
   const chave = () => { const e = P.eu || {}; if (e.papel === 'freelancer') return 'freela:' + e.id; if (e.perfil_restrito) return 'perfil:' + e.id;
     const pf = P.perfilId && P.perfilId(); return pf ? 'perfil:' + pf : 'admin'; };
   const LAY = {}; const buscado = {};
   const lerLocal = (k) => { try { const v = JSON.parse(localStorage.getItem('pet_menu:' + k) || 'null'); return v && Array.isArray(v.barra) ? v : null; } catch (e) { return null; } };
   const gravarLocal = (k, v) => { try { if (v) localStorage.setItem('pet_menu:' + k, JSON.stringify(v)); else localStorage.removeItem('pet_menu:' + k); } catch (e) { /* sem espaço: fica só no servidor */ } };
-  const layout = () => { const k = chave(); if (!(k in LAY)) LAY[k] = lerLocal(k); return LAY[k]; };
+  const layout = () => { const k = chave(); if (!(k in LAY)) LAY[k] = lerLocal(k); const L = LAY[k];
+    if (L && k === 'admin' && (Number(L.v) || 1) < VERSAO_MENU) return L.nomes ? { nomes: L.nomes, velho: true } : null;   // (v5.8.33)
+    return L; };
 
   // monta barra + grupos com os itens que este perfil tem (item novo, que ainda não estava na arrumação, entra no grupo dele)
   function montar(L) {
     const M = P.MENU || []; const por = {}; for (const m of M) por[m.k] = m;
     const usados = new Set(); const pega = (k) => { const m = por[k]; if (!m || usados.has(k)) return null; usados.add(k); return m; };
     const trabalha = !!(P.eu && (P.eu.papel === 'freelancer' || P.eu.perfil_restrito));   // (v5.8.22) TuTu, CARINA e freelancer: Roteiro do dia na barra
-    const padraoBarra = () => { const b = (trabalha ? ['inicio', 'roteiro', 'visitas', 'agenda', 'diario'] : ['inicio', 'visitas', 'pedidos', 'agenda', 'clientes']).filter((k) => por[k]); if (b.length < 5 && por.montar && por.financeiro) b.push('financeiro'); else if (b.length < 5 && por.diario) b.push('diario'); return b; };   // (v5.8.17) Administrador: dinheiro na barra, não o diário   // a mesma barra de sempre
+    const padraoBarra = () => { const b = (trabalha ? ['inicio', 'roteiro', 'visitas', 'agenda', 'diario'] : ehAdmMenu() ? ['inicio', 'montar', 'pedidos', 'clientes', 'financeiro'] : ['inicio', 'visitas', 'pedidos', 'agenda', 'clientes']).filter((k) => por[k]); if (b.length < 5 && por.montar && por.financeiro) b.push('financeiro'); else if (b.length < 5 && por.diario) b.push('diario'); return b; };   // (v5.8.17) Administrador: dinheiro na barra, não o diário   // a mesma barra de sempre
+    if (L && !Array.isArray(L.barra)) L = null;   // (v5.8.33) só os nomes (arrumação antiga)
     let barra = (L ? L.barra : padraoBarra()).map(pega).filter(Boolean);
     if (por.montar && !barra.includes(por.montar)) { usados.add('montar'); barra.splice(Math.min(1, barra.length), 0, por.montar); if (barra.length > MAX_BARRA) { const fora = barra.pop(); usados.delete(fora.k); } }   // (v5.8.17) Administrador: "Montar escala" sempre na barra de baixo
     if (!barra.length && M.length) barra = [pega(M[0].k)];
-    const grupos = (L ? L.grupos : RECOMENDADO.map(([n, itens]) => ({ n, itens }))).map((g) => ({ n: g.n, itens: (g.itens || []).map(pega).filter(Boolean) }));
-    for (const m of M) if (!usados.has(m.k)) { const r = RECOMENDADO.find(([, it]) => it.includes(m.k)); const nome = r ? r[0] : 'Mais';
+    const REC = recomendado();
+    const grupos = (L ? L.grupos : REC.map(([n, itens]) => ({ n, itens }))).map((g) => ({ n: g.n, itens: (g.itens || []).map(pega).filter(Boolean) }));
+    for (const m of M) if (!usados.has(m.k)) { const r = REC.find(([, it]) => it.includes(m.k)); const nome = r ? r[0] : 'Mais';
       let g = grupos.find((x) => x.n === nome); if (!g) { g = { n: nome, itens: [] }; grupos.push(g); } g.itens.push(m); usados.add(m.k); }
     return { barra, grupos };
   }
@@ -61,12 +78,26 @@
     const lado = document.getElementById('lado'); if (!lado || !o) return r;
     const atual = (location.hash.slice(2).split('/')[0]) || 'inicio';
     const bt = (m) => `<button data-ir="${m.k}" class="${m.k === atual ? 'ativo' : ''}"><span class="ic">${P.ICO[m.i] || ''}</span>${esc(m.n)}${bol(cnt(m))}</button>`;
-    lado.innerHTML = `<small class="lado-grupo">Principais</small>${o.barra.map(bt).join('')}`
+    lado.innerHTML = `<label class="lado-busca"><span aria-hidden="true">🔎</span><input type="search" id="lado-busca" placeholder="Procurar no menu" aria-label="Procurar no menu" autocomplete="off"></label><small class="lado-grupo">Principais</small>${o.barra.map(bt).join('')}`
       + o.grupos.filter((g) => g.itens.some((m) => !m.base)).map((g) => `<small class="lado-grupo">${esc(g.n)}</small>${g.itens.filter((m) => !m.base).map(bt).join('')}`).join('')
       + `<button data-ir="organizar" class="lado-org${atual === 'organizar' ? ' ativo' : ''}"><span class="ic" aria-hidden="true">↕️</span>Organizar o menu</button>`
       + `<button data-sair style="margin-top:auto"><span class="ic">${P.ICO.sair}</span>Sair</button>`;
+    ligarBusca(lado.querySelector('#lado-busca'), lado, '[data-ir]', '.lado-grupo');
     return r;
   };
+  // (v5.8.33) 🔎 procurar no menu: escreve "escala", "preço", "senha"… e só fica o que combina
+  const SINON = { montar: 'escala montar horario remarcar mudar editar agenda', hoje: 'escala hoje dia', feitas: 'escala historico feitas', escala: 'horarios site livres agenda', ponto: 'ponto folha chegada saida', aovivo: 'equipe ao vivo localizacao', mapa: 'mapa', clientes: 'clientes tutores', pedidos: 'pedidos novos', financeiro: 'dinheiro pagamento cobranca pix previsao', contratos: 'cuidados contratos', valores: 'valores precos', planos: 'precos planos', config: 'configuracoes seguranca central tutu', senhas: 'senhas login', equipe: 'perfis equipe carina tutu freelancer', flow: 'flow iptv' };
+  const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function ligarBusca(inp, raiz, selItem, selGrupo) {
+    if (!inp) return;
+    inp.oninput = () => { const q = norm(inp.value.trim());
+      raiz.querySelectorAll(selItem).forEach((b) => { const m = (P.MENU || []).find((x) => x.k === b.dataset.ir); const alvo = norm(b.textContent + ' ' + (m ? m.n0 || '' : '') + ' ' + (SINON[b.dataset.ir] || ''));
+        b.style.display = !q || alvo.includes(q) ? '' : 'none'; });
+      raiz.querySelectorAll(selGrupo).forEach((g) => { g.style.display = q ? 'none' : ''; });
+      raiz.querySelectorAll('.mais-grupo').forEach((g) => { g.style.display = !q || [...g.querySelectorAll(selItem)].some((b) => b.style.display !== 'none') ? '' : 'none'; });
+    };
+    inp.onkeydown = (ev) => { if (ev.key === 'Enter') { const b = [...raiz.querySelectorAll(selItem)].find((x) => x.style.display !== 'none'); if (b) b.click(); } };
+  }
   // a arrumação salva no servidor (uma vez por perfil, ao abrir)
   async function buscarServidor() {
     if (!P.eu || !P.api) return; const k = chave(); if (buscado[k]) return; buscado[k] = true;
@@ -85,8 +116,9 @@
       const sair = [...el.querySelectorAll('.mais-grade')].find((g) => g.querySelector('[data-sair]'));
       const html = o.grupos.map((g) => ({ n: g.n, itens: g.itens.filter((m) => !m.base) })).filter((g) => g.itens.length)
         .map((g) => `<section class="mais-grupo"><h3>${esc(g.n)}</h3><div class="mais-grade">${g.itens.map((m) => `<button data-ir="${m.k}"><span class="ic" style="background:${m.cor || '#F3E6D3'}">${P.ICO[m.i] || ''}</span>${esc(m.n)}${bol(cnt(m))}</button>`).join('')}</div></section>`).join('');
-      const box = document.createElement('div'); box.className = 'mais-grupos'; box.innerHTML = html;
+      const box = document.createElement('div'); box.className = 'mais-grupos'; box.innerHTML = `<label class="lado-busca mais-busca"><span aria-hidden="true">🔎</span><input type="search" placeholder="Procurar (ex.: escala, preço, senha)" aria-label="Procurar no menu" autocomplete="off"></label>` + html;
       if (sair) sair.before(box); else el.appendChild(box);
+      ligarBusca(box.querySelector('.mais-busca input'), box, '[data-ir]', 'h3');
       const tt = el.querySelector('.titulo-tela');
       if (tt && !tt.querySelector('.mais-org-bt')) { tt.insertAdjacentHTML('beforeend', '<button type="button" class="bt peq claro mais-org-bt" data-organizar>↕️ Organizar</button>'); tt.classList.add('com-acao'); }
       const b = el.querySelector('[data-organizar]'); if (b) b.onclick = () => { location.hash = '#/organizar'; };
@@ -161,7 +193,7 @@
       if (t.dataset.gnovo != null) { if (E.grupos.length >= 12) return P.toast('No máximo 12 grupos.'); E.grupos.push({ n: 'Novo grupo', itens: [] }); desenhar(); const i = box.querySelector(`[data-nome="${E.grupos.length - 1}"]`); if (i) { i.focus(); i.select(); } return; }
       if (t.dataset.orgCancelar != null) { location.hash = '#/mais'; return; }
       if (t.dataset.orgPadrao != null) { if (!confirm('Voltar o menu para a ordem recomendada?')) return; await salvar(null); return; }
-      if (t.dataset.orgSalvar != null) { const L = { barra: E.barra.slice(), grupos: E.grupos.filter((g) => g.itens.length || g.n !== 'Novo grupo').map((g) => ({ n: g.n, itens: g.itens.slice() })), nomes: { ...E.nomes } }; await salvar(L); }
+      if (t.dataset.orgSalvar != null) { const L = { v: VERSAO_MENU, barra: E.barra.slice(), grupos: E.grupos.filter((g) => g.itens.length || g.n !== 'Novo grupo').map((g) => ({ n: g.n, itens: g.itens.slice() })), nomes: { ...E.nomes } }; await salvar(L); }
     };
     async function salvar(L) {
       const k = chave(); const m = box.querySelector('#org-msg'); const b = box.querySelector('[data-org-salvar]'); if (b) b.disabled = true;

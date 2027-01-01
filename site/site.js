@@ -587,6 +587,8 @@
       const ins = ev.target.closest('[data-instalar]'); if (ins) { instalarApp(ins); return; }
       const fi = ev.target.closest('[data-instalar-fechar]'); if (fi) { try { localStorage.setItem('pet_instalar_fechado', '1'); } catch (e2) { /* ok */ } fi.closest('.instalar-card').remove(); return; }
       const ag = ev.target.closest('[data-agenda-ct]'); if (ag) { agendaCliente(ag.dataset.agendaCt, ag); return; }   // (v5.8.20)
+      const ph = ev.target.closest('[data-pedir-h]'); if (ph) { pedirHorario(ph); return; }   // (v5.8.33)
+      const pd = ev.target.closest('[data-ped-desistir]'); if (pd) { if (!confirm('Desistir do pedido? O horário continua como está.')) return; try { await api('POST', `/cliente/pedidos-horario/${pd.dataset.pedDesistir}/desistir`); toast('Pedido retirado.'); recarregarAgenda(pd.dataset.ct); } catch (e) { toast(e.message); } return; }
       const dsp = ev.target.closest('[data-dispensar]'); if (dsp) { if (!confirm('Dispensar este horário? A equipe não vem nele. O outro horário do dia continua, e o valor não muda (o cuidado foi combinado com os 2 horários).')) return;   // (v5.8.27)
         dsp.disabled = true; try { await api('POST', `/cliente/visitas/${dsp.dataset.dispensar}/dispensar`); toast('🙅 Horário dispensado. Avisamos a equipe.', 4500); const bt = document.querySelector(`[data-agenda-ct="${dsp.dataset.ct}"]`); const box = document.getElementById('ag-cli-' + dsp.dataset.ct); if (box) box.hidden = true; if (bt) agendaCliente(dsp.dataset.ct, bt); } catch (e) { toast(e.message, 5000); dsp.disabled = false; } return; }
       const b = ev.target.closest('[data-cancelar-pedido]'); if (!b) return; if (!confirm('Cancelar este pedido?')) return;
@@ -608,6 +610,28 @@
       <div class="rel-acoes"><a class="bt laranja" href="#/area/visitas">⭐ Avaliar os horários</a><a class="bt claro" href="#/area/contratar">🔁 Pedir de novo</a><a class="bt claro" href="#/area">Voltar</a></div>
       <p class="sub">As fotos e os vídeos ficam guardados por alguns dias. Quer guardar? Toque e salve no seu celular.</p></div>`;
   }
+  // (v5.8.33) 🔁 pedir outro horário: o pedido vai para a equipe, que aceita ou responde (o horário só muda quando aceitarem)
+  function pedHtml(v, ct) {
+    const p = v.pedido; const dm = (d) => String(d || '').slice(0, 10).split('-').reverse().slice(0, 2).join('/');
+    if (p && p.situacao === 'aberto') return `<div class="ped-h aberto">⏳ Você pediu <b>${dm(p.data_nova)} às ${esc(p.hora_nova)}</b>. Aguardando a equipe. <button type="button" class="ped-lnk" data-ped-desistir="${p.id}" data-ct="${ct}">Desistir</button></div>`;
+    let h = '';
+    if (p && p.situacao === 'recusado') h = `<div class="ped-h nao">Não deu para ${dm(p.data_nova)} às ${esc(p.hora_nova)}${p.resposta ? ': ' + esc(p.resposta) : ''}</div>`;
+    if (v.pode_pedir) h += `<button type="button" class="agc-disp ped-bt" data-pedir-h="${v.id}" data-ct="${ct}" data-dia="${v.data}" data-hora="${esc(v.horario)}">🔁 Pedir outro horário</button>`;
+    return h;
+  }
+  function pedirHorario(bt) {
+    const f = modal(`<h3 style="margin-top:0">🔁 Pedir outro horário</h3>
+      <p class="sub">Hoje está marcado <b>${String(bt.dataset.dia).split('-').reverse().join('/')} às ${esc(bt.dataset.hora)}</b>. Escolha o dia e a hora que você prefere. A equipe confere a agenda e responde aqui e no seu celular.</p>
+      <form class="grade" id="ped-f"><label class="campo"><span>Novo dia</span><input type="date" name="data" value="${esc(bt.dataset.dia)}" min="${hojeISO()}" required></label>
+      <label class="campo"><span>Nova hora de chegada</span><input type="time" name="horario" value="${esc(bt.dataset.hora)}" step="900" required></label>
+      <label class="campo"><span>Recado (opcional)</span><input type="text" name="recado" maxlength="300" placeholder="Ex.: vou chegar mais tarde do trabalho"></label>
+      <div class="msg" id="ped-msg"></div><button class="bt laranja cheio">Enviar pedido</button>
+      <small class="sub">O horário só muda quando a equipe aceitar. Falta menos de 2 horas? Fale com a gente pelo WhatsApp.</small></form>`);
+    f.querySelector('#ped-f').onsubmit = async (ev) => { ev.preventDefault(); const m = f.querySelector('#ped-msg'); const b = ev.target.querySelector('button'); b.disabled = true; m.className = 'msg'; m.textContent = 'Enviando…';
+      try { await api('POST', `/cliente/visitas/${bt.dataset.pedirH}/pedir-horario`, Object.fromEntries(new FormData(ev.target).entries())); f.remove(); toast('🔁 Pedido enviado. A equipe vai responder.', 5000); recarregarAgenda(bt.dataset.ct); }
+      catch (e) { m.className = 'msg erro'; m.textContent = e.message; b.disabled = false; } };
+  }
+  function recarregarAgenda(ct) { const bt = document.querySelector(`[data-agenda-ct="${ct}"]`); const box = document.getElementById('ag-cli-' + ct); if (box && bt) { box.hidden = true; agendaCliente(ct, bt); } }
   // (v5.8.20) 📅 agenda completa do cuidado: todos os dias e horários combinados, com o que já foi feito
   async function agendaCliente(id, bt) {
     const box = document.getElementById('ag-cli-' + id); if (!box) return;
@@ -619,7 +643,7 @@
       const hm = (t) => { if (!t) return ''; const d = new Date(new Date(t).getTime() - 3 * 3600e3); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
       const dias = [...new Set(l.map((v) => v.data))];
       box.innerHTML = `${dias.map((d) => { const dd = new Date(d + 'T12:00:00'); return `<div class="agc-dia ${d === hj ? 'hoje' : d < hj ? 'passou' : ''}"><span class="agc-data"><b>${dd.getDate()}</b><small>${DS[dd.getDay()]}</small></span><div class="agc-hs">${l.filter((v) => v.data === d).map((v) =>
-        `<div class="agc-h"><b>${esc(faixaVisita(v))}</b>${v.status === 'agendada' && d >= hj && l.filter((x) => x.data === d && !['cancelada', 'dispensada', 'falta'].includes(x.status)).length > 1 ? `<button type="button" class="agc-disp" data-dispensar="${v.id}" data-ct="${id}">🙅 Não precisa vir</button>` : ''}<small>${ST[v.status] || esc(v.status)}${v.cuidador ? ' · ' + esc([v.cuidador, v.cuidador2].filter(Boolean).join(' + ')) : ''}${v.checkin_em ? ` · chegou ${hm(v.checkin_em)}${v.checkout_em ? ', saiu ' + hm(v.checkout_em) : ''}` : ''}</small></div>`).join('')}</div></div>`; }).join('') || '<p class="sub">Os dias aparecem aqui assim que o cuidado for confirmado.</p>'}
+        `<div class="agc-h"><b>${esc(faixaVisita(v))}</b>${v.status === 'agendada' && d >= hj && l.filter((x) => x.data === d && !['cancelada', 'dispensada', 'falta'].includes(x.status)).length > 1 ? `<button type="button" class="agc-disp" data-dispensar="${v.id}" data-ct="${id}">🙅 Não precisa vir</button>` : ''}<small>${ST[v.status] || esc(v.status)}${v.cuidador ? ' · ' + esc([v.cuidador, v.cuidador2].filter(Boolean).join(' + ')) : ''}${v.checkin_em ? ` · chegou ${hm(v.checkin_em)}${v.checkout_em ? ', saiu ' + hm(v.checkout_em) : ''}` : ''}</small>${pedHtml(v, id)}</div>`).join('')}</div></div>`; }).join('') || '<p class="sub">Os dias aparecem aqui assim que o cuidado for confirmado.</p>'}
         <p class="agc-nota">⏱️ Todos os dias e horários ficam gravados. Se o trânsito ou o transporte atrasar alguns minutos, <b>o tempo começa a contar quando a gente chega</b> e você recebe o aviso no celular na chegada e na saída.</p>`;
     } catch (e) { box.innerHTML = `<p class="sub">${esc(e.message)}</p>`; }
   }

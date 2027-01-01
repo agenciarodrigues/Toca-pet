@@ -248,8 +248,9 @@ module.exports = function (c) {
   const LEG = { manha: '08:00', tarde: '13:00', noite: '18:00' };
   const instante = (data, hm) => `${data}T${hm}:00-03:00`;
   const horaSP = (t) => { if (!t) return null; const d = new Date(new Date(t).getTime() - 3 * 3600e3); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };
-  app.put('/api/admin/escala/visitas/:id', auth, h(async (req, res) => {
-    adm(req); const id = Number(req.params.id), b = req.body || {};
+  // (v5.8.33) a edição virou uma função: serve o ✏️ de um horário, a mudança em vários de uma vez e o "aceitar" do pedido do cliente
+  async function editarVisita(req, id, b, op = {}) {
+    if (!b) b = {};
     const v = await db.get('SELECT v.*, v.data::text AS data, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id WHERE v.id=?', [id]); if (!v) throw erro(404, 'Horário não encontrado.');
     const o = {};
     if (b.data !== undefined) { if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.data))) throw erro(400, 'Dia inválido.'); o.data = b.data; }
@@ -272,7 +273,7 @@ module.exports = function (c) {
       const motivo = txt(b.motivo, 200) || 'sem internet no local';
       o.ponto_obs = `Ponto acertado pelo Administrador (${motivo})`; o.ponto_ajustado = true;
     }
-    const ks = Object.keys(o); if (!ks.length) return res.json({ ok: true, nada: true });
+    const ks = Object.keys(o); if (!ks.length) return { ok: true, nada: true };
     // conflito: mesmo dia, mesma pessoa, horário que se cruza (pode marcar mesmo assim)
     const hNovo = o.horario || LEG[v.horario] || v.horario, durN = o.duracao_min || Number(v.duracao_min) || 60;
     const quem = [('cuidador_id' in o ? o.cuidador_id : v.cuidador_id), ('cuidador2_id' in o ? o.cuidador2_id : v.cuidador2_id)].filter(Boolean);
@@ -291,15 +292,131 @@ module.exports = function (c) {
       avisar(v.cliente_id, '❌ Horário cancelado', `O horário de ${dataBR(v.data)} às ${LEG[v.horario] || v.horario} foi cancelado. Qualquer dúvida, fale com a gente.`, '#/area');
       pushEquipe([v.cuidador_id, v.cuidador2_id], { titulo: '❌ Saiu da sua escala: ' + v.cliente, texto: `${dataBR(v.data)} às ${LEG[v.horario] || v.horario}`, link: '#/agenda', tag: 'visita-' + id });
     } else if (mudouAgenda || mudouPessoa || 'local' in o) {
-      if (mudouAgenda) avisar(v.cliente_id, '🗓️ Horário atualizado', `Seu cuidado agora é ${quando}${o.duracao_min ? ` (${String(durN / 60).replace('.', ',')}h)` : ''}.`, '#/area');
-      else if (mudouPessoa) avisar(v.cliente_id, '🐾 Escala atualizada', `O cuidado de ${quando} está confirmado.`, '#/area');
+      if (mudouAgenda && !op.semAvisoCliente) avisar(v.cliente_id, '🗓️ Horário atualizado', `Seu cuidado agora é ${quando}${o.duracao_min ? ` (${String(durN / 60).replace('.', ',')}h)` : ''}.`, '#/area');
+      else if (mudouPessoa && !op.semAvisoCliente) avisar(v.cliente_id, '🐾 Escala atualizada', `O cuidado de ${quando} está confirmado.`, '#/area');
       const saiu = [v.cuidador_id, v.cuidador2_id].filter((x) => x && !quem.includes(x));
-      if (saiu.length) pushEquipe(saiu, { titulo: '↩️ Saiu da sua escala: ' + v.cliente, texto: `${dataBR(v.data)} às ${LEG[v.horario] || v.horario}`, link: '#/agenda', tag: 'visita-' + id });
-      if (quem.length) pushEquipe(quem, { titulo: (mudouPessoa ? '🗓️ Escala nova: ' : '✏️ Escala mudou: ') + v.cliente, texto: `${quando}${(o.local || v.local) ? ' · ' + (o.local || v.local) : ''}`, link: '#/agenda', tag: 'visita-' + id });
+      if (saiu.length && !op.semAvisoEquipe) pushEquipe(saiu, { titulo: '↩️ Saiu da sua escala: ' + v.cliente, texto: `${dataBR(v.data)} às ${LEG[v.horario] || v.horario}`, link: '#/agenda', tag: 'visita-' + id });
+      if (quem.length && !op.semAvisoEquipe) pushEquipe(quem, { titulo: (mudouPessoa ? '🗓️ Escala nova: ' : '✏️ Escala mudou: ') + v.cliente, texto: `${quando}${(o.local || v.local) ? ' · ' + (o.local || v.local) : ''}`, link: '#/agenda', tag: 'visita-' + id });
     }
-    await auditar(req, 'Editou um horário da escala', `#${id} ${v.cliente} · ${ks.join(', ')}`);
+    await auditar(req, op.auditoria || 'Editou um horário da escala', `#${id} ${v.cliente} · ${ks.join(', ')}`);
     const nv = await db.get('SELECT v.*, v.data::text AS data FROM visitas v WHERE v.id=?', [id]);
-    res.json({ ok: true, visita: { ...nv, entrada: horaSP(nv.checkin_em), saida: horaSP(nv.checkout_em) } });
+    return { ok: true, visita: { ...nv, entrada: horaSP(nv.checkin_em), saida: horaSP(nv.checkout_em) } };
+  }
+  c.editarVisita = editarVisita;
+  app.put('/api/admin/escala/visitas/:id', auth, h(async (req, res) => {
+    adm(req); res.json(await editarVisita(req, Number(req.params.id), req.body || {}));
+  }));
+
+  // ====================================================================
+  // (v5.8.33) 🔎 ESCALAS DE UM CLIENTE + MUDAR VÁRIOS HORÁRIOS DE UMA VEZ
+  //  Acha tudo o que está marcado para o cliente (de hoje em diante) e muda a hora, as horas ou quem vai
+  //  em todos os marcados. O cliente recebe UM aviso só; quem vai recebe um resumo.
+  // ====================================================================
+  app.get('/api/admin/escala/cliente/:id', auth, h(async (req, res) => {
+    adm(req); const cid = Number(req.params.id);
+    const cli = await db.get('SELECT id, nome, foto, telefone, bairro FROM clientes WHERE id=?', [cid]); if (!cli) throw erro(404, 'Cliente não encontrado.');
+    const l = await db.all(`SELECT v.id, v.data::text AS data, v.horario, v.duracao_min, v.status, v.cuidador_id, v.cuidador2_id, v.local, v.contrato_id, e.nome AS cuidador, e2.nome AS cuidador2,
+        (SELECT json_build_object('id', ph.id, 'data', ph.data_nova::text, 'horario', ph.hora_nova, 'recado', ph.recado) FROM pedidos_horario ph WHERE ph.visita_id=v.id AND ph.situacao='aberto' ORDER BY ph.id DESC LIMIT 1) AS pedido
+      FROM visitas v LEFT JOIN equipe e ON e.id=v.cuidador_id LEFT JOIN equipe e2 ON e2.id=v.cuidador2_id
+      WHERE v.cliente_id=? AND v.data >= ?::date AND v.data <= ?::date + 180 AND v.status IN ('agendada','em_andamento')
+      ORDER BY v.data, CASE v.horario WHEN 'manha' THEN '08:00' WHEN 'tarde' THEN '13:00' WHEN 'noite' THEN '18:00' ELSE v.horario END`, [cid, hojeSP(), hojeSP()]);
+    res.json({ cliente: cli, visitas: l.map((v) => ({ ...v, horario: LEG[v.horario] || v.horario })) });
+  }));
+  app.post('/api/admin/escala/lote', auth, h(async (req, res) => {
+    adm(req); const b = req.body || {};
+    const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map(Number).filter(Boolean))].slice(0, 200); if (!ids.length) throw erro(400, 'Marque os horários que vão mudar.');
+    const corpo = {};
+    if (b.horario) { if (!HM.test(String(b.horario))) throw erro(400, 'Horário inválido.'); corpo.horario = b.horario; }
+    if (b.horas) corpo.horas = b.horas;
+    if (b.cuidador_id !== undefined && b.cuidador_id !== '') corpo.cuidador_id = b.cuidador_id ? Number(b.cuidador_id) : null;
+    if (b.cuidador2_id !== undefined && b.cuidador2_id !== '') corpo.cuidador2_id = b.cuidador2_id ? Number(b.cuidador2_id) : null;
+    if (!Object.keys(corpo).length) throw erro(400, 'Escolha o que vai mudar (hora, horas ou quem vai).');
+    const vs = await db.all('SELECT v.id, v.cliente_id, v.data::text AS data, v.status, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id WHERE v.id = ANY(?::int[]) ORDER BY v.data', [ids]);
+    if (vs.length !== ids.length) throw erro(404, 'Algum horário não foi encontrado. Atualize a tela.');
+    if (vs.some((v) => !['agendada', 'em_andamento'].includes(v.status))) throw erro(400, 'Só dá para mudar horários que ainda vão acontecer.');
+    // confere cruzamento antes de mudar qualquer um (tudo ou nada)
+    if (!b.forcar) {
+      const cruz = [];
+      for (const v of vs) { try { await conferirCruzamento(v.id, corpo); } catch (e) { if (e.status === 409) cruz.push(e.message.replace(/^Tem horário cruzando na escala:\n/, '')); else throw e; } }
+      if (cruz.length) throw erro(409, 'Tem horário cruzando na escala:\n' + cruz.slice(0, 8).join('\n') + (cruz.length > 8 ? `\n… e mais ${cruz.length - 8}` : ''));
+    }
+    for (const v of vs) await editarVisita(req, v.id, { ...corpo, forcar: true }, { semAvisoCliente: true, semAvisoEquipe: true, auditoria: 'Mudou horários em lote' });
+    // um aviso só para o cliente e um resumo para quem vai
+    const porCli = {}; for (const v of vs) (porCli[v.cliente_id] = porCli[v.cliente_id] || []).push(v);
+    const nh = corpo.horario ? ` às ${corpo.horario}` : '';
+    for (const [cid, l] of Object.entries(porCli)) {
+      const dias = l.map((v) => dataBR(v.data).slice(0, 5)); const txtDias = dias.length > 6 ? `${dias.slice(0, 6).join(', ')} e mais ${dias.length - 6}` : dias.join(', ');
+      avisar(Number(cid), '🗓️ Horários atualizados', `${l.length} horário${l.length > 1 ? 's' : ''} do seu cuidado mudou${l.length > 1 ? 'aram' : ''}${nh}: ${txtDias}.`, '#/area');
+    }
+    const quem = [...new Set((await db.all('SELECT cuidador_id, cuidador2_id FROM visitas WHERE id = ANY(?::int[])', [ids])).flatMap((x) => [x.cuidador_id, x.cuidador2_id]).filter(Boolean))];
+    if (quem.length) pushEquipe(quem, { titulo: '✏️ Escala mudou: ' + vs[0].cliente, texto: `${vs.length} horário${vs.length > 1 ? 's' : ''}${nh} (de ${dataBR(vs[0].data).slice(0, 5)} a ${dataBR(vs[vs.length - 1].data).slice(0, 5)})`, link: '#/agenda', tag: 'lote-' + ids[0] });
+    res.json({ ok: true, mudados: vs.length });
+  }));
+  // checa cruzamento sem gravar (mesma regra do ✏️)
+  async function conferirCruzamento(id, b) {
+    const v = await db.get('SELECT v.*, v.data::text AS data FROM visitas v WHERE v.id=?', [id]); if (!v) return;
+    const dia = b.data || v.data, hNovo = b.horario || LEG[v.horario] || v.horario;
+    const durN = b.horas ? Math.round(Math.max(0.5, Math.min(12, Number(String(b.horas).replace(',', '.')) || 1)) * 60) : Number(v.duracao_min) || 60;
+    const quem = [('cuidador_id' in b ? b.cuidador_id : v.cuidador_id), ('cuidador2_id' in b ? b.cuidador2_id : v.cuidador2_id)].filter(Boolean);
+    if (!quem.length) return;
+    const ex = await db.all(`SELECT v.id, v.horario, v.duracao_min, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id WHERE v.data=? AND v.id<>? AND v.status NOT IN ('cancelada','falta','dispensada') AND (v.cuidador_id = ANY(?::int[]) OR v.cuidador2_id = ANY(?::int[]))`, [dia, id, quem, quem]);
+    const a = mins(hNovo), z = a + durN; const ch = ex.filter((x) => { const va = mins(x.horario); return va != null && a < va + (Number(x.duracao_min) || 60) + 30 && va < z + 30; });
+    if (ch.length) throw erro(409, 'Tem horário cruzando na escala:\n' + ch.map((x) => `${dataBR(dia)}: já está com ${x.cliente} (${LEG[x.horario] || x.horario})`).join('\n'));
+  }
+
+  // ====================================================================
+  // (v5.8.33) 🔁 O CLIENTE PEDE OUTRO HORÁRIO (pelo site) → o Administrador aceita ou recusa com um toque
+  //  Aceitar muda a escala com a mesma regra do ✏️ (confere cruzamento e avisa quem vai e o cliente).
+  //  Pedido com menos de 2 horas do horário: o site pede para falar no WhatsApp.
+  // ====================================================================
+  db.run(`CREATE TABLE IF NOT EXISTS pedidos_horario (id SERIAL PRIMARY KEY, visita_id INTEGER NOT NULL, cliente_id INTEGER NOT NULL, data_nova DATE NOT NULL, hora_nova TEXT NOT NULL,
+    recado TEXT, situacao TEXT NOT NULL DEFAULT 'aberto', resposta TEXT, por TEXT, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(), resolvido_em TIMESTAMPTZ)`).catch(() => {});
+  const inicioVisita = (v) => new Date(`${v.data}T${LEG[v.horario] || v.horario}:00-03:00`);
+  app.post('/api/cliente/visitas/:id/pedir-horario', autenticar('cliente'), h(async (req, res) => {
+    const b = req.body || {}; const id = Number(req.params.id);
+    const v = await db.get('SELECT v.*, v.data::text AS data, c.nome AS cliente FROM visitas v JOIN clientes c ON c.id=v.cliente_id WHERE v.id=? AND v.cliente_id=?', [id, req.usuario.id]); if (!v) throw erro(404, 'Horário não encontrado.');
+    if (v.status !== 'agendada') throw erro(400, 'Esse horário não pode mais ser mudado por aqui.');
+    if (inicioVisita(v).getTime() - Date.now() < 2 * 3600e3) throw erro(400, 'Falta menos de 2 horas para esse horário. Para mudar agora, fale com a gente pelo WhatsApp.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.data || ''))) throw erro(400, 'Escolha o novo dia.');
+    if (!HM.test(String(b.horario || ''))) throw erro(400, 'Escolha o novo horário.');
+    if (b.data < hojeSP()) throw erro(400, 'Escolha um dia de hoje em diante.');
+    if (new Date(`${b.data}T${b.horario}:00-03:00`).getTime() - Date.now() < 2 * 3600e3) throw erro(400, 'O novo horário precisa ser daqui a pelo menos 2 horas.');
+    if (b.data === v.data && b.horario === (LEG[v.horario] || v.horario)) throw erro(400, 'É o mesmo dia e horário de agora.');
+    await db.run("UPDATE pedidos_horario SET situacao='substituido', resolvido_em=NOW() WHERE visita_id=? AND situacao='aberto'", [id]);
+    const r = await db.get('INSERT INTO pedidos_horario (visita_id, cliente_id, data_nova, hora_nova, recado) VALUES (?,?,?,?,?) RETURNING id', [id, req.usuario.id, b.data, b.horario, txt(b.recado, 300) || null]);
+    if (c.avisarAdmin) c.avisarAdmin('pedido', '🔁 Cliente pediu outro horário', `${v.cliente}: de ${dataBR(v.data)} às ${LEG[v.horario] || v.horario} para ${dataBR(b.data)} às ${b.horario}. Aceite ou recuse em Montar escala.`).catch(() => {});
+    await auditar(req, 'Pediu outro horário', `${dataBR(v.data)} ${LEG[v.horario] || v.horario} → ${dataBR(b.data)} ${b.horario}`);
+    res.json({ ok: true, id: r.id });
+  }));
+  app.post('/api/cliente/pedidos-horario/:id/desistir', autenticar('cliente'), h(async (req, res) => {
+    const r = await db.run("UPDATE pedidos_horario SET situacao='desistiu', resolvido_em=NOW() WHERE id=? AND cliente_id=? AND situacao='aberto'", [Number(req.params.id), req.usuario.id]);
+    res.json({ ok: true, mudou: !!(r && (r.changes || r.rowCount)) });
+  }));
+  app.get('/api/admin/escala/pedidos-horario', auth, h(async (req, res) => {
+    adm(req);
+    const l = await db.all(`SELECT ph.id, ph.visita_id, ph.data_nova::text AS data_nova, ph.hora_nova, ph.recado, ph.criado_em, v.data::text AS data, v.horario, v.duracao_min, v.status,
+        c.id AS cliente_id, c.nome AS cliente, c.foto AS cliente_foto, c.telefone, e.nome AS cuidador
+      FROM pedidos_horario ph JOIN visitas v ON v.id=ph.visita_id JOIN clientes c ON c.id=ph.cliente_id LEFT JOIN equipe e ON e.id=v.cuidador_id
+      WHERE ph.situacao='aberto' ORDER BY ph.id`);
+    // horário que já passou ou saiu da escala: o pedido perde o sentido
+    const vale = []; for (const p of l) { if (p.status !== 'agendada' || inicioVisita(p) < new Date()) await db.run("UPDATE pedidos_horario SET situacao='vencido', resolvido_em=NOW() WHERE id=?", [p.id]); else vale.push({ ...p, horario: LEG[p.horario] || p.horario }); }
+    res.json(vale);
+  }));
+  app.post('/api/admin/escala/pedidos-horario/:id/:acao', auth, h(async (req, res) => {
+    adm(req); const b = req.body || {}; const acao = req.params.acao;
+    const p = await db.get("SELECT ph.*, ph.data_nova::text AS data_nova, v.data::text AS data, v.horario FROM pedidos_horario ph JOIN visitas v ON v.id=ph.visita_id WHERE ph.id=? AND ph.situacao='aberto'", [Number(req.params.id)]);
+    if (!p) throw erro(404, 'Esse pedido já foi resolvido.');
+    const por = (req.usuario && req.usuario.nome) || '';
+    if (acao === 'aceitar') {
+      await editarVisita(req, p.visita_id, { data: p.data_nova, horario: p.hora_nova, forcar: !!b.forcar }, { auditoria: 'Aceitou o pedido de outro horário' });
+      await db.run("UPDATE pedidos_horario SET situacao='aceito', por=?, resolvido_em=NOW() WHERE id=?", [por, p.id]);
+    } else if (acao === 'recusar') {
+      const mot = txt(b.motivo, 300) || 'Não temos esse horário livre.';
+      await db.run("UPDATE pedidos_horario SET situacao='recusado', resposta=?, por=?, resolvido_em=NOW() WHERE id=?", [mot, por, p.id]);
+      avisar(p.cliente_id, '🔁 Sobre o seu pedido de horário', `Não deu para mudar para ${dataBR(p.data_nova)} às ${p.hora_nova}: ${mot} O horário de ${dataBR(p.data)} às ${LEG[p.horario] || p.horario} continua. Quer outro? Peça de novo ou fale com a gente.`, '#/area');
+      await auditar(req, 'Recusou o pedido de outro horário', mot);
+    } else throw erro(400, 'Ação inválida.');
+    res.json({ ok: true });
   }));
 
   // ====================================================================
@@ -412,6 +529,9 @@ module.exports = function (c) {
   app.get('/api/cliente/contratos/:id/agenda', autenticar('cliente'), h(async (req, res) => {
     const k = await db.get('SELECT id, status, detalhe FROM contratos WHERE id=? AND cliente_id=?', [Number(req.params.id), req.usuario.id]); if (!k) throw erro(404, 'Cuidado não encontrado.');
     const l = (await db.all(SELAG, [k.id])).map(({ cuidador_id, cuidador2_id, ponto_obs, ...v }) => v);
+    // (v5.8.33) pedido de outro horário em aberto / respondido por último
+    const ps = l.length ? await db.all("SELECT DISTINCT ON (visita_id) id, visita_id, data_nova::text AS data_nova, hora_nova, situacao, resposta FROM pedidos_horario WHERE visita_id = ANY(?::int[]) AND (situacao='aberto' OR resolvido_em > NOW() - INTERVAL '3 days') ORDER BY visita_id, id DESC", [l.map((v) => v.id)]).catch(() => []) : [];
+    for (const v of l) { const p = ps.find((x) => x.visita_id === v.id); if (p) v.pedido = p; v.pode_pedir = v.status === 'agendada' && (inicioVisita(v).getTime() - Date.now() >= 2 * 3600e3); }
     res.json({ visitas: l, combinado: (((k.detalhe || {}).casa || (k.detalhe || {}).passeio || {}).agenda || []) });
   }));
   return { pushEquipe };   // (v5.8.29) o servidor usa para avisar quem está no trabalho

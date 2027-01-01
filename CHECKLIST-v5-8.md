@@ -137,3 +137,15 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 - [x] 💰 Financeiro › Painel: "📈 Previsão do mês": o que já entrou, o que ainda vai entrar até o fim do mês, atrasados (quanto entra se pagarem), visitas ainda marcadas, quanto cada pessoa gerou (TuTu, CARINA, freelancer) e "para cobrar agora". Só o Administrador vê
 - [x] Site: dica nova de senha no cadastro e na troca de senha
 - [x] Testes: v5832 34/34 · v5831 29/29 · v5830 31/31 · v5830b 16/16 · v5830c 14/14
+
+## v5.8.33 — 🗓️ escalas fáceis de achar e de mudar
+- [x] Menu do Administrador reorganizado por assunto: 🗓️ Escalas (Montar, Hoje, Feitas, Horários do site, Ponto, Ao vivo, Mapa, Cartões) · 🐾 Clientes · 💰 Dinheiro · 👥 Equipe · 🌐 Site dos clientes · 📺 Flow IPTV · ⚙️ Sistema. Barra principal: Início, Montar escala, Pedidos, Tutores, Financeiro (os nomes trocados continuam)
+- [x] 🔎 Procurar no menu (lateral e em Mais): "escala", "preço", "senha"…
+- [x] Barrinha no topo de todas as telas de escala (Montar · Hoje · Feitas · Horários do site · Ponto · Ao vivo · Mapa · Cartões)
+- [x] Montar escala: dica de como mudar um horário, ✏️ em cada horário, 📅 Ir para o dia (qualquer data)
+- [x] 🔎 Escalas de um cliente: tudo o que está marcado de hoje em diante; ✏️ um por um ou marcar vários e mudar hora / horas / quem vai de uma vez (confere cruzamento; o cliente recebe UM aviso, quem vai recebe o resumo)
+- [x] Mudança feita pelo Administrador vale na hora (não pede autorização de ninguém); só avisa o cliente e quem vai
+- [x] Tela da visita: "✏️ Mudar este horário" abre o mesmo editor completo (dia, hora, horas, local, quem vai)
+- [x] 🔁 Site do cliente: "Pedir outro horário" em cada horário futuro (até 2 h antes); o pedido aparece no topo da Montar escala com ✅ Aceitar (muda e avisa) ou Recusar (com recado); o cliente pode desistir
+- [x] Correção: fechar o editor depois de sair da Montar escala não redesenha mais a tela errada
+- [x] Testes: v5833 32/32 · v5832 34/34 · v5831 29/29 · v5830 31/31 · v5830b 16/16 · v5830c 14/14
