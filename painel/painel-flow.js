@@ -20,6 +20,30 @@
   const mesesTxt = (n) => { n = Number(n); const a = Math.floor(n / 12), m = n % 12; return [a ? `${a} ${a > 1 ? 'anos' : 'ano'}` : '', m ? `${m} ${m > 1 ? 'meses' : 'mês'}` : ''].filter(Boolean).join(' e ') || '—'; };
   const msg = (el, t, ok) => { if (el) { el.className = 'msg ' + (ok ? 'ok' : 'erro'); el.textContent = t; } };
   const copiar = async (t, a) => { try { await navigator.clipboard.writeText(t); P.toast(a || 'Copiado!'); } catch (e) { P.toast('Segure para copiar.'); } };
+  // (v5.8.35) 📋 DADOS DA LISTA — igual ao do painel IPTV: a mensagem muda conforme o tipo (IPTV, Uni-Flow, Lótus…)
+  const TIPO_DE_APP = [[/l[oó]tus/i, 'LÓTUS'], [/bolt/i, 'BOLT'], [/hd ?player/i, 'HD PLAYER tvs'], [/zuxo/i, 'ZUXO'], [/flex/i, 'FLEX PLAYER'], [/brasil/i, 'BRASIL IPTV'], [/uni/i, 'UNI - FLOW'], [/p2p/i, 'P2P AMERICANO']];
+  const tipoDe = (k) => k.tipo_painel || (TIPO_DE_APP.find(([re]) => (k.apps || []).some((a) => re.test(a))) || [0, 'IPTV'])[1];
+  const dataBR2 = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
+  function textoLista(k, cfg, tipo) {
+    const t = (cfg.modelos || {})[tipo] || (cfg.modelos || {}).IPTV || '';
+    const v = { usuario: k.usuario || '', senha: k.senha_iptv || '', validade: dataBR2(k.vencimento), criado: dataBR2(k.criado_painel || k.criado_em), conexoes: String(k.conexoes || 1), codigo: k.codigo || '', nome: String(k.nome || '').split(' ')[0], app: tipo, whatsapp: k.whatsapp || '', marca: cfg.marca || 'Flow Connection' };
+    return t.replace(/\{(usuario|senha|validade|criado|conexoes|codigo|nome|app|whatsapp|marca)\}/g, (m, x) => v[x]);
+  }
+  function dadosLista(k, cfg) {
+    if (!k.usuario) return P.toast('Preencha o usuário do IPTV e salve.');
+    let tipo = tipoDe(k);
+    const f = P.folha('📋 Dados da lista', `<label class="campo"><span>Tipo no painel IPTV</span><select id="dl-tipo">${(cfg.tipos || []).map((t) => `<option ${t === tipo ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      ${k.senha_iptv ? '' : '<p class="msg erro">⚠️ A senha do IPTV está vazia. Escreva a senha no campo "Senha do IPTV", salve e abra de novo.</p>'}
+      <textarea id="dl-txt" class="fl-lista-txt" rows="18" spellcheck="false"></textarea>
+      <div class="linha-bts"><button class="bt claro" type="button" data-fechar>Fechar</button><button class="bt" type="button" id="dl-cp">Copiar</button><a class="bt verde" id="dl-zap" target="_blank" rel="noopener">WhatsApp</a></div>
+      <small class="sub">Você pode mexer no texto antes de mandar. Para mudar o modelo de vez: ⚙️ Configurações › 📋 Dados da lista.</small>`);
+    const tx = f.querySelector('#dl-txt'), z = f.querySelector('#dl-zap');
+    const pinta = () => { tx.value = textoLista(k, cfg, tipo); z.href = P.zap(k.whatsapp, tx.value); };
+    f.querySelector('#dl-tipo').onchange = (e) => { tipo = e.target.value; pinta(); };
+    tx.oninput = () => { z.href = P.zap(k.whatsapp, tx.value); };
+    f.querySelector('#dl-cp').onclick = () => copiar(tx.value, 'Dados copiados! ✅');
+    pinta();
+  }
   const diasTxt = (d) => (d == null ? 'sem vencimento' : d < 0 ? `EXPIRADO há ${-d}d` : d === 0 ? 'vence hoje' : `${d}d`);
   const corDias = (d) => (d == null ? 'cin' : d < 0 ? 'ver' : d <= 5 ? 'am' : 'ok');
   const SITE = 'https://flow-connection.pages.dev';   // mesmo endereço do flow-site/config.js
@@ -122,15 +146,52 @@
   async function telaClientes(el) {
     const q = new URLSearchParams((location.hash.split('?')[1]) || ''); let filtro = q.get('f') || '', busca = '';
     const [r, cfg] = await Promise.all([P.api('GET', '/admin/flow/resumo'), P.api('GET', '/admin/flow/config')]);
-    el.innerHTML = cab('clientes', r) + `<div class="fl-filtros"><input type="search" placeholder="Buscar nome, usuário, WhatsApp ou código" id="fb">
+    el.innerHTML = cab('clientes', r) + `<div class="fl-novo-bar"><button class="bt" id="fl-novo">➕ Cadastrar cliente</button><span class="sub">Igual ao cadastro do painel IPTV: depois de salvar, abre o 📋 Dados da lista para mandar.</span></div><div class="fl-filtros"><input type="search" placeholder="Buscar nome, usuário, WhatsApp ou código" id="fb">
       <div class="fl-chips" id="fc">${[['', 'Todos'], ['vencem', 'Vencem em 5 dias'], ['vencidos', 'Vencidos'], ['conferir', 'Conferir'], ['sem_conta', 'Sem usuário']].map(([k, t]) => `<button data-f="${k}" class="${filtro === k ? 'on' : ''}">${t}</button>`).join('')}</div>
       <select id="fa"><option value="">Todos os apps</option>${(cfg.apps || []).map((a) => `<option>${esc(a)}</option>`).join('')}</select></div><div id="fl-l">${P.carregando()}</div>`;
+    let L = [];
+    el.querySelector('#fl-novo').onclick = () => novoCliente(cfg, (id) => { location.hash = '#/flow/clientes/' + id; });
+    el.querySelector('#fl-l').onclick = (e) => { const b = e.target.closest('[data-dl]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const k = L.find((x) => x.id === Number(b.dataset.dl)); if (k) dadosLista(k, cfg); };   // (v5.8.37) 📋 direto da lista
     const carregar = async () => { const l = (await P.api('GET', `/admin/flow/clientes?filtro=${filtro}&busca=${encodeURIComponent(busca)}&app=${encodeURIComponent(el.querySelector('#fa').value)}`)).itens;
       el.querySelector('#fl-l').innerHTML = l.length ? `<p class="sub">${l.length} cliente(s)</p><div class="lista">${l.map((k) => `<a class="item" href="#/flow/clientes/${k.id}"><span class="meio"><b>${esc(k.nome)}${k.usuario && !k.reconhecido ? ' <span class="fl-selo ver">conferir</span>' : ''}</b>
-        <small>${esc(k.usuario || 'sem usuário')} · ${esc(k.senha_iptv || '—')} · ${esc((k.apps || []).join(', ') || 'sem app')}</small></span><span class="fl-selo ${corDias(k.dias)}">${diasTxt(k.dias)}${k.vencimento ? '<br>' + dataBR(k.vencimento) : ''}</span></a>`).join('')}</div>` : '<div class="cartao vazio"><p>Ninguém neste filtro.</p></div>'; };
+        <small>${esc(k.usuario || 'sem usuário')} · ${esc(k.senha_iptv || '—')} · ${esc((k.apps || []).join(', ') || 'sem app')}</small></span><span class="fl-selo ${corDias(k.dias)}">${diasTxt(k.dias)}${k.vencimento ? '<br>' + dataBR(k.vencimento) : ''}</span>${k.usuario ? `<button type="button" class="fl-dl" data-dl="${k.id}" title="Dados da lista" aria-label="Dados da lista de ${esc(k.nome)}">📋</button>` : ''}</a>`).join('')}</div>` : '<div class="cartao vazio"><p>Ninguém neste filtro.</p></div>'; L = l; };
     let tm; el.querySelector('#fb').oninput = (e) => { clearTimeout(tm); tm = setTimeout(() => { busca = e.target.value.trim(); carregar(); }, 350); };
     el.querySelector('#fc').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; filtro = b.dataset.f; el.querySelectorAll('#fc button').forEach((x) => x.classList.toggle('on', x === b)); carregar(); };
     el.querySelector('#fa').onchange = carregar; carregar();
+  }
+  // (v5.8.37) ➕ CADASTRAR CLIENTE — igual ao cadastro do painel IPTV (usuário, senha, nome, WhatsApp, tipo/app, conexões, criação, expiração, observações)
+  function novoCliente(cfg, depois) {
+    const gera = (n) => { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; return Array.from({ length: n }, () => c[Math.floor(Math.random() * c.length)]).join(''); };
+    const hj = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); const mais30 = new Date(Date.now() - 3 * 3600e3 + 30 * 864e5).toISOString().slice(0, 10);
+    const f = P.folha('➕ Cadastrar cliente', `<form id="nc" class="fl-form">
+      <p class="sub fl-larga">Crie primeiro no seu painel IPTV e copie aqui o <b>mesmo usuário e senha</b>. Ou gere aqui (🎲) e use os mesmos lá.</p>
+      <label class="campo"><span>*Usuário do IPTV</span><div class="fl-passo"><input name="usuario" required autocapitalize="off" autocomplete="off"><button type="button" data-gera="usuario" title="Gerar">🎲</button></div></label>
+      <label class="campo"><span>*Senha do IPTV</span><div class="fl-passo"><input name="senha_iptv" required autocapitalize="off" autocomplete="off"><button type="button" data-gera="senha_iptv" title="Gerar">🎲</button></div></label>
+      <label class="campo"><span>*Nome</span><input name="nome" required></label>
+      <label class="campo"><span>*WhatsApp</span><input name="whatsapp" required inputmode="tel" placeholder="(11) 98888-7777"></label>
+      <label class="campo"><span>Tipo no painel IPTV (app)</span><select name="tipo_painel">${(cfg.tipos || []).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>
+      <label class="campo"><span>Conexões (telas)</span><input type="number" name="conexoes" min="1" max="10" value="1"></label>
+      <label class="campo"><span>Criação</span><input type="date" name="criado_painel" value="${hj}"></label>
+      <label class="campo"><span>*Expiração (vencimento)</span><input type="date" name="vencimento" value="${mais30}" required></label>
+      <div class="campo fl-larga"><span>Onde assiste (até 2)</span><div class="fl-chips" id="nc-aps">${(cfg.apps || []).map((a) => `<button type="button" data-a="${esc(a)}">${esc(a)}</button>`).join('')}</div></div>
+      <label class="campo fl-larga"><span>Observações (o cliente não vê)</span><input name="obs" placeholder="Ex.: indicado pela Karlinha · 25 reais"></label>
+      <div class="msg fl-larga"></div><button class="bt fl-larga" type="submit">Salvar</button></form>`);
+    const fm = f.querySelector('#nc'); const aps = f.querySelector('#nc-aps');
+    f.querySelectorAll('[data-gera]').forEach((b) => (b.onclick = () => { fm[b.dataset.gera].value = gera(b.dataset.gera === 'usuario' ? 6 : 6); }));
+    aps.onclick = (e) => { const b = e.target.closest('[data-a]'); if (!b) return; if (!b.classList.contains('on') && aps.querySelectorAll('.on').length >= 2) return P.toast('No máximo 2.'); b.classList.toggle('on'); };
+    fm.onsubmit = async (ev) => { ev.preventDefault(); const o = Object.fromEntries(new FormData(fm)); o.apps = [...aps.querySelectorAll('.on')].map((x) => x.dataset.a); const bt = fm.querySelector('[type=submit]'); bt.disabled = true;
+      try { const r = await P.api('POST', '/admin/flow/clientes', o); f.fechar(); setTimeout(() => cadastrado(r.cliente, r.senha_app, cfg, depois), 350); } catch (e) { msg(fm.querySelector('.msg'), e.message); bt.disabled = false; } };
+  }
+  function cadastrado(k, senhaApp, cfg, depois) {
+    const p1 = String(k.nome || '').split(' ')[0];
+    const central = `Olá, ${p1}! 💜 Sua *Central Flow IPTV* já está pronta:\n\n📲 ${SITE}\nEntre com o seu WhatsApp e a senha: *${senhaApp}*\n\nLá você vê quantos dias faltam, renova no Pix, pega o recibo e todos os seus dados de acesso. Pode trocar a senha em "Conta".`;
+    const f = P.folha('✅ Cliente cadastrado', `<p class="sub"><b>${esc(k.nome)}</b> · usuário <b>${esc(k.usuario)}</b> · vence ${dataBR(k.vencimento)}</p>
+      <div class="linha-bts"><button class="bt" type="button" id="cd-dl">📋 Dados da lista (IPTV)</button></div>
+      <h3 style="margin:14px 0 4px">📲 Acesso à Central Flow IPTV</h3><p class="sub">Senha do app (Central): <b class="senha-mostra" style="display:inline-block">${esc(senhaApp)}</b></p>
+      <div class="linha-bts"><a class="bt verde" target="_blank" rel="noopener" href="${P.zap(k.whatsapp, central)}">Mandar no WhatsApp</a><button class="bt claro" type="button" id="cd-cp">Copiar</button><button class="bt claro" type="button" id="cd-ficha">Abrir ficha</button></div>`, { aoFechar: () => depois && depois(k.id) });
+    f.querySelector('#cd-dl').onclick = () => dadosLista(k, cfg);
+    f.querySelector('#cd-cp').onclick = () => copiar(central, 'Copiado ✅');
+    f.querySelector('#cd-ficha').onclick = () => f.fechar();
   }
   // 💵 registrar pagamento (pelo app já entra sozinho; aqui é o que ele pagou POR FORA). Mês grátis NÃO é aqui: fica em 🎁 Indicações.
   function abrirPagouFora(k, cfg, depois) {
@@ -166,11 +227,14 @@
           <div class="fl-passo" style="max-width:360px"><input id="vcod" placeholder="Código de quem indicou (ex.: MARIA-7K)" value="${esc(k.indicado_por || '')}" style="text-transform:uppercase"><button type="button" id="vok" class="bt peq">Salvar</button></div>
           <p class="sub" style="margin:10px 0 4px"><b>Quem ele indicou (${meus.length}):</b></p>
           ${meus.length ? `<div class="lista">${meus.map((x) => { const pb = pend.find((y) => y.indicado_id === x.indicado_id); return `<div class="item"><span class="meio"><b>${esc(x.indicado)}</b><small>${x.bonus_em ? `🎁 ele ganhou ${M} grátis em ${dataBR(String(x.bonus_em).slice(0, 10))}` : x.renovou ? 'renovou: mês grátis liberado' : 'aguardando a 1ª renovação paga'}</small></span>${pb ? `<button class="bt verde peq" data-bon2="${x.indicado_id}">🎁 Dar ${M} grátis</button>` : x.bonus_em ? '<span class="fl-selo ok">ganhou ✓</span>' : '<span class="fl-selo cin">aguardando</span>'}</div>`; }).join('')}</div>` : '<p class="sub">Ainda não indicou ninguém.</p>'}</section></div>
-      <div class="fl-acoes"><button class="bt claro" id="msgapp">💬 Mensagem no app</button><a class="bt claro" target="_blank" rel="noopener" href="${P.zap(k.whatsapp)}">WhatsApp</a><button class="bt claro" id="cpd">Copiar usuário e senha</button><a class="bt claro" target="_blank" rel="noopener" href="${P.zap(k.whatsapp, `Olá, ${k.nome.split(' ')[0]}! Seus dados ${cfg.marca}:\n${dados}`)}">Reenviar dados no WhatsApp</a></div>
+      <div class="fl-acoes"><button class="bt" id="dlista">📋 Dados da lista</button><button class="bt claro" id="msgapp">💬 Mensagem no app</button><a class="bt claro" target="_blank" rel="noopener" href="${P.zap(k.whatsapp)}">WhatsApp</a><button class="bt claro" id="cpd">Copiar usuário e senha</button><a class="bt claro" target="_blank" rel="noopener" href="${P.zap(k.whatsapp, `Olá, ${k.nome.split(' ')[0]}! Seus dados ${cfg.marca}:\n${dados}`)}">Reenviar dados no WhatsApp</a></div>
       <section class="fl-caixa"><h3>✏️ Dados do cliente</h3><form id="fe" class="fl-form"><label class="campo"><span>Nome</span><input name="nome" value="${esc(k.nome)}"></label><label class="campo"><span>WhatsApp</span><input name="whatsapp" value="${esc(k.whatsapp)}"></label>
         <label class="campo"><span>Usuário do IPTV</span><input name="usuario" value="${esc(k.usuario || '')}" autocapitalize="off"></label>
         <label class="campo"><span>Senha do IPTV</span><div class="fl-passo"><input name="senha_iptv" value="${esc(k.senha_iptv || '')}" autocapitalize="off"><button type="button" id="gs" title="Gerar outra">🎲</button></div></label>
         <label class="campo"><span>Vencimento (só para corrigir um erro)</span><input type="date" name="vencimento" value="${esc(k.vencimento || '')}"></label>
+        <label class="campo"><span>Tipo no painel IPTV (muda a mensagem)</span><select name="tipo_painel">${(cfg.tipos || []).map((t) => `<option ${t === tipoDe(k) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+        <label class="campo"><span>Conexões (telas)</span><input type="number" name="conexoes" min="1" max="10" value="${Number(k.conexoes) || 1}"></label>
+        <label class="campo"><span>Criado no painel IPTV</span><input type="date" name="criado_painel" value="${esc(k.criado_painel || '')}"></label>
         <div class="campo fl-larga"><span>Apps (até 2)</span><div class="fl-chips" id="aps">${(cfg.apps || []).map((a) => `<button type="button" data-a="${esc(a)}" class="${(k.apps || []).includes(a) ? 'on' : ''}">${esc(a)}</button>`).join('')}</div></div>
         <label class="campo fl-larga"><span>Anotação sua (o cliente não vê)</span><input name="obs" value="${esc(k.obs || '')}"></label>
         <label class="fl-check fl-larga"><input type="checkbox" name="reconhecido" ${k.reconhecido ? 'checked' : ''}> Conferido no meu painel IPTV</label>
@@ -183,7 +247,8 @@
     el.querySelector('#vok').onclick = async () => { try { await P.api('PUT', '/admin/flow/clientes/' + id, { indicado_por: el.querySelector('#vcod').value }); P.toast('Indicação salva ✅'); telaCliente(el, id); } catch (e) { P.toast(e.message); } };
     el.querySelector('#cpd').onclick = () => copiar(dados, 'Dados copiados!');
     fe.onsubmit = async (ev) => { ev.preventDefault(); const o = Object.fromEntries(new FormData(fe)); o.reconhecido = fe.reconhecido.checked; o.apps = [...aps.querySelectorAll('.on')].map((x) => x.dataset.a);
-      try { await P.api('PUT', '/admin/flow/clientes/' + id, o); msg(fe.querySelector('.msg'), 'Salvo ✅', true); } catch (e) { msg(fe.querySelector('.msg'), e.message); } };
+      try { const r = await P.api('PUT', '/admin/flow/clientes/' + id, o); msg(fe.querySelector('.msg'), 'Salvo ✅', true); Object.assign(k, r.cliente || {}); if (k.usuario) dadosLista(k, cfg); } catch (e) { msg(fe.querySelector('.msg'), e.message); } };   // (v5.8.35) salvou → abre os Dados da lista
+    el.querySelector('#dlista').onclick = () => dadosLista(k, cfg);
     el.querySelector('#ns').onclick = async () => { if (!(await P.confirmar('Gerar uma senha nova para o app do cliente? A antiga para de funcionar.', 'Gerar'))) return; const r = await P.api('PUT', '/admin/flow/clientes/' + id, { nova_senha_app: true });
       const t = `Olá, ${k.nome.split(' ')[0]}! Sua senha nova do app ${cfg.marca}: ${r.nova_senha_app}\nEntre com o seu WhatsApp e troque a senha em "Conta".`; const f = P.folha('Senha nova do app', `<div class="senha-mostra">${esc(r.nova_senha_app)}</div><div class="linha-bts"><a class="bt verde" target="_blank" rel="noopener" href="${P.zap(k.whatsapp, t)}">Mandar no WhatsApp</a><button class="bt claro" data-cp>Copiar</button></div>`); f.querySelector('[data-cp]').onclick = () => copiar(t); };
     el.querySelectorAll('[data-bon2]').forEach((b) => (b.onclick = async () => { b.disabled = true; try { const x = await P.api('POST', `/admin/flow/clientes/${id}/bonus`, { indicado_id: Number(b.dataset.bon2) }); P.toast(`🎁 Mês grátis dado! Vence em ${dataBR(x.vencimento)}. Some também no painel IPTV.`); telaCliente(el, id); } catch (e) { P.toast(e.message); b.disabled = false; } }));
@@ -345,7 +410,16 @@
       <label class="interruptor fl-larga"><input type="checkbox" name="mostrar_adulto" ${c.mostrar_adulto !== false ? 'checked' : ''}> Mostrar o item "+18" na faixa</label>
       <label class="campo fl-larga"><span>Apps (um por linha — o cliente escolhe até 2)</span><textarea name="apps" rows="6">${esc((c.apps || []).join('\n'))}</textarea></label>
       <label class="campo fl-larga"><span>Mensagem da renovação — use {nome} {marca} {meses_txt} {valor} {vencimento} {usuario} {senha} {obs} {recibo}</span><textarea name="mensagem" rows="11">${esc(c.mensagem)}</textarea></label>
-      <div class="msg fl-larga"></div><button class="bt fl-larga" type="submit">Salvar</button></form>`;
+      <div class="msg fl-larga"></div><button class="bt fl-larga" type="submit">Salvar</button></form>
+      <section class="fl-caixa" id="fmod"><h3>📋 Dados da lista (mensagem por tipo de app)</h3>
+        <p class="sub">É a mensagem que abre depois de salvar o cliente (igual ao "Dados da lista" do painel IPTV). Use {usuario} {senha} {validade} {criado} {conexoes} {codigo} {nome} {app}.</p>
+        <label class="campo"><span>Tipo</span><select id="fm-tipo">${(c.tipos || []).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>
+        <textarea id="fm-txt" class="fl-lista-txt" rows="16" spellcheck="false"></textarea>
+        <div class="msg"></div><div class="linha-bts"><button class="bt" type="button" id="fm-ok">Salvar modelos</button><button class="bt claro" type="button" id="fm-pad">Voltar ao modelo padrão deste tipo</button></div></section>`;
+    { const mods = { ...(c.modelos || {}) }; const sel = el.querySelector('#fm-tipo'), tx = el.querySelector('#fm-txt'); let atual = sel.value; tx.value = mods[atual] || '';   // (v5.8.35)
+      sel.onchange = () => { mods[atual] = tx.value; atual = sel.value; tx.value = mods[atual] || ''; };
+      el.querySelector('#fm-pad').onclick = () => { mods[atual] = ''; tx.value = ''; P.toast('Salve para voltar ao padrão.'); };
+      el.querySelector('#fm-ok').onclick = async () => { mods[atual] = tx.value; const m = el.querySelector('#fmod .msg'); try { const r = await P.api('PUT', '/admin/flow/config', { modelos: mods }); Object.assign(mods, r.modelos); tx.value = mods[atual]; msg(m, 'Modelos salvos ✅', true); } catch (e) { msg(m, e.message); } }; }
     const fc = el.querySelector('#fc'); const imgs = { logo: c.logo, personagem: c.personagem };
     fc.querySelectorAll('.fl-img').forEach((l) => { const inp = l.querySelector('input'); inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { P.toast('Enviando…');
       const dataUrl = await P.lerFoto(f, 1200, { png: f.type === 'image/png' });   // PNG fica PNG: o fundo transparente do ET não some

@@ -20,6 +20,14 @@ const PADRAO = {
   lembrete: 'Oi, {nome}! 👽📺 Sua assinatura {marca} {quando}. Renove pelo app em 1 minuto: {link}\nQualquer dúvida, é só chamar.',
   parceiros: [], parc: { cor: 'colorido', forma: 'quadrado', tamanho: 64, velocidade: 'devagar', entrada: true, fundo: true, conta: true, nomes: true },
   vitrine: ['🎬 Filmes lançamento', '📺 Séries completas', '⚽ Futebol ao vivo', '🏆 Todos os campeonatos', '🥊 Lutas e esportes', '📡 Canais abertos e fechados', '🧸 Desenhos e infantil', '🎵 Shows e música', '🌍 Documentários', '✨ 4K e Full HD', '🔞 +18 Adulto'],
+  // (v5.8.35) 📋 "Dados da lista" igual ao painel IPTV: um modelo por tipo de app (IPTV, Uni-Flow, Lótus…). Edite em ⚙️ Configurações.
+  tipos: ['IPTV', 'P2P AMERICANO', 'BRASIL IPTV', 'HD PLAYER tvs', 'UNI - FLOW', 'FLEX PLAYER', 'BOLT', 'LÓTUS', 'ZUXO'],
+  modelos: {
+    'IPTV': '✅ DADOS DO USUÁRIO\n\n👤 Usuário: {usuario}\n🔐 Senha: {senha}\n📅 Validade: {validade}\n🗓️ Criado em: {criado}\n🔢 Máximo de conexões: {conexoes}\n🔁 Link de renovação: https://flow.appm.live/c/{usuario}\n\n___________________\n\n🌐 ACESSOS E LINKS\n\n🔗 DNS XC / SMARTS:\nhttp://floww.dcpro.top\n\n📥 Link M3U:\nhttp://floww.dcpro.top/get.php?username={usuario}&password={senha}&type=m3u_plus&output=mpegts\n📥 Link HLS:\nhttp://floww.dcpro.top/get.php?username={usuario}&password={senha}&type=m3u_plus&output=hls\n📥 Link SSIPTV:\nhttps://flow.appm.live/s/{usuario}/{senha}/download_m3u/\n\n🔗 M3U Encurtado:\nhttps://flow.appm.live/e/{usuario}/{senha}/m3u\n🔗 HLS Encurtado:\nhttps://flow.appm.live/e/{usuario}/{senha}/hls\n\n📺 DNS STB / UP:\n45.140.193.116\n\n💻 WebPlayer:\nhttps://web.pkdigital.xyz/flow/\n\n___________________\n\n📲✨ LISTA ATUALIZADA DE APLICATIVOS ✨📲\n\n📲 FLOW User\n🔗 Link direto: aftv.news/5674782\n⬇️ Downloader: 5674782\n📥 ntDown: 59722\n\n📲 FLOW vu Glass\n🔗 Link direto: aftv.news/2056376\n⬇️ Downloader: 2056376\n📥 ntDown: 99434\n\n📲 FLOW v3\n🔗 Link direto: aftv.news/7228931\n⬇️ Downloader: 7228931\n📥 ntDown: 65181\n\n📲 FLOW xc\n🔗 Link direto: aftv.news/4229016\n⬇️ Downloader: 4229016\n📥 ntDown: 22145\n\n📺 FLOW IBO Launcher P2P\n🔗 Link direto: aftv.news/6228531\n⬇️ Downloader: 6228531\n\n⚡ FLOW IBO PRO\n🔗 Link direto: aftv.news/5045726\n⬇️ Downloader: 5045726\n\n💎 Uni Flow\n🔗 Link direto: aftv.news/5164777\n⬇️ Downloader: 5164777\n📥 ntDown: 64115\n\n🎮 FLOW GAMER IPTV\n🔗 Link direto: aftv.news/2712504\n⬇️ Downloader: 2712504\n📥 ntDown: 27536\n\n🚀 IPTV HYPERSONIC GAMER\n🔗 Link direto: aftv.news/5708310\n⬇️ Downloader: 5708310\n📥 ntDown: 84791\n\n✨ FLOW PLUS\n🔗 Link direto: aftv.news/9338175\n⬇️ Downloader: 9338175\n📥 ntDown: 64165\n___________________\n🎁 Indique e ganhe desconto!\n🔗 Seu código de indicação: {codigo}\n\n❓ Em caso de dúvidas, estamos à disposição!\n\nAtt: 💻 Equipe FLOW Connection',
+    'UNI - FLOW': '*APLICATIVO: Uni-Flow*\n\nUsuário: {usuario}\nSenha: {senha}\nMáximo de conexões: {conexoes}\nData de validade: {validade}\nData de criação: {criado}\n\nLink direto:\nhttps://dl.ntdev.in/64115\n\nDownloader: 5164777\nntDown: 64115\n\nATT: FLOW connection',
+    'LÓTUS': '📲 LÓTUS PLAYER – CONFIGURAÇÃO DO APLICATIVO\n\nAbra o aplicativo Lótus e utilize os seguintes dados de acesso:\n\n🔢 Código de parceria: 654\n👤 Usuário: {usuario}\n🔐 Senha: {senha}\n\n___________________\n\n📋 INFORMAÇÕES DA ASSINATURA\n\n🔢 Máx. conexões: {conexoes}\n📅 Validade: {validade}\n🗓️ Criado em: {criado}\n\n___________________\n\n📞 Em caso de dúvidas, estamos à disposição!\n\nAtt: 💻 Equipe FLOW Connection',
+    'P2P AMERICANO': '📲 *APLICATIVO: {app}*\n\n👤 Usuário: {usuario}\n🔐 Senha: {senha}\n🔢 Máx. conexões: {conexoes}\n📅 Validade: {validade}\n🗓️ Criado em: {criado}\n\n📞 Em caso de dúvidas, estamos à disposição!\n\nAtt: 💻 Equipe FLOW Connection', 'BRASIL IPTV': '📲 *APLICATIVO: {app}*\n\n👤 Usuário: {usuario}\n🔐 Senha: {senha}\n🔢 Máx. conexões: {conexoes}\n📅 Validade: {validade}\n🗓️ Criado em: {criado}\n\n📞 Em caso de dúvidas, estamos à disposição!\n\nAtt: 💻 Equipe FLOW Connection', 'HD PLAYER tvs': '📲 *APLICATIVO: {app}*\n\n👤 Usuário: {usuario}\n🔐 Senha: {senha}\n🔢 Máx. conexões: {conexoes}\n📅 Validade: {validade}\n🗓️ Criado em: {criado}\n\n📞 Em caso de dúvidas, estamos à disposição!\n\nAtt: 💻 Equipe FLOW Connection', 'FLEX PLAYER': '📲 *APLICATIVO: {app}*\n\n👤 Usuário: {usuario}\n🔐 Senha: {senha}\n🔢 Máx. conexões: {conexoes}\n📅 Validade: {validade}\n🗓️ Criado em: {criado}\n\n📞 Em caso de dúvidas, estamos à disposição!\n\nAtt: 💻 Equipe FLOW Connection', 'BOLT': '📲 *APLICATIVO: {app}*\n\n👤 Usuário: {usuario}\n🔐 Senha: {senha}\n🔢 Máx. conexões: {conexoes}\n📅 Validade: {validade}\n🗓️ Criado em: {criado}\n\n📞 Em caso de dúvidas, estamos à disposição!\n\nAtt: 💻 Equipe FLOW Connection', 'ZUXO': '📲 *APLICATIVO: {app}*\n\n👤 Usuário: {usuario}\n🔐 Senha: {senha}\n🔢 Máx. conexões: {conexoes}\n📅 Validade: {validade}\n🗓️ Criado em: {criado}\n\n📞 Em caso de dúvidas, estamos à disposição!\n\nAtt: 💻 Equipe FLOW Connection',
+  },
   mensagem: '✅ *Renovação confirmada!*\n\nOlá, {nome}! Sua assinatura *{marca}* foi renovada.\n\n📅 Renovado: *{meses_txt}*\n💰 Valor: *{valor}*\n🗓️ Novo vencimento: *{vencimento}*\n\n🔐 *Seus dados de acesso*\nUsuário: {usuario}\nSenha: {senha}\n\n{obs}Obrigado por continuar com a gente! 💜',
 };
 const so = (t) => String(t || '').replace(/\D/g, '');
@@ -34,7 +42,7 @@ module.exports = function (c) {
   const { app, db, h, erro, txt, auditar, autenticar, cfg, salvarCfg, cifrar, decifrar, guardarArquivo, assinar, enviarPush } = c;
   const auth = autenticar('equipe');
   const adm = (req) => { if (!(req.usuario && req.usuario.papel === 'dono')) throw erro(403, 'O Flow IPTV fica só no perfil Administrador.'); };
-  const conf = async () => { const v = (await cfg('flow')) || {}; return { ...PADRAO, ...v, pix: { ...PADRAO.pix, ...(v.pix || {}) } }; };
+  const conf = async () => { const v = (await cfg('flow')) || {}; return { ...PADRAO, ...v, pix: { ...PADRAO.pix, ...(v.pix || {}) }, modelos: { ...PADRAO.modelos, ...(v.modelos || {}) }, tipos: PADRAO.tipos }; };
   const precoMes = (F) => { const a = new Date().getUTCFullYear(); return Number((F.precos_ano || {})[a]) || Number(F.preco_mes) || 0; };
   const valorDe = (F, meses) => { const pm = precoMes(F); let v = pm * meses; const d = (F.descontos || []).filter((x) => meses >= Number(x.meses)).sort((a, b) => b.meses - a.meses)[0]; if (d) v = Math.max(0, v - Number(d.desconto || 0)); return Math.round(v * 100) / 100; };
 
@@ -51,7 +59,11 @@ module.exports = function (c) {
       comprovante INTEGER, recibo INTEGER, dados JSONB NOT NULL DEFAULT '{}'::jsonb, obs_admin TEXT, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(), resolvido_em TIMESTAMPTZ, resolvido_por TEXT)`);
     await db.run(`CREATE TABLE IF NOT EXISTS flow_mensagens (id SERIAL PRIMARY KEY, cliente_id INTEGER NOT NULL, titulo TEXT NOT NULL, texto TEXT NOT NULL, pedido_id INTEGER, lida BOOLEAN NOT NULL DEFAULT FALSE, criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
     await db.run('CREATE SEQUENCE IF NOT EXISTS flow_recibo_seq START 1');
-    await db.run('ALTER TABLE push_inscricoes ADD COLUMN IF NOT EXISTS flow_cliente_id INTEGER');   // (v5.8.12) 🔔 avisos no celular do cliente Flow (sem APK)
+    await db.run('ALTER TABLE push_inscricoes ADD COLUMN IF NOT EXISTS flow_cliente_id INTEGER');
+    // (v5.8.35) 📋 dados para a mensagem "Dados da lista" (tipo no painel IPTV, conexões, data de criação no painel)
+    await db.run('ALTER TABLE flow_clientes ADD COLUMN IF NOT EXISTS tipo_painel TEXT');
+    await db.run('ALTER TABLE flow_clientes ADD COLUMN IF NOT EXISTS conexoes INTEGER NOT NULL DEFAULT 1');
+    await db.run('ALTER TABLE flow_clientes ADD COLUMN IF NOT EXISTS criado_painel DATE');   // (v5.8.12) 🔔 avisos no celular do cliente Flow (sem APK)
   })().catch((e) => console.error('flow:', e.message));
 
   // ---------------- login do cliente Flow (token próprio: não entra em nada da pet)
@@ -62,6 +74,15 @@ module.exports = function (c) {
     req.flow = k; next();
   });
   const fone = (t) => { let d = so(t); if (d.startsWith('55') && d.length >= 12) d = d.slice(2); return /^[1-9]{2}9\d{8}$/.test(d) ? d : null; };
+  // (v5.8.37) 📋 monta o "Dados da lista" do cliente (o mesmo modelo do painel), para o cliente ver na Central
+  const dataBRc = (d) => (d ? String(d instanceof Date ? d.toISOString() : d).slice(0, 10).split('-').reverse().join('/') : '—');
+  const TIPO_DE_APP = [[/l[oó]tus/i, 'LÓTUS'], [/bolt/i, 'BOLT'], [/hd ?player/i, 'HD PLAYER tvs'], [/zuxo/i, 'ZUXO'], [/flex/i, 'FLEX PLAYER'], [/brasil/i, 'BRASIL IPTV'], [/uni/i, 'UNI - FLOW'], [/p2p/i, 'P2P AMERICANO']];
+  const tipoDe = (k) => k.tipo_painel || (TIPO_DE_APP.find(([re]) => (k.apps || []).some((a) => re.test(a))) || [0, 'IPTV'])[1];
+  function textoLista(k, F, senha) {
+    const tipo = tipoDe(k); const t = (F.modelos || {})[tipo] || PADRAO.modelos[tipo] || PADRAO.modelos.IPTV;
+    const v = { usuario: k.usuario || '', senha: senha || '', validade: dataBRc(k.vencimento), criado: dataBRc(k.criado_painel || k.criado_em), conexoes: String(k.conexoes || 1), codigo: k.codigo || '', nome: String(k.nome || '').split(' ')[0], app: tipo, whatsapp: k.whatsapp || '', marca: F.marca || 'Flow Connection' };
+    return { tipo, texto: t.replace(/\{(usuario|senha|validade|criado|conexoes|codigo|nome|app|whatsapp|marca)\}/g, (m, x) => v[x]) };
+  }
   const novoCodigo = (nome) => { const b = String(nome || 'FLOW').normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 5) || 'FLOW'; return b + '-' + Math.random().toString(36).slice(2, 4).toUpperCase(); };
   const tentativas = new Map(); const limite = (req, n, q) => { const ip = (q || '') + ':' + String(req.ip || ''); const t = Date.now(); const l = (tentativas.get(ip) || []).filter((x) => t - x < 3600e3); if (l.length >= n) throw erro(429, 'Muitas tentativas. Espere um pouco ou fale com a Flow no WhatsApp.'); l.push(t); tentativas.set(ip, l); if (tentativas.size > 5000) tentativas.clear(); };
 
@@ -131,6 +152,8 @@ module.exports = function (c) {
     const ind = await db.all('SELECT nome, criado_em, (SELECT COUNT(*) FROM flow_pedidos p WHERE p.cliente_id=f.id AND p.tipo=\'renovacao\' AND p.status=\'confirmado\' AND COALESCE(p.dados->>\'bonus_indicacao\',\'\')=\'\')::int AS renovou, (SELECT MAX(b.resolvido_em) FROM flow_pedidos b WHERE b.dados->>\'bonus_indicacao\'=f.id::text AND b.status=\'confirmado\') AS bonus_em FROM flow_clientes f WHERE indicado_por=? ORDER BY id DESC', [k.codigo]);
     res.json({ id: k.id, nome: k.nome, whatsapp: k.whatsapp, usuario: k.usuario, senha_iptv: k.senha_iptv ? decifrar(k.senha_iptv) : null, vencimento: k.vencimento ? String(k.vencimento instanceof Date ? k.vencimento.toISOString() : k.vencimento).slice(0, 10) : null,
       dias: diasAte(k.vencimento instanceof Date ? k.vencimento.toISOString() : k.vencimento), apps: k.apps || [], reconhecido: k.reconhecido, sem_conta: k.sem_conta, codigo: k.codigo,
+      tipo_painel: tipoDe(k), conexoes: Number(k.conexoes) || 1,
+      dados_lista: k.usuario && k.senha_iptv ? textoLista(k, F, decifrar(k.senha_iptv)) : null,   // (v5.8.37) 📺 "Meus dados de acesso" na Central
       pedidos: ped.map(pedidoCli), mensagens: msgs, indicados: ind.map((x) => ({ nome: String(x.nome).split(' ')[0], desde: x.criado_em, renovou: x.renovou > 0, bonus_em: x.bonus_em || null })), indicado_por: k.indicado_por || null, preco_mes: precoMes(F) });
   }));
   // ligar a conta do IPTV (quem já é cliente). Reconhece pela base (usuário + senha) → vencimento vem certo.
@@ -179,7 +202,8 @@ module.exports = function (c) {
 
   // ---------------- painel (Administrador)
   const cliPainel = (k) => ({ id: k.id, nome: k.nome, whatsapp: k.whatsapp, usuario: k.usuario, senha_iptv: k.senha_iptv ? decifrar(k.senha_iptv) : '', vencimento: k.vencimento ? (k.vencimento instanceof Date ? k.vencimento.toISOString() : String(k.vencimento)).slice(0, 10) : null,
-    dias: diasAte(k.vencimento instanceof Date ? k.vencimento.toISOString() : k.vencimento), apps: k.apps || [], reconhecido: k.reconhecido, sem_conta: k.sem_conta, codigo: k.codigo, indicado_por: k.indicado_por, obs: k.obs || '', criado_em: k.criado_em, visto_em: k.visto_em, ativo: k.ativo });
+    dias: diasAte(k.vencimento instanceof Date ? k.vencimento.toISOString() : k.vencimento), apps: k.apps || [], reconhecido: k.reconhecido, sem_conta: k.sem_conta, codigo: k.codigo, indicado_por: k.indicado_por, obs: k.obs || '', criado_em: k.criado_em, visto_em: k.visto_em, ativo: k.ativo,
+    tipo_painel: k.tipo_painel || '', conexoes: Number(k.conexoes) || 1, criado_painel: k.criado_painel ? (k.criado_painel instanceof Date ? k.criado_painel.toISOString() : String(k.criado_painel)).slice(0, 10) : null });
   app.get('/api/admin/flow/resumo', auth, h(async (req, res) => {
     adm(req); const hj = hojeSP(); const m0 = hj.slice(0, 7) + '-01';
     const r = await db.get(`SELECT (SELECT COUNT(*) FROM flow_clientes WHERE ativo)::int AS clientes, (SELECT COUNT(*) FROM flow_clientes WHERE ativo AND vencimento BETWEEN ?::date AND ?::date + 5)::int AS vencem,
@@ -271,12 +295,36 @@ module.exports = function (c) {
     if (req.query.app) { w += ' AND apps @> ?::jsonb'; p.push(JSON.stringify([String(req.query.app)])); }
     const l = await db.all(`SELECT * FROM flow_clientes WHERE ${w} ORDER BY vencimento NULLS LAST, nome LIMIT 500`, p); res.json({ itens: l.map(cliPainel) });
   }));
+  // (v5.8.37) ➕ CADASTRAR CLIENTE pelo painel (igual ao cadastro do painel IPTV): usuário, senha, nome, WhatsApp, tipo, conexões, datas
+  //  Cria também o acesso dele à Central do Cliente (entra com o WhatsApp + a senha do app que aparece na hora).
+  app.post('/api/admin/flow/clientes', auth, h(async (req, res) => {
+    adm(req); const b = req.body || {}; const F = await conf();
+    const nome = txt(b.nome, 80); if (!nome || nome.length < 2) throw erro(400, 'Escreva o nome do cliente.');
+    const w = fone(b.whatsapp); if (!w) throw erro(400, 'WhatsApp: celular com DDD (ex.: 11 98888-7777).');
+    if (await db.get('SELECT 1 AS x FROM flow_clientes WHERE whatsapp=?', [w])) throw erro(400, 'Este WhatsApp já é cliente. Procure ele na lista de clientes.');
+    const usuario = txt(b.usuario, 60); if (!usuario) throw erro(400, 'Escreva o usuário do IPTV (o mesmo do seu painel IPTV).');
+    if (await db.get('SELECT 1 AS x FROM flow_clientes WHERE lower(usuario)=lower(?)', [usuario])) throw erro(400, 'Esse usuário do IPTV já está em outro cliente.');
+    const senha = String(b.senha_iptv || '').trim().slice(0, 60); if (!senha) throw erro(400, 'Escreva a senha do IPTV.');
+    const venc = /^\d{4}-\d{2}-\d{2}$/.test(String(b.vencimento || '')) ? b.vencimento : null; if (!venc) throw erro(400, 'Escolha o vencimento (expiração).');
+    const criado = /^\d{4}-\d{2}-\d{2}$/.test(String(b.criado_painel || '')) ? b.criado_painel : hojeSP();
+    const tipo = PADRAO.tipos.includes(b.tipo_painel) ? b.tipo_painel : 'IPTV';
+    const apps = (Array.isArray(b.apps) ? b.apps : []).map((x) => txt(x, 40)).filter(Boolean).slice(0, 2);
+    let cod; for (let i = 0; i < 8; i++) { cod = novoCodigo(nome); if (!(await db.get('SELECT 1 AS x FROM flow_clientes WHERE codigo=?', [cod]))) break; }
+    const senhaApp = Math.random().toString(36).slice(2, 8);
+    const k = await db.get(`INSERT INTO flow_clientes (nome, whatsapp, senha_hash, codigo, usuario, senha_iptv, vencimento, apps, reconhecido, obs, tipo_painel, conexoes, criado_painel)
+      VALUES (?,?,?,?,?,?,?,?::jsonb,TRUE,?,?,?,?) RETURNING *`, [nome, w, await bcrypt.hash(senhaApp, 10), cod, usuario, cifrar(senha), venc, JSON.stringify(apps), txt(b.obs, 600) || null, tipo, Math.max(1, Math.min(10, Math.round(Number(b.conexoes) || 1))), criado]);
+    await auditar(req, 'Flow: cliente cadastrado pelo painel', `${nome} · ${usuario}`);
+    res.json({ cliente: cliPainel(k), senha_app: senhaApp });
+  }));
   app.put('/api/admin/flow/clientes/:id', auth, h(async (req, res) => {
     adm(req); const b = req.body || {}; const k = await db.get('SELECT * FROM flow_clientes WHERE id=?', [Number(req.params.id)]); if (!k) throw erro(404, 'Cliente não encontrado.'); const o = {};
     if ('nome' in b) o.nome = txt(b.nome, 80) || k.nome; if ('whatsapp' in b) { const w = fone(b.whatsapp); if (!w) throw erro(400, 'WhatsApp inválido.'); o.whatsapp = w; }
     if ('usuario' in b) o.usuario = txt(b.usuario, 60) || null; if ('senha_iptv' in b) o.senha_iptv = b.senha_iptv ? cifrar(String(b.senha_iptv).slice(0, 60)) : null;
     if ('vencimento' in b) o.vencimento = /^\d{4}-\d{2}-\d{2}$/.test(String(b.vencimento || '')) ? b.vencimento : null; if ('obs' in b) o.obs = txt(b.obs, 600) || null;
     if ('reconhecido' in b) o.reconhecido = !!b.reconhecido;
+    if ('tipo_painel' in b) o.tipo_painel = PADRAO.tipos.includes(b.tipo_painel) ? b.tipo_painel : null;   // (v5.8.35)
+    if ('conexoes' in b) o.conexoes = Math.max(1, Math.min(10, Math.round(Number(b.conexoes) || 1)));
+    if ('criado_painel' in b) o.criado_painel = /^\d{4}-\d{2}-\d{2}$/.test(String(b.criado_painel || '')) ? b.criado_painel : null;
     if ('indicado_por' in b) { const c2 = String(b.indicado_por || '').toUpperCase().trim(); if (!c2) o.indicado_por = null; else { if (c2 === k.codigo) throw erro(400, 'O cliente não pode indicar ele mesmo.'); if (!(await db.get('SELECT 1 AS x FROM flow_clientes WHERE codigo=?', [c2]))) throw erro(400, 'Esse código de indicação não existe.'); o.indicado_por = c2; } } if ('ativo' in b) o.ativo = !!b.ativo; if ('apps' in b) o.apps = JSON.stringify((Array.isArray(b.apps) ? b.apps : []).slice(0, 2));
     let nova = null; if (b.nova_senha_app) { nova = String(Math.random().toString(36).slice(2, 8)); o.senha_hash = await bcrypt.hash(nova, 10); o.sessao = Number(k.sessao) + 1; }
     const ks = Object.keys(o); if (ks.length) await db.run(`UPDATE flow_clientes SET ${ks.map((x) => (x === 'apps' ? 'apps=?::jsonb' : x + '=?')).join(', ')} WHERE id=?`, [...ks.map((x) => o[x]), k.id]);
@@ -415,6 +463,7 @@ module.exports = function (c) {
     if ('parceiros' in b) v.parceiros = (Array.isArray(b.parceiros) ? b.parceiros : []).map((x) => ({ img: Math.round(Number(x && x.img)) || null, nome: txt(x && x.nome, 40) || '' })).filter((x) => x.img).slice(0, 80);
     if ('parc' in b) { const o = b.parc || {}; v.parc = { cor: o.cor === 'cinza' ? 'cinza' : 'colorido', forma: ['quadrado', 'retangulo', 'redondo'].includes(o.forma) ? o.forma : 'quadrado', tamanho: Math.max(36, Math.min(140, Math.round(Number(o.tamanho) || 64))),
       velocidade: ['devagar', 'normal', 'rapido'].includes(o.velocidade) ? o.velocidade : 'devagar', entrada: o.entrada !== false, fundo: o.fundo !== false, conta: o.conta !== false, nomes: o.nomes !== false }; }
+    if ('modelos' in b) { const m = {}; for (const t of PADRAO.tipos) { const x = String((b.modelos || {})[t] || '').slice(0, 6000); m[t] = x.trim() ? x : PADRAO.modelos[t]; } v.modelos = m; }   // (v5.8.35)
     if ('indicacao_meses' in b) v.indicacao_meses = Math.max(0, Math.min(12, Math.round(Number(b.indicacao_meses) || 0)));
     await salvarCfg('flow', v); res.json(v);
   }));

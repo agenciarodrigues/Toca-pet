@@ -1637,3 +1637,16 @@ i.pv-rec{background:#3FA266}i.pv-vai{background:#E8A33D}i.pv-atr{background:#D95
 
 .eh-dica{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:rgba(242,140,56,.14);font-size:14.5px;line-height:1.4}
 .eh-mudar{font-size:15px;padding:9px 16px}
+
+/* (v5.8.35) 📋 dados da lista (Flow) */
+.fl-lista-txt{width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.45;white-space:pre;overflow:auto;border-radius:10px;padding:10px;min-height:260px}
+
+/* (v5.8.36) 📎 arquivo no diário (PDF, documento, foto que o celular não abre) */
+.dia-m.arquivo{display:flex;align-items:center;justify-content:center}
+.dm-arq{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;height:100%;padding:6px;text-decoration:none;color:inherit;text-align:center}
+.dm-arq{color:#fff!important;background:#2b2320}
+.dm-arq b{font-size:28px;line-height:1}.dm-arq small{font-size:11px;line-height:1.2;word-break:break-all;max-height:2.6em;overflow:hidden;color:#fff;opacity:.92}
+
+/* (v5.8.37) Flow: cadastrar cliente + 📋 na lista */
+.fl-novo-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 10px}
+.fl-dl{flex:0 0 auto;margin-left:8px;border:1px solid rgba(181,123,255,.45);background:rgba(181,123,255,.14);color:inherit;border-radius:10px;font-size:18px;padding:6px 9px;cursor:pointer}

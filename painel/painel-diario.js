@@ -35,15 +35,45 @@
     try { return desenhar(bm, bm.width, bm.height, max); } finally { bm.close && bm.close(); }
   }
   const lerOriginal = (arquivo) => new Promise((ok, falhou) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => falhou(new Error('não leu')); fr.readAsDataURL(arquivo); });
+  // (v5.8.36) o TIPO de verdade vem dos primeiros bytes do arquivo (não do nome nem do que o celular diz): JPEG é JPEG
+  async function tipoReal(arquivo) {
+    try { const b = new Uint8Array(await arquivo.slice(0, 16).arrayBuffer()); const s = (i, n) => String.fromCharCode(...b.slice(i, i + n));
+      if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return 'image/jpeg'; if (b[0] === 0x89 && s(1, 3) === 'PNG') return 'image/png';
+      if (s(0, 4) === 'RIFF' && s(8, 4) === 'WEBP') return 'image/webp'; if (s(0, 3) === 'GIF') return 'image/gif'; if (s(0, 4) === '%PDF') return 'application/pdf';
+      if (s(4, 4) === 'ftyp') { const m = s(8, 4); if (/^(heic|heix|hevc|heim|heis|mif1|msf1)$/.test(m)) return 'image/heic'; if (/^avi[fs]$/.test(m)) return 'image/avif'; return 'video/mp4'; }
+    } catch (e) { /* sem leitura: usa o que o celular disse */ }
+    return String(arquivo.type || '').toLowerCase() || 'application/octet-stream';
+  }
   async function reduzir(arquivo, max = 1600) {
-    const tipo = String(arquivo.type || '').toLowerCase(); const nome = String(arquivo.name || '').toLowerCase();
-    const heic = /hei[cf]/.test(tipo) || /\.(heic|heif)$/.test(nome);
+    const real = await tipoReal(arquivo);
     const ordem = arquivo.size > 8 * 1048576 ? [porBitmap, porImagem] : [porImagem, porBitmap];
     for (const f of ordem) { try { return await f(arquivo, max); } catch (e) { /* tenta o outro jeito */ } }
-    if (!heic && /^image\/(jpeg|png|webp)$/.test(tipo) && arquivo.size <= 6 * 1048576) { const d = await lerOriginal(arquivo); return { dataUrl: d, largura: null, altura: null }; }
-    throw new Error(heic ? 'Essa foto está no formato HEIC (alta eficiência) e este celular não abre ela aqui. Use o botão 📷 Tirar foto, ou na câmera do celular troque o formato da foto para JPEG ("Mais compatível").'
-      : 'Essa foto não abriu. Tente tirar pelo botão 📷 Tirar foto.');
+    if (/^image\/(jpeg|png|webp)$/.test(real) && arquivo.size <= 6 * 1048576) { const d = await lerOriginal(arquivo); return { dataUrl: d.replace(/^data:[^;,]*/, 'data:' + real), largura: null, altura: null }; }   // manda a original com o tipo certo
+    const e = new Error('Essa foto não abriu aqui. Vai como arquivo.'); e.comoArquivo = true; throw e;
   }
+  // (v5.8.36) 📎 qualquer arquivo (PDF, foto que não abre, documento) vai como veio — até 25 MB
+  function enviarArquivo(rid, arquivo, progresso) {
+    return new Promise((ok, falhou) => {
+      if (arquivo.size > 25 * 1048576) return falhou(new Error(`"${arquivo.name || 'arquivo'}" é grande demais (máximo 25 MB).`));
+      const x = new XMLHttpRequest(); x.open('POST', P.api_base() + `/admin/diario/${rid}/arquivo`); x.setRequestHeader('X-Painel', P.VERSAO_PAINEL || ''); x.setRequestHeader('Authorization', 'Bearer ' + P.token);
+      const t = String(arquivo.type || ''); x.setRequestHeader('Content-Type', !t || /json|x-www-form|multipart/.test(t) ? 'application/octet-stream' : t); x.setRequestHeader('X-Nome', encodeURIComponent(arquivo.name || 'arquivo')); x.timeout = 10 * 60000;
+      x.upload.onprogress = (e) => { if (e.lengthComputable && progresso) progresso(e.loaded / e.total); };
+      x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* vazio */ } if (x.status >= 200 && x.status < 300) ok(j); else falhou(new Error(j.erro || 'O arquivo não subiu. Tente de novo.')); };
+      x.onerror = () => falhou(new Error('A internet caiu no meio do envio. Tente de novo.')); x.ontimeout = () => falhou(new Error('O envio demorou demais. Tente de novo.'));
+      x.send(arquivo);
+    });
+  }
+  // (v5.8.36) um jeito só de mandar QUALQUER coisa para o diário: vídeo → vídeo; foto → foto leve (se não abrir, vai como arquivo); resto → arquivo
+  async function enviarParaDiario(rid, arquivo, progresso) {
+    const real = await tipoReal(arquivo); const nome = String(arquivo.name || '').toLowerCase();
+    const ehVideo = /^video\//.test(real) || /^video\//.test(arquivo.type || '') || /\.(mp4|mov|m4v|3gp|webm|mkv)$/.test(nome);
+    const ehFoto = /^image\//.test(real) || /^image\//.test(arquivo.type || '') || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/.test(nome);
+    if (ehVideo && !/^image\//.test(real)) { if (arquivo.size > 150 * 1048576) throw new Error('Vídeo grande demais. Grave um vídeo mais curto.'); const x = await enviarVideo(rid, arquivo, progresso); return { id: x.id, tipo: 'video', status: x.status, arquivo_id: x.arquivo_id || null }; }
+    if (ehFoto) { try { const rf = await reduzir(arquivo); const x = await P.api('POST', `/admin/diario/${rid}/foto`, rf); return { id: x.id, tipo: 'foto', status: 'pronto', arquivo_id: x.arquivo_id }; } catch (e) { /* não abriu ou o servidor recusou: vai como arquivo, do jeito que está */ } }
+    const x = await enviarArquivo(rid, arquivo, progresso); return { id: x.id, tipo: 'arquivo', status: 'pronto', arquivo_id: x.arquivo_id, nome: x.nome, mime: x.mime };
+  }
+  const iconeArq = (m) => (/pdf/.test(m.mime || '') ? '📄' : /^image\//.test(m.mime || '') ? '🖼️' : /^video\//.test(m.mime || '') ? '🎬' : /^audio\//.test(m.mime || '') ? '🎵' : '📎');
+  P.chipArquivo = (m) => `<a class="dm-arq" href="${P.img(m.arquivo_id)}" target="_blank" rel="noopener" title="Abrir ${esc(m.nome || 'arquivo')}"><b>${iconeArq(m)}</b><small>${esc(m.nome || 'arquivo')}</small></a>`;
   // vídeo vai direto (com barra de progresso); o servidor converte para 480p
   function enviarVideo(rid, arquivo, progresso) {
     return new Promise((ok, falhou) => {
@@ -56,7 +86,7 @@
     });
   }
 
-  P.reduzirFoto = reduzir; P.enviarVideoDiario = enviarVideo;   // (v4.8) a tela da visita usa os mesmos
+  P.reduzirFoto = reduzir; P.enviarVideoDiario = enviarVideo; P.enviarParaDiario = enviarParaDiario; P.tipoReal = tipoReal;   // (v4.8) a tela da visita usa os mesmos
   P.telas.diario = async (el, partes) => {
     const $ = (x) => el.querySelector(x);
     if (partes && partes[0]) return telaCliente(el, Number(partes[0]));
@@ -110,14 +140,14 @@
       const card = (g) => {
         const pub = g.status === 'publicado'; const proc = g.midias.some((m) => m.status === 'processando'); const eu = meu(g);
         const thumbs = g.midias.map((m) => `<div class="dia-m ${m.tipo} ${m.status}">${m.status === 'processando' ? '<span class="dm-proc"><i></i>Convertendo vídeo…</span>' : m.status === 'erro' ? '<span class="dm-proc erro">Vídeo com erro. Envie de novo.</span>'
-          : m.tipo === 'foto' ? `<img src="${P.img(m.arquivo_id)}" alt="" loading="lazy">` : `${m.capa_id ? `<img src="${P.img(m.capa_id)}" alt="" loading="lazy">` : '<span class="dm-proc">🎬</span>'}<span class="dm-play">▶ ${durTxt(m.duracao)}</span>`}
+          : m.tipo === 'arquivo' ? P.chipArquivo(m) : m.tipo === 'foto' ? `<img src="${P.img(m.arquivo_id)}" alt="" loading="lazy">` : `${m.capa_id ? `<img src="${P.img(m.capa_id)}" alt="" loading="lazy">` : '<span class="dm-proc">🎬</span>'}<span class="dm-play">▶ ${durTxt(m.duracao)}</span>`}
           ${eu ? `<button type="button" class="dm-x" data-tirar-m="${m.id}" aria-label="Tirar">✕</button>` : ''}</div>`).join('');
         return `<div class="dia-reg dp-ent ${pub ? 'pub' : 'rasc'}" data-reg="${g.id}" data-hora="${esc(g.hora || '')}">
           <div class="dr-topo"><span class="dp-hora">${g.hora ? esc(g.hora) : '—'}</span><span class="dp-por">${g.por ? '✍️ ' + esc(nome1(g.por)) : ''}</span>
             <span class="dp-fita ${pub ? 'pub' : 'rasc'}">${pub ? `✅ Publicado · fica até ${P.dataBR(String(g.expira_em).slice(0, 10)).slice(0, 5)}` : '📝 Rascunho · o cliente ainda não vê'}</span>
             ${eu ? `<button type="button" class="bt peq claro" data-editar="${g.id}">Editar</button>` : ''}</div>
           ${g.texto ? `<p class="dr-txt">${esc(g.texto)}</p>` : ''}
-          ${thumbs || eu ? `<div class="dia-midias">${thumbs}${eu ? `<label class="dia-add">📷<span>Fotos</span><input type="file" accept="image/*" multiple data-fotos="${g.id}"></label><label class="dia-add">🎬<span>Vídeo</span><input type="file" accept="video/*" data-video="${g.id}"></label>` : ''}</div>` : ''}
+          ${thumbs || eu ? `<div class="dia-midias">${thumbs}${eu ? `<label class="dia-add">📷<span>Fotos</span><input type="file" accept="image/*" multiple data-fotos="${g.id}"></label><label class="dia-add">🎬<span>Vídeo</span><input type="file" accept="video/*" data-video="${g.id}"></label><label class="dia-add">📎<span>Arquivo / PDF</span><input type="file" multiple data-arqs="${g.id}"></label>` : ''}</div>` : ''}
           <div class="dr-prog" id="prog-${g.id}"></div>
           ${eu ? `<div class="linha-bts">${pub ? '<span class="sub">Fotos novas aparecem para o cliente na hora.</span>' : `<button type="button" class="bt verde" data-publicar="${g.id}" ${proc ? 'disabled' : ''}>${proc ? '⏳ Esperando o vídeo…' : '📤 Publicar para o cliente'}</button>`}
             <button type="button" class="bt peq perigo" data-apagar="${g.id}">Apagar</button></div>` : ''}</div>`;
@@ -168,15 +198,15 @@
       catch (e) { msg($('#novo-msg'), e.message); }
     });
     el.addEventListener('change', async (ev) => {
-      const t = ev.target; const rid = t.dataset.fotos || t.dataset.video; if (!rid || !t.files.length) return;
+      const t = ev.target; const rid = t.dataset.fotos || t.dataset.video || t.dataset.arqs; if (!rid || !t.files.length) return;
       const arqs = [...t.files]; t.value = ''; const prog = $('#prog-' + rid); enviando++;
       const linha = (txt, p) => { if (prog) prog.innerHTML = `<div class="pb"><i style="width:${Math.round(p * 100)}%"></i></div><small>${esc(txt)}</small>`; };
       let erros = 0;
       try {
-        if (t.dataset.fotos) {
-          for (let i = 0; i < arqs.length; i++) { linha(`Enviando foto ${i + 1} de ${arqs.length}…`, i / arqs.length);
-            try { const r = await reduzir(arqs[i]); await P.api('POST', `/admin/diario/${rid}/foto`, r); } catch (e) { erros++; P.toast(e.message); } }
-          linha(erros ? `${arqs.length - erros} de ${arqs.length} fotos enviadas` : 'Fotos enviadas ✅', 1);
+        if (t.dataset.fotos || t.dataset.arqs) {   // (v5.8.36) foto que não abre vai como arquivo; PDF e qualquer outro tipo também
+          for (let i = 0; i < arqs.length; i++) { linha(`Enviando ${i + 1} de ${arqs.length}…`, i / arqs.length);
+            try { await enviarParaDiario(rid, arqs[i], (p) => linha(`Enviando ${i + 1} de ${arqs.length}… ${Math.round(p * 100)}%`, (i + p) / arqs.length)); } catch (e) { erros++; P.toast(e.message, 6000); } }
+          linha(erros ? `${arqs.length - erros} de ${arqs.length} enviados` : 'Enviado ✅', 1);
         } else {
           const v = arqs[0]; if (v.size > 150 * 1048576) throw new Error('Vídeo grande demais. Grave um vídeo mais curto.');
           await enviarVideo(rid, v, (p) => linha(`Enviando vídeo… ${Math.round(p * 100)}%`, p)); linha('Vídeo enviado. Convertendo para ficar leve…', 1);

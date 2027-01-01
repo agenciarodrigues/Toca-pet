@@ -140,10 +140,11 @@
       p.innerHTML = `<div class="vis-n ${midias.length ? 'feito' : ''}"><span>${midias.length ? '✓' : '3'}</span><h3>Fotos e vídeos do dia</h3></div>
         <div class="vis-add"><label class="vis-add-bt">📷<span>Tirar foto</span><input type="file" accept="image/*" capture="environment" data-up="foto"></label>
           <label class="vis-add-bt">🎥<span>Gravar vídeo</span><input type="file" accept="video/*" capture="environment" data-up="video"></label>
-          <label class="vis-add-bt">🖼️<span>Da galeria</span><input type="file" accept="image/*,video/*" multiple data-up="galeria"></label></div>
+          <label class="vis-add-bt">🖼️<span>Da galeria</span><input type="file" accept="image/*,video/*" multiple data-up="galeria"></label>
+          <label class="vis-add-bt">📎<span>Arquivo / PDF</span><input type="file" multiple data-up="arquivo"></label></div>
         <div class="dr-prog" id="vis-prog"></div>
         <div class="dia-midias">${midias.map((m) => `<div class="dia-m ${m.tipo} ${m.status}">${m.status === 'processando' ? '<span class="dm-proc"><i></i>Preparando vídeo…</span>' : m.status === 'erro' ? '<span class="dm-proc erro">Vídeo com erro. Envie de novo.</span>'
-          : m.tipo === 'foto' ? `<img src="${P.img(m.arquivo_id)}" alt="" loading="lazy">` : `${m.capa_id ? `<img src="${P.img(m.capa_id)}" alt="" loading="lazy">` : '<span class="dm-proc">🎬</span>'}<span class="dm-play">▶ ${durTxt(m.duracao)}</span>`}
+          : m.tipo === 'arquivo' ? P.chipArquivo(m) : m.tipo === 'foto' ? `<img src="${P.img(m.arquivo_id)}" alt="" loading="lazy">` : `${m.capa_id ? `<img src="${P.img(m.capa_id)}" alt="" loading="lazy">` : '<span class="dm-proc">🎬</span>'}<span class="dm-play">▶ ${durTxt(m.duracao)}</span>`}
           <button type="button" class="dm-x" data-tirar-m="${m.id}" aria-label="Tirar">✕</button></div>`).join('')}</div>
         ${proc ? '<p class="sub" style="margin:6px 0 0">⏳ O vídeo fica pronto em alguns segundos.</p>' : ''}${r.video ? '' : '<p class="sub">Vídeos de até 15 MB.</p>'}`;
     }
@@ -195,10 +196,9 @@
       enviando++; let erros = 0;
       try {
         const id2 = await garantirRegistro();
-        for (let i = 0; i < arqs.length; i++) { const a = arqs[i]; const ehVideo = /^video\//.test(a.type) || /\.(mp4|mov|m4v|3gp|webm)$/i.test(a.name || '');
-          try {
-            if (ehVideo) { linha(`Enviando vídeo ${arqs.length > 1 ? `${i + 1} de ${arqs.length}` : ''}…`, 0); const x = await P.enviarVideoDiario(id2, a, (pc) => linha(`Enviando vídeo… ${Math.round(pc * 100)}%`, pc)); midias.push({ id: x.id, tipo: 'video', status: x.status, arquivo_id: x.arquivo_id || null }); }
-            else { linha(`Enviando foto ${i + 1} de ${arqs.length}…`, i / arqs.length); const rf = await P.reduzirFoto(a); const x = await P.api('POST', `/admin/diario/${id2}/foto`, rf); midias.push({ id: x.id, tipo: 'foto', status: 'pronto', arquivo_id: x.arquivo_id }); }
+        for (let i = 0; i < arqs.length; i++) { const a = arqs[i];
+          try {   // (v5.8.36) qualquer tipo: foto, vídeo, PDF… (foto que o celular não abre vai como arquivo)
+            linha(`Enviando ${arqs.length > 1 ? `${i + 1} de ${arqs.length}` : ''}…`, i / arqs.length); const x = await P.enviarParaDiario(id2, a, (pc) => linha(`Enviando… ${Math.round(pc * 100)}%`, (i + pc) / arqs.length)); midias.push(x);
           } catch (e) { erros++; P.toast(e.message, 6000); }
         }
         linha(erros ? `${arqs.length - erros} de ${arqs.length} enviados · ${erros} não ${erros > 1 ? 'foram' : 'foi'} (veja o aviso)` : `Enviado ✅${arqs.length > 1 ? ` (${arqs.length})` : ''}`, 1); setTimeout(() => { if (prog.isConnected) prog.innerHTML = ''; }, erros ? 9000 : 2500);

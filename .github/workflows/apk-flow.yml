@@ -99,6 +99,6 @@ jobs:
           cp "$A" "flow-connection-v${VER}.apk"; cp "$A" "flow-connection.apk"   # nome fixo: o mesmo link baixa sempre o APK mais novo
           LINK="https://github.com/${{ github.repository }}/releases/download/flow-apk/flow-connection.apk"
           gh release delete "flow-apk" --yes --cleanup-tag --repo "${{ github.repository }}" 2>/dev/null || true
-          gh release create "flow-apk" "flow-connection.apk" "flow-connection-v${VER}.apk" --repo "${{ github.repository }}" --title "Flow Connection — APK mais recente (v${VER})" \
+          gh release create "flow-apk" "flow-connection.apk" "flow-connection-v${VER}.apk" --repo "${{ github.repository }}" --title "Central Flow IPTV — APK mais recente (v${VER})" \
             --notes "Link fixo para os clientes: ${LINK} — toque no arquivo .apk e instale. Na primeira vez o Android pede para permitir 'instalar apps desta fonte'. As próximas versões instalam por cima." --latest=false
           echo "✅ Pronto: ${LINK}"

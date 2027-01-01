@@ -118,6 +118,9 @@
   try { S.token = localStorage.getItem('pet_token'); } catch (e) { S.token = null; }
   const guardarToken = (t) => { S.token = t; try { t ? localStorage.setItem('pet_token', t) : localStorage.removeItem('pet_token'); } catch (e) {} };
   const img = (id) => id ? API + '/arquivos/' + id + (S.token ? '?t=' + encodeURIComponent(S.token) : '') : '';
+  // (v5.8.36) 📎 arquivo do diário (PDF, documento, foto em outro formato): um cartãozinho que abre/baixa
+  const arqChip = (id, nome, mime) => { const n = String(nome || 'arquivo'); const ic = /pdf/i.test(mime || n) ? '📄' : /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(n) || /^image\//.test(mime || '') ? '🖼️' : '📎';
+    return `<a class="reg-arq" href="${img(id)}" target="_blank" rel="noopener" title="Abrir ${esc(n)}"><b>${ic}</b><small>${esc(n)}</small></a>`; };
   const imgPub = (id) => id ? API + '/arquivos/' + id : '';
 
   // ------------------------------------------------ comunicação com o servidor
@@ -600,7 +603,7 @@
     const r = await api('GET', `/cliente/contratos/${encodeURIComponent(id)}/relatorio`); const R = r.resumo; const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
     const ST = { feita: '✅', dispensada: '🙅', falta: '⚠️', agendada: '🗓️', em_andamento: '🟢' };
     const dias = [...new Set(r.visitas.map((v) => v.data))];
-    const midia = (m) => m.tipo === 'video' ? `<a class="rel-m video" href="${img(m.id)}" target="_blank" rel="noopener">${m.capa ? `<img src="${img(m.capa)}" alt="Vídeo do cuidado" loading="lazy">` : ''}<i aria-hidden="true">▶</i></a>` : `<a class="rel-m" href="${img(m.id)}" target="_blank" rel="noopener"><img src="${img(m.id)}" alt="Foto do cuidado" loading="lazy"></a>`;
+    const midia = (m) => m.tipo === 'arquivo' ? arqChip(m.id, m.nome, '') : m.tipo === 'video' ? `<a class="rel-m video" href="${img(m.id)}" target="_blank" rel="noopener">${m.capa ? `<img src="${img(m.capa)}" alt="Vídeo do cuidado" loading="lazy">` : ''}<i aria-hidden="true">▶</i></a>` : `<a class="rel-m" href="${img(m.id)}" target="_blank" rel="noopener"><img src="${img(m.id)}" alt="Foto do cuidado" loading="lazy"></a>`;
     el.innerHTML = `<div class="rel">
       <div class="cartao rel-topo"><div class="rel-pets">${r.pets.map((p) => `<span class="ps-foto ${p.especie}">${fotoPet(p)}</span>`).join('')}</div><div><small>Relatório do cuidado #${r.contrato.id}</small><h2>${esc(r.pets.map((p) => p.nome).join(' e ') || 'Seu pet')}</h2><p>${dias.length ? `${dataBR(dias[0]).slice(0, 5)}${dias.length > 1 ? ' a ' + dataBR(dias[dias.length - 1]).slice(0, 5) : ''}` : ''}</p></div></div>
       <div class="rel-nums"><div><b>${R.dias}</b><small>dia${R.dias === 1 ? '' : 's'}</small></div><div><b>${R.feitas}</b><small>horário${R.feitas === 1 ? '' : 's'} feitos</small></div><div><b>${String(R.horas).replace('.', ',')}h</b><small>de cuidado</small></div><div><b>${R.fotos}</b><small>foto${R.fotos === 1 ? '' : 's'} e vídeo${R.fotos === 1 ? '' : 's'}</small></div></div>
@@ -1199,7 +1202,8 @@
       const diasP = [...new Set(paginas.map((x) => x.data))].sort().reverse();
       if (pagAuto || (pagSel && !diasP.includes(pagSel))) pagSel = diasP[0] || null;
       const idx = pagSel ? diasP.indexOf(pagSel) : -1; const N = diasP.length;
-      const L = []; const midiaBt = (m, quando) => { L.push({ ...m, quando }); return `<button type="button" class="reg-m ${m.tipo}" data-midia="${m.id}" aria-label="${m.tipo === 'video' ? 'Ver vídeo' : 'Ver foto'}"><img src="${img(m.tipo === 'video' ? m.capa_id || m.arquivo_id : m.arquivo_id)}" alt="" loading="lazy">${m.tipo === 'video' ? '<span class="reg-play">▶</span>' : ''}</button>`; };
+      const L = []; const midiaBt = (m, quando) => { if (m.tipo === 'arquivo') return arqChip(m.arquivo_id, m.nome, m.mime);   // (v5.8.36) PDF/arquivo: abre ou baixa
+        L.push({ ...m, quando }); return `<button type="button" class="reg-m ${m.tipo}" data-midia="${m.id}" aria-label="${m.tipo === 'video' ? 'Ver vídeo' : 'Ver foto'}"><img src="${img(m.tipo === 'video' ? m.capa_id || m.arquivo_id : m.arquivo_id)}" alt="" loading="lazy">${m.tipo === 'video' ? '<span class="reg-play">▶</span>' : ''}</button>`; };
       const pagina = ({ v, regs, data }) => {
         const quando = dia(data) + (v ? ' · ' + (HOR[v.horario] || v.horario || '') : regs[0].hora ? ' · ' + regs[0].hora : '');
         const midias = regs.flatMap((r) => r.midias); const fotosAntigas = v && Array.isArray(v.fotos) ? v.fotos : [];

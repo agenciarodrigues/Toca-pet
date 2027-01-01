@@ -60,7 +60,7 @@ module.exports = function (c) {
       FROM visitas v LEFT JOIN equipe e ON e.id=v.cuidador_id WHERE v.contrato_id=? AND v.status <> 'cancelada' ORDER BY v.data, v.horario`, [ct.id]);
     const ids = vs.map((v) => v.id);
     const dia = ids.length ? await db.all(`SELECT d.id, d.visita_id, d.data::text AS data, d.hora, d.texto,
-      COALESCE((SELECT json_agg(json_build_object('id', m.arquivo_id, 'tipo', m.tipo, 'capa', m.capa_id) ORDER BY m.ordem) FROM diario_midias m WHERE m.diario_id=d.id AND m.status='pronto'), '[]') AS midias
+      COALESCE((SELECT json_agg(json_build_object('id', m.arquivo_id, 'tipo', m.tipo, 'capa', m.capa_id, 'nome', m.nome) ORDER BY m.ordem) FROM diario_midias m WHERE m.diario_id=d.id AND m.status='pronto'), '[]') AS midias
       FROM diario d WHERE d.cliente_id=? AND d.status='publicado' AND (d.visita_id = ANY(?::int[]) OR (d.data BETWEEN ?::date AND ?::date)) AND (d.expira_em IS NULL OR d.expira_em > NOW()) ORDER BY d.data, d.hora`,
       [req.usuario.id, ids, vs[0].data, vs[vs.length - 1].data]) : [];
     const hora = (t) => { if (!t) return null; const d = new Date(new Date(t).getTime() - 3 * 3600e3); return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0'); };

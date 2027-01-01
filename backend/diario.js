@@ -31,7 +31,7 @@ module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth
   const conf = async () => Object.assign({}, PADRAO, (await cfg('diario')) || {});
   const DIA = /^\d{4}-\d{2}-\d{2}$/, HH = /^([01]\d|2[0-3]):[0-5]\d$/;
   async function registro(id) { const r = await db.get('SELECT *, data::text AS data FROM diario WHERE id=?', [Number(id)]); if (!r) throw erro(404, 'Registro não encontrado.'); return r; }
-  const midiasDe = (ids, soProntas) => (ids.length ? db.all(`SELECT id, diario_id, tipo, arquivo_id, capa_id, status, duracao, largura, altura, tamanho, ordem FROM diario_midias WHERE diario_id = ANY(?::int[]) ${soProntas ? "AND status='pronto'" : ''} ORDER BY ordem, id`, [ids]) : Promise.resolve([]));
+  const midiasDe = (ids, soProntas) => (ids.length ? db.all(`SELECT id, diario_id, tipo, arquivo_id, capa_id, status, duracao, largura, altura, tamanho, ordem, nome, mime FROM diario_midias WHERE diario_id = ANY(?::int[]) ${soProntas ? "AND status='pronto'" : ''} ORDER BY ordem, id`, [ids]) : Promise.resolve([]));
   async function comMidias(lista, soProntas) {
     const ms = await midiasDe(lista.map((r) => r.id), soProntas); for (const r of lista) r.midias = ms.filter((m) => m.diario_id === r.id); return lista;
   }
@@ -133,6 +133,29 @@ module.exports = function ({ avisar, app, db, cfg, salvarCfg, h, erro, txt, auth
     const t = await db.get('SELECT tamanho FROM arquivos WHERE id=?', [aid]);
     const m = await db.get("INSERT INTO diario_midias (diario_id, tipo, arquivo_id, status, tamanho, ordem, largura, altura) VALUES (?, 'foto', ?, 'pronto', ?, ?, ?, ?) RETURNING id", [r.id, aid, t.tamanho, n, Number((req.body || {}).largura) || null, Number((req.body || {}).altura) || null]);
     res.json({ id: m.id, arquivo_id: aid });
+  }));
+  // (v5.8.36) 📎 QUALQUER ARQUIVO (PDF, foto que o celular não abre, documento…): guarda como veio, sem converter
+  db.run('ALTER TABLE diario_midias ADD COLUMN IF NOT EXISTS nome TEXT').catch(() => {}); db.run('ALTER TABLE diario_midias ADD COLUMN IF NOT EXISTS mime TEXT').catch(() => {});
+  const ARQ_MAX = 25 * 1048576;
+  const mimeDe = (buf, dado) => { const h = buf.slice(0, 12); const hx = h.toString('hex');
+    if (hx.startsWith('ffd8ff')) return 'image/jpeg'; if (hx.startsWith('89504e47')) return 'image/png'; if (h.slice(0, 4).toString() === 'RIFF' && h.slice(8, 12).toString() === 'WEBP') return 'image/webp';
+    if (h.slice(0, 3).toString() === 'GIF') return 'image/gif'; if (h.slice(0, 4).toString() === '%PDF') return 'application/pdf';
+    if (h.slice(4, 8).toString() === 'ftyp') { const b = h.slice(8, 12).toString(); if (/^(heic|heix|hevc|heim|heis|mif1|msf1)$/.test(b)) return 'image/heic'; if (/^(avif|avis)$/.test(b)) return 'image/avif'; return /^(qt  )$/.test(b) ? 'video/quicktime' : 'video/mp4'; }
+    // o resto (Word, Excel, áudio, texto…) é guardado como veio, mas sempre entregue para BAIXAR (nunca abre como página: segurança)
+    const d = String(dado || '').toLowerCase().split(';')[0].trim(); return /^(audio\/[a-z0-9.+-]+|video\/(mp4|quicktime|webm|3gpp))$/.test(d) ? d : 'application/octet-stream'; };
+  app.post('/api/admin/diario/:id/arquivo', auth, h(async (req, res) => {
+    const r = await registro(req.params.id); const n = Number((await db.get('SELECT COUNT(*) AS n FROM diario_midias WHERE diario_id=?', [r.id])).n); if (n >= 30) throw erro(400, 'No máximo 30 fotos, vídeos e arquivos por registro.');
+    const tam = Number(req.get('content-length') || 0); if (tam > ARQ_MAX) throw erro(400, 'Arquivo grande demais (máximo 25 MB).');
+    const partes = []; let total = 0;
+    await new Promise((ok, falhou) => { req.on('data', (c) => { total += c.length; if (total > ARQ_MAX) { req.destroy(); falhou(erro(400, 'Arquivo grande demais (máximo 25 MB).')); } else partes.push(c); }); req.on('end', ok); req.on('error', falhou); });
+    const buf = Buffer.concat(partes); if (buf.length < 20) throw erro(400, 'O arquivo chegou vazio. Tente de novo.');
+    let nome = ''; try { nome = decodeURIComponent(String(req.get('x-nome') || '')); } catch (e) { nome = ''; }
+    nome = nome.replace(/[\\/\u0000-\u001f<>:"|?*]+/g, ' ').trim().slice(0, 120) || 'arquivo';
+    const mime = mimeDe(buf, req.get('content-type'));
+    const tipoM = /^image\//.test(mime) ? 'arquivo' : 'arquivo';
+    const a = await db.get('INSERT INTO arquivos (dono_tipo, dono_id, tipo, publico, mime, dados, tamanho) VALUES (?,?,?,FALSE,?,?,?) RETURNING id', [r.status === 'publicado' ? 'cliente' : 'diario', r.cliente_id, 'diario', mime, buf, buf.length]);
+    const m = await db.get("INSERT INTO diario_midias (diario_id, tipo, arquivo_id, status, tamanho, ordem, nome, mime) VALUES (?, ?, ?, 'pronto', ?, ?, ?, ?) RETURNING id", [r.id, tipoM, a.id, buf.length, n, nome, mime]); r2Mover([a.id]);
+    res.json({ id: m.id, arquivo_id: a.id, tipo: tipoM, nome, mime, status: 'pronto' });
   }));
   // vídeo: chega cru (o arquivo do celular), vai para um arquivo temporário e entra na fila de conversão
   app.post('/api/admin/diario/:id/video', auth, h(async (req, res) => {

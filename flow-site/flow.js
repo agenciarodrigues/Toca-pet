@@ -13,7 +13,7 @@
   const nativo = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   // (v5.8.12) 📲 instalar o site como app (Android 1 toque / iPhone passo a passo). Sem APK.
   if (!nativo && window.InstalarApp) {
-    window.InstalarApp.iniciar({ nome: 'Flow Connection', icone: 'icone-192.png', cor: '#B57BFF', cor2: '#6A3BFF', escuro: true, apk: '', notificacoes: true });
+    window.InstalarApp.iniciar({ nome: 'Central Flow IPTV', icone: 'icone-192.png', cor: '#B57BFF', cor2: '#6A3BFF', escuro: true, apk: '', notificacoes: true });
     document.addEventListener('click', (e) => { const b = e.target.closest('[data-instalar-app]'); if (!b) return; e.preventDefault(); window.InstalarApp.abrir(); });
   }
   const SITE = String((window.FLOW_CFG && window.FLOW_CFG.SITE_URL) || (/^https?:$/.test(location.protocol) && !/localhost/.test(location.host) ? location.origin : 'https://flow-connection.pages.dev')).replace(/\/+$/, '');   // link de indicação
@@ -31,15 +31,16 @@
     let j = {}; try { j = await r.json(); } catch (e) {}
     if (r.status === 401 && S.token) { sair(true); throw new Error(j.erro || 'Entre de novo.'); }
     if (!r.ok) throw new Error(j.erro || 'Não deu certo. Tente de novo.');
-    if (guarda) { try { const c0 = { ...j }; delete c0.senha_iptv; ls.set('flow_off' + caminho, JSON.stringify(c0)); } catch (x) { /* cheio */ } }   // a senha do IPTV não fica guardada no aparelho
+    if (guarda) { try { const c0 = { ...j }; delete c0.senha_iptv; delete c0.dados_lista; ls.set('flow_off' + caminho, JSON.stringify(c0)); } catch (x) { /* cheio */ } }   // a senha do IPTV não fica guardada no aparelho
     return j;
   }
   let tt; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 3200); }
   async function copiar(t, aviso) { try { await navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (x) {} a.remove(); } toast(aviso || 'Copiado!'); }
-  async function compartilhar(texto, titulo) { if (navigator.share) { try { await navigator.share({ title: titulo || 'Flow Connection', text: texto }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } copiar(texto, 'Copiado! Agora é só colar.'); }
+  async function compartilhar(texto, titulo) { if (navigator.share) { try { await navigator.share({ title: titulo || NOME_APP, text: texto }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } copiar(texto, 'Copiado! Agora é só colar.'); }
   const zap = (texto) => 'https://wa.me/?text=' + encodeURIComponent(texto);
   const img = (id) => (id ? API + '/arquivos/' + id : '');
   const marca = () => (S.cfg && S.cfg.marca) || 'Flow Connection';
+  const NOME_APP = 'Central Flow IPTV';   // (v5.8.35) nome do site/app instalado: o cliente não confunde com o app de TV da Flow
 
   // mascote: a imagem do ET enviada no painel; enquanto não houver, um ET desenhado
   const ET_SVG_ANTIGO = (cls) => `<svg class="alien ${cls || ''}" viewBox="0 0 200 230" aria-hidden="true"><defs><linearGradient id="etg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C79BFF"/><stop offset="1" stop-color="#7B46F0"/></linearGradient></defs>
@@ -98,12 +99,12 @@
     const it = [['inicio', '🏠', 'Início'], ['renovar', '🔄', 'Renovar'], ['indique', '🎁', 'Indique'], ['mensagens', '💬', 'Mensagens', nl], ['conta', '👤', 'Conta']];
     n.innerHTML = it.map(([r, i, t, b]) => `<a href="#/${r}" class="${r === 'indique' ? 'ind ' : ''}${at === r ? 'on' : ''}"><i>${i}</i>${t}${b ? `<span class="bol">${b}</span>` : ''}</a>`).join('');
   }
-  const topo = (titulo, voltar) => `<div class="topo">${voltar ? `<button class="voltar" onclick="history.length>1?history.back():location.hash='#/'">‹ Voltar</button>` : `<div class="marca">${logo()}</div>`}${titulo ? '' : ''}</div>${titulo ? `<h2>${esc(titulo)}</h2>` : ''}`;
+  const topo = (titulo, voltar) => `<div class="topo">${voltar ? `<button class="voltar" onclick="history.length>1?history.back():location.hash='#/'">‹ Voltar</button>` : `<div class="marca">${logo()}<small class="nome-central mini">Central Flow IPTV</small></div>`}${titulo ? '' : ''}</div>${titulo ? `<h2>${esc(titulo)}</h2>` : ''}`;
   function form(el, fn) { el.addEventListener('submit', async (ev) => { ev.preventDefault(); const b = el.querySelector('[type=submit]'); const m = el.querySelector('.msg'); if (m) { m.className = 'msg'; m.textContent = ''; } if (b) b.disabled = true; try { await fn(new FormData(el)); } catch (e) { if (m) { m.className = 'msg erro'; m.textContent = e.message; } else toast(e.message); } finally { if (b) b.disabled = false; } }); }
 
   // ---------------- sem conta
   RT.boas = async () => {
-    app().innerHTML = `<div class="boas"><div class="logo-grande">${logo()}</div><div class="heroi">${mascote()}</div>${faixa()}
+    app().innerHTML = `<div class="boas"><div class="logo-grande">${logo()}</div><p class="nome-central">Central <b>Flow IPTV</b></p><div class="heroi">${mascote()}</div>${faixa()}
       <h1>Sua TV, seu vencimento e sua renovação <b>na palma da mão</b>.</h1><p class="sub">Veja quantos dias faltam, renove no Pix e receba o recibo e os dados de acesso aqui mesmo.</p>
       <a class="bt" href="#/criar">Criar minha conta</a><a class="bt sec" href="#/entrar">Já tenho conta: entrar</a>
       ${nativo ? '' : '<button class="bt sec" type="button" data-instalar-app>📲 Instalar o app no celular</button>'}
@@ -120,7 +121,7 @@
     form($('#f'), async (d) => { const r = await api('/flow/cadastro', { body: Object.fromEntries(d) }); entrarCom(r.token); ls.set('flow_ind', null); S.eu = null; location.hash = '#/ligar'; });
   };
   RT.entrar = async () => {
-    app().innerHTML = `<div class="pilha">${topo('Entrar', true)}<div class="logo-grande peq">${logo()}</div>${faixa()}<form id="f" class="pilha"><label class="campo"><span>WhatsApp ou usuário do IPTV</span><input name="login" required autocomplete="username"></label>
+    app().innerHTML = `<div class="pilha">${topo('Entrar', true)}<div class="logo-grande peq">${logo()}</div><p class="nome-central">Central <b>Flow IPTV</b></p>${faixa()}<form id="f" class="pilha"><label class="campo"><span>WhatsApp ou usuário do IPTV</span><input name="login" required autocomplete="username"></label>
       <label class="campo"><span>Senha do app</span><input name="senha" type="password" required autocomplete="current-password"></label><p class="msg"></p><button class="bt" type="submit">Entrar</button></form>
       <button class="link" onclick="location.hash='#/esqueci'">Esqueci a senha ou o usuário</button>${faixaParceiros('entrada')}</div>`;
     form($('#f'), async (d) => { const r = await api('/flow/entrar', { body: Object.fromEntries(d) }); entrarCom(r.token); S.eu = null; location.hash = '#/inicio'; });
@@ -176,14 +177,42 @@
         <circle cx="115" cy="115" r="${R}" stroke="#22183E" stroke-width="16" fill="none"/><circle cx="115" cy="115" r="${R}" stroke="${cor}" stroke-width="16" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - prop)}"/></svg>
         <div class="c"><b>${d == null ? '—' : Math.max(0, d)}</b><span>${d == null ? 'sem vencimento' : d < 0 ? `venceu há ${-d} dia${d === -1 ? '' : 's'}` : d === 1 ? 'dia restante' : 'dias restantes'}</span></div></div>
       <span class="estado ${cl}">${tx}${eu.vencimento ? ' · vence ' + dataBR(eu.vencimento) : ''}</span>
+      ${eu.usuario ? cartaoMembro(eu, cl) : ''}
       <div class="linha"><a class="bt" href="#/renovar">🔄 Renovar agora</a>${pend ? '' : '<a class="bt sec" href="#/paguei" style="flex:.7">✅ Já paguei</a>'}</div>
       ${cartaoAvisos()}
       <button class="brilho" onclick="location.hash='#/indique'"><b>🎁 Indique e ganhe 1 mês</b><span>Seu amigo assina e você ganha ${S.cfg.indicacao_meses > 1 ? S.cfg.indicacao_meses + ' meses' : '1 mês'} grátis. Sem limite!</span><em>Ver meu código</em></button>
       ${eu.usuario ? `<div class="grade2"><div class="dado"><small>Usuário</small><b>${esc(eu.usuario)}</b><button data-c="${esc(eu.usuario)}">copiar</button></div><div class="dado"><small>Senha</small><b id="sv">••••••</b><button id="vs">ver</button></div></div>
-      <div class="dado"><small>Onde você assiste</small><b>${esc((eu.apps || []).join(' e ') || '—')}</b> <button onclick="location.hash='#/conta'">mudar</button></div>` : ''}
+      <div class="dado"><small>Onde você assiste</small><b>${esc((eu.apps || []).join(' e ') || '—')}</b> <button onclick="location.hash='#/conta'">mudar</button></div>
+      <a class="item acesso-bt" href="#/acesso"><span><b>📺 Meus dados de acesso</b><small>DNS, links, códigos dos apps e tudo para configurar a TV</small></span><span>›</span></a>` : ''}
       <a class="item" href="#/recibos"><span><b>🧾 Meus recibos</b><small>${(eu.pedidos || []).filter((p) => p.status === 'confirmado').length} renovação(ões)</small></span><span>›</span></a>${faixaParceiros('conta')}</div>`;
     app().querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => copiar(b.dataset.c, 'Usuário copiado!')));
     const vs = $('#vs'); if (vs) vs.onclick = () => { const s = $('#sv'); const on = s.textContent.startsWith('•'); s.textContent = on ? eu.senha_iptv || '—' : '••••••'; vs.textContent = on ? 'esconder' : 'ver'; };
+  };
+
+  // (v5.8.37) 💳 cartão de assinante (premium) + 📺 "Meus dados de acesso" (o mesmo "Dados da lista" que a Flow manda no WhatsApp)
+  function cartaoMembro(eu, cl) {
+    return `<a class="membro ${cl}" href="#/acesso" aria-label="Meus dados de acesso"><span class="m-brilho" aria-hidden="true"></span>
+      <span class="m-top"><img src="${esc(logoSrc())}" alt="" class="m-logo"><em>${esc(eu.tipo_painel || 'IPTV')}</em></span>
+      <span class="m-chip" aria-hidden="true"></span>
+      <span class="m-user">${esc(eu.usuario)}</span>
+      <span class="m-base"><span><small>Assinante</small><b>${esc(String(eu.nome || '').split(' ').slice(0, 2).join(' '))}</b></span><span><small>Telas</small><b>${Number(eu.conexoes) || 1}</b></span><span><small>Válido até</small><b>${eu.vencimento ? dataBR(eu.vencimento) : '—'}</b></span></span></a>`;
+  }
+  RT.acesso = async () => {
+    const eu = S.eu; const dl = eu.dados_lista;
+    const linhaHtml = (l) => { const t = l.trim(); if (!t) return '<div class="ac-esp"></div>'; if (/^[_—–-]{6,}$/.test(t)) return '<hr class="ac-hr">';
+      const url = /(https?:\/\/\S+|\b[a-z0-9-]+\.(?:news|in|top|live|xyz)\/\S*|\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b)/i.exec(t); const campo = /^(?:\W*\s*)?(Usuário|Senha|Código de parceria|Downloader|ntDown|DNS|Link direto)\s*:\s*(\S.*)$/i.exec(t);
+      const val = url ? url[1] : campo ? campo[2].trim() : null;
+      const rot = !val && /:\s*$/.test(t); const tit = !val && !rot && !/:/.test(t) && !/[.!?]$/.test(t);
+      return `<div class="ac-l${tit ? ' tit' : ''}${rot ? ' rot' : ''}${val ? ' com' : ''}"><span>${esc(t)}</span>${val ? `<button type="button" data-cp="${esc(val)}" aria-label="Copiar">copiar</button>` : ''}</div>`; };
+    app().innerHTML = `<div class="pilha">${topo('Meus dados de acesso', true)}
+      ${dl ? `<p class="sub">Tudo para configurar o seu aparelho (${esc(dl.tipo)}). Toque em <b>copiar</b> ao lado do que precisar.</p>
+        <div class="linha"><button class="bt" id="ac-tudo">📋 Copiar tudo</button><button class="bt sec" id="ac-env">📤 Mandar para mim</button></div>
+        <div class="ac-caixa">${dl.texto.split('\n').map(linhaHtml).join('')}</div>
+        <p class="sub" style="text-align:center">Não coloque esses dados em grupos: eles são só seus. Dúvida? Fale com a Flow em 💬 Mensagens.</p>`
+      : `<div class="aviso am"><span>📺</span><span>Seus dados de acesso aparecem aqui assim que a Flow terminar de cadastrar a sua conta. ${S.cfg.contato ? `<a href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">Chamar a Flow no WhatsApp</a>` : ''}</span></div>`}</div>`;
+    app().querySelectorAll('[data-cp]').forEach((b) => (b.onclick = () => { copiar(b.dataset.cp, 'Copiado! ✅'); b.textContent = '✓'; setTimeout(() => { b.textContent = 'copiar'; }, 1500); }));
+    const tudo = $('#ac-tudo'); if (tudo) tudo.onclick = () => copiar(dl.texto, 'Tudo copiado! ✅');
+    const env = $('#ac-env'); if (env) env.onclick = () => compartilhar(dl.texto, 'Meus dados de acesso · Flow IPTV');
   };
 
   // ---------------- renovar
@@ -408,7 +437,7 @@
     const buscar = async (n) => { for (let i = 0; i < n; i++) { try { const c = await api('/flow/config'); ls.set('flow_cfg', JSON.stringify(c)); return c; } catch (e) { await new Promise((r) => setTimeout(r, 2500 + i * 2500)); } } return null; };
     if (guardada) { S.cfg = guardada; buscar(1).then((c) => { if (c && JSON.stringify(c) !== JSON.stringify(guardada)) { S.cfg = c; rotear(); } else if (!c) buscar(6).then((c2) => { if (c2) { S.cfg = c2; rotear(); } }); }); }
     else { S.cfg = (await buscar(3)) || { marca: 'Flow Connection', apps: [], preco_mes: 0 }; if (!S.cfg.parceiros) buscar(6).then((c2) => { if (c2) { S.cfg = c2; rotear(); } }); }
-    document.title = marca(); rotear();
+    document.title = NOME_APP; rotear();
     if (!nativo && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   })();
 })();

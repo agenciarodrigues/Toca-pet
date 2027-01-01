@@ -1,6 +1,6 @@
 {
   "appId": "com.flowconnection.cliente",
-  "appName": "Flow Connection",
+  "appName": "Central Flow IPTV",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": {

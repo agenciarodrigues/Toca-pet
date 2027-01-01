@@ -155,3 +155,32 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 - [x] Escalas de hoje: "🟢 Bater entrada de …" / "🔴 Bater saída de …" — o Administrador bate o ponto AGORA por quem está na casa (sem internet, sem bateria). O cliente recebe "chegou" / "saiu", fica marcado "batido pelo Administrador" e quem está lá recebe o aviso. Só para horários de hoje
 - [x] Dica no topo das Escalas de hoje; na Montar escala cada horário mostra "✏️ Mudar"
 - [x] Testes: v5833 40/40 · v5832 34/34 · v5830 31/31 · v5829 9/9
+
+## v5.8.35 — 📋 Flow: "Dados da lista" igual ao painel IPTV
+- [x] Ficha do cliente Flow: campos "Tipo no painel IPTV" (IPTV, P2P AMERICANO, BRASIL IPTV, HD PLAYER tvs, UNI - FLOW, FLEX PLAYER, BOLT, LÓTUS, ZUXO), "Conexões" e "Criado no painel IPTV"
+- [x] Salvar dados → abre "📋 Dados da lista" com a mensagem do tipo (IPTV completo com DNS/M3U/HLS/SSIPTV/encurtados/STB/WebPlayer + lista de apps; Uni-Flow; Lótus com código de parceria 654; os outros com o modelo simples). Fechar · Copiar · WhatsApp, e dá para mexer no texto antes
+- [x] Botão "📋 Dados da lista" na ficha a qualquer hora; trocar o tipo na janela troca a mensagem
+- [x] ⚙️ Configurações do Flow: editor dos modelos por tipo ({usuario} {senha} {validade} {criado} {conexoes} {codigo} {nome} {app}); vazio volta ao padrão
+- [x] Testes: v5835 11/11 · v5833 40/40 · v5816_sync 17/17
+- [x] Site do cliente Flow com o nome novo: "Central do Cliente Flow IPTV" (título, ao instalar aparece "Central Flow" no ícone, tela de boas-vindas, entrar, topo das telas, avisos no celular). O APK do cliente Flow também passa a se chamar "Central Flow" (versão 1.0.2, mesmo ID e assinatura). As mensagens e recibos continuam com a marca "Flow Connection"
+
+## v5.8.36 — 📎 diário aceita qualquer arquivo (correção do "HEIC")
+- [x] Correção: foto JPEG era tratada como HEIC quando o celular mandava o nome/tipo errado. Agora o tipo vem dos primeiros bytes do arquivo: JPEG é JPEG
+- [x] Foto que o celular não consegue abrir (HEIC de verdade, formato estranho) não dá mais erro: vai como arquivo, do jeito que está
+- [x] Botão novo "📎 Arquivo / PDF" no Diário e na tela da visita: PDF, documento, qualquer tipo (até 25 MB, até 30 itens por página)
+- [x] O cliente vê o arquivo como um cartãozinho (📄/🖼️/📎) e abre ou baixa; PDF abre na tela
+- [x] Segurança: arquivo que não é foto/vídeo/áudio/PDF é sempre entregue para BAIXAR (nunca abre como página)
+- [x] Testes: v5836 11/11 · v5835 11/11 · v5833 40/40
+
+## v5.8.37 — 📺 Flow mais completo (painel e Central do Cliente)
+- [x] Painel › Flow › Clientes: "➕ Cadastrar cliente" igual ao cadastro do painel IPTV (usuário e senha com 🎲, nome, WhatsApp, tipo/app, conexões, criação, expiração, onde assiste, observações)
+- [x] Depois de cadastrar: "📋 Dados da lista" do tipo escolhido + a mensagem de acesso à Central do Cliente (link + senha do app) pronta para o WhatsApp
+- [x] Lista de clientes: botão 📋 em cada cliente abre o Dados da lista direto, sem entrar na ficha
+- [x] Central do Cliente: cartão de assinante premium (usuário, tipo, telas, válido até, brilho animado; cor muda quando vence/vencido)
+- [x] Central do Cliente: "📺 Meus dados de acesso" — a mesma mensagem que a Flow manda (DNS, M3U, HLS, encurtados, STB, WebPlayer, códigos dos apps) com botão "copiar" em cada item, "Copiar tudo" e "Mandar para mim"
+- [x] A senha do IPTV e os dados de acesso continuam sem ficar guardados no aparelho
+- [x] Testes: v5837 14/14 · v5836 11/11 · v5835 11/11 · v5833 40/40
+
+## v5.8.38 — nome "Central Flow IPTV"
+- [x] O app do cliente (site instalado e APK) passa a se chamar "Central Flow IPTV" — no ícone, no título, dentro do app (topo, boas-vindas, entrar) e nos avisos do celular. APK cliente v1.0.3 (mesmo ID e assinatura)
+- [x] Mensagem de acesso que o painel manda: "Sua Central Flow IPTV já está pronta"

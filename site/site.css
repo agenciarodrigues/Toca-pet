@@ -2067,3 +2067,7 @@ html[data-anim="nenhuma"] body::before, html[data-anim="nenhuma"] .prox::after, 
 .ped-h.nao{background:rgba(217,83,79,.12)}
 .ped-lnk{border:0;background:none;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;padding:0 2px}
 .ped-bt{margin-top:4px}
+
+/* (v5.8.36) 📎 arquivo do diário */
+.reg-arq{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:88px;max-width:140px;min-height:88px;padding:8px;border-radius:12px;border:1px solid rgba(127,127,127,.3);text-decoration:none;color:inherit;text-align:center;vertical-align:top}
+.reg-arq b{font-size:28px;line-height:1}.reg-arq small{font-size:11.5px;line-height:1.2;word-break:break-all}

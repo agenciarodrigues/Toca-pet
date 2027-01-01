@@ -30,7 +30,7 @@ const CHAVE_CRIPTO = crypto.createHash('sha256').update(String(process.env.CRIPT
 
 const app = express();
 app.set('trust proxy', 1);
-app.use(cors({ origin: true, allowedHeaders: ['Content-Type', 'Authorization', 'X-Painel'], maxAge: 86400 }));
+app.use(cors({ origin: true, allowedHeaders: ['Content-Type', 'Authorization', 'X-Painel', 'X-Nome'], maxAge: 86400 }));
 app.use(express.json({ limit: '14mb', verify: (req, res, buf) => { if (req.originalUrl.startsWith('/api/ponte/')) req.corpoBruto = buf.toString('utf8'); } }));   // (v4.7) a ponte com a Rodrigues confere a assinatura do corpo exato
 app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); next(); });
 // (v5.8.2) 🔔 avisos no celular do administrador: depois que um pedido do cliente dá certo, o módulo avisos-admin decide se avisa
@@ -435,7 +435,7 @@ async function limiteFreela(req) {
   if (u === '/api/admin/diario/clientes' && m === 'GET') return null;
   if ((x = /^\/api\/admin\/diario\/cliente\/(\d+)$/.exec(u))) return (await db.get("SELECT 1 AS ok FROM visitas WHERE cliente_id=? AND (cuidador_id=? OR cuidador2_id=?) AND status<>'cancelada' LIMIT 1", [Number(x[1]) || 0, id, id])) ? null : nao();   // (v5.8.30) o caderno de quem a pessoa já atendeu (qualquer data)
   if (u === '/api/admin/diario' && m === 'POST') return (await meuCliente((req.body || {}).cliente_id)) ? null : nao();
-  if ((x = /^\/api\/admin\/diario\/(\d+)(\/foto|\/video|\/publicar|\/status)?$/.exec(u))) { const r = await db.get('SELECT equipe_id FROM diario WHERE id=?', [Number(x[1])]); return r && r.equipe_id === id ? null : nao(); }
+  if ((x = /^\/api\/admin\/diario\/(\d+)(\/foto|\/video|\/arquivo|\/publicar|\/status)?$/.exec(u))) { const r = await db.get('SELECT equipe_id FROM diario WHERE id=?', [Number(x[1])]); return r && r.equipe_id === id ? null : nao(); }
   if ((x = /^\/api\/admin\/diario\/midia\/(\d+)$/.exec(u))) { const r = await db.get('SELECT d.equipe_id FROM diario_midias m JOIN diario d ON d.id=m.diario_id WHERE m.id=?', [Number(x[1])]); return r && r.equipe_id === id ? null : nao(); }
   return nao();
 }
@@ -491,7 +491,11 @@ app.get('/api/arquivos/:id', h(async (req, res) => {
     res.setHeader('Cache-Control', 'private, max-age=86400');
   } else res.setHeader('Cache-Control', 'public, max-age=604800');
   if (a.r2_chave) { if (!R2.ligado()) return res.status(503).json({ erro: 'Arquivo guardado no R2, mas as chaves R2 não estão no servidor.' }); return res.redirect(302, R2.urlAssinada(a.r2_chave, { segundos: 6 * 3600 })); }   // (v5.8.27)
-  res.setHeader('Content-Type', a.mime);
+  // (v5.8.36) só foto, vídeo, áudio e PDF abrem na tela; qualquer outro tipo vai para baixar (não roda como página)
+  const abre = /^(image\/(jpeg|png|webp|gif|heic|heif|avif)|video\/[a-z0-9.+-]+|audio\/[a-z0-9.+-]+|application\/pdf)$/.test(String(a.mime || ''));
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Type', abre ? a.mime : 'application/octet-stream');
+  if (!abre && !req.query.baixar) res.setHeader('Content-Disposition', 'attachment; filename="arquivo-' + a.id + '"');
   if (req.query.baixar) res.setHeader('Content-Disposition', `attachment; filename="${String(req.query.baixar).replace(/[^\w.-]/g, '').slice(0, 60) || 'arquivo'}"`);
   // (v4.2) vídeo toca no iPhone e no Android: entrega em pedaços (Range), lendo só o pedaço do banco
   const total = Number(a.tamanho) || 0; const rg = /^bytes=(\d*)-(\d*)$/.exec(String(req.get('range') || ''));
