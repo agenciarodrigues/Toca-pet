@@ -307,6 +307,32 @@ module.exports = function (c) {
     adm(req); res.json(await editarVisita(req, Number(req.params.id), req.body || {}));
   }));
 
+  // (v5.8.33) 🟢🔴 o Administrador bate o ponto AGORA por quem está na casa (sem internet, celular sem bateria…)
+  //  Vale igual ao ponto normal: o cliente recebe "chegou" / "saiu" e fica marcado "batido pelo Administrador".
+  app.post('/api/admin/escala/visitas/:id/ponto-agora', auth, h(async (req, res) => {
+    soAdm(req); const id = Number(req.params.id); const tipo = (req.body || {}).tipo;
+    const v = await db.get('SELECT v.*, v.data::text AS data, c.nome AS cliente, e.nome AS cuidador FROM visitas v JOIN clientes c ON c.id=v.cliente_id LEFT JOIN equipe e ON e.id=v.cuidador_id WHERE v.id=?', [id]);
+    if (!v) throw erro(404, 'Horário não encontrado.');
+    const agora = horaSP(new Date()); const nome = String(v.cuidador || 'A equipe').split(' ')[0];
+    if (tipo === 'entrada') {
+      if (v.checkin_em) throw erro(400, `A entrada já foi batida às ${horaSP(v.checkin_em)}.`);
+      if (!['agendada', 'em_andamento'].includes(v.status)) throw erro(400, 'Esse horário não está marcado para hoje.');
+      if (v.data !== hojeSP()) throw erro(400, 'Só dá para bater a entrada de um horário de hoje. Para outro dia, use ✏️ Mudar horário › Ponto.');
+      await db.run("UPDATE visitas SET status='em_andamento', checkin_em=NOW(), ponto_ajustado=TRUE, ponto_obs=? WHERE id=?", [`Entrada batida pelo Administrador às ${agora} (ajuda à distância)`, id]);
+      avisar(v.cliente_id, `🟢 ${nome} chegou`, `Ponto de entrada às ${agora}.`, '#/area');
+      pushEquipe([v.cuidador_id, v.cuidador2_id], { titulo: '🟢 Sua entrada foi batida', texto: `${v.cliente}: o Administrador bateu a sua entrada às ${agora}.`, link: '#/visitas', tag: 'visita-' + id });
+    } else if (tipo === 'saida') {
+      if (!v.checkin_em) throw erro(400, 'Bata a entrada primeiro.');
+      if (v.checkout_em) throw erro(400, `A saída já foi batida às ${horaSP(v.checkout_em)}.`);
+      await db.run("UPDATE visitas SET status='feita', checkout_em=NOW(), ponto_ajustado=TRUE, ponto_obs=? WHERE id=?", [`${v.ponto_obs ? v.ponto_obs + ' · ' : ''}Saída batida pelo Administrador às ${agora} (ajuda à distância)`.slice(0, 300), id]);
+      const dur = Math.max(1, Math.round((Date.now() - new Date(v.checkin_em).getTime()) / 60000));
+      avisar(v.cliente_id, `🔴 ${nome} saiu`, `Ponto de saída às ${agora}. Ficou ${dur >= 60 ? Math.floor(dur / 60) + 'h' + (dur % 60 ? String(dur % 60).padStart(2, '0') : '') : dur + ' min'} com o seu pet.`, '#/area');
+      pushEquipe([v.cuidador_id, v.cuidador2_id], { titulo: '🔴 Sua saída foi batida', texto: `${v.cliente}: o Administrador bateu a sua saída às ${agora}.`, link: '#/visitas', tag: 'visita-' + id });
+    } else throw erro(400, 'Escolha entrada ou saída.');
+    await auditar(req, tipo === 'entrada' ? 'Bateu a entrada por quem está na casa' : 'Bateu a saída por quem está na casa', `#${id} ${v.cliente} · ${agora}`);
+    res.json({ ok: true, hora: agora });
+  }));
+
   // ====================================================================
   // (v5.8.33) 🔎 ESCALAS DE UM CLIENTE + MUDAR VÁRIOS HORÁRIOS DE UMA VEZ
   //  Acha tudo o que está marcado para o cliente (de hoje em diante) e muda a hora, as horas ou quem vai

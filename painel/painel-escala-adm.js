@@ -102,7 +102,7 @@
           return `<button class="me-vis st-${st}" data-vis="${v.id}"><div class="me-hora"><b>${hh(a)}</b><small>${hh(z)}</small></div>
             <div class="me-info"><b>${esc(v.cliente)}</b>${pets ? `<small>${pets}</small>` : ''}${lugar ? `<small>📍 ${esc(lugar)}</small>` : ''}
               <small class="me-ponto">${v.checkin_em ? `🟢 chegou ${horaSP(v.checkin_em)}` : ''}${v.checkout_em ? ` · 🔴 saiu ${horaSP(v.checkout_em)}` : ''}${v.ponto_ajustado ? ' · <em>acertado</em>' : ''}${v.cuidador2 && g.e && v.cuidador2_id !== g.e.id ? ` · com ${esc(nome1(v.cuidador2))}` : v.cuidador && g.e && v.cuidador_id !== g.e.id ? ` · com ${esc(nome1(v.cuidador))}` : ''}</small></div>
-            <span class="me-st">${stN}</span><span class="me-ed-ic" aria-hidden="true">✏️</span></button>`; }).join('')}</section>`).join('')
+            <span class="me-st">${stN}</span><span class="me-ed-ic">✏️ Mudar</span></button>`; }).join('')}</section>`).join('')
         : `<div class="me-vazio"><b>Nenhum horário neste dia.</b><p>Toque em "＋ Nova escala" para montar um cuidado.</p></div>`}
     </div>`;
     const recarregar = () => { if (el.isConnected && /^#\/montar/.test(location.hash || '#/montar')) P.telas.montar(el).catch(() => {}); };   // (v5.8.33) só se ainda estiver na Montar escala

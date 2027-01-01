@@ -149,3 +149,9 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 - [x] 🔁 Site do cliente: "Pedir outro horário" em cada horário futuro (até 2 h antes); o pedido aparece no topo da Montar escala com ✅ Aceitar (muda e avisa) ou Recusar (com recado); o cliente pode desistir
 - [x] Correção: fechar o editor depois de sair da Montar escala não redesenha mais a tela errada
 - [x] Testes: v5833 32/32 · v5832 34/34 · v5831 29/29 · v5830 31/31 · v5830b 16/16 · v5830c 14/14
+
+## v5.8.34 — ✏️ mudar horário e bater ponto bem na frente
+- [x] Escalas de hoje: botão laranja "✏️ Mudar horário" em cada cartão (abre o editor: hora, dia, horas, quem vai). Vale na hora, sem autorização de ninguém; só avisa o cliente e quem vai
+- [x] Escalas de hoje: "🟢 Bater entrada de …" / "🔴 Bater saída de …" — o Administrador bate o ponto AGORA por quem está na casa (sem internet, sem bateria). O cliente recebe "chegou" / "saiu", fica marcado "batido pelo Administrador" e quem está lá recebe o aviso. Só para horários de hoje
+- [x] Dica no topo das Escalas de hoje; na Montar escala cada horário mostra "✏️ Mudar"
+- [x] Testes: v5833 40/40 · v5832 34/34 · v5830 31/31 · v5829 9/9
