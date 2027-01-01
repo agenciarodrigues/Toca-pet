@@ -18,6 +18,7 @@ const CATS = {
   espera: 'Pata & Lar: lista de espera',
   parceria: 'Pata & Lar: pedido de parceria (pet shop)',
   loja: 'Pata & Lar: pedido na lojinha',
+  seguranca: 'Segurança (senha errada, aparelho novo, cadastro falso)',   // (v5.8.32)
 };
 const nome1 = (t) => String(t || '').trim().split(/\s+/)[0].slice(0, 30);
 const corta = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };

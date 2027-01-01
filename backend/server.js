@@ -448,7 +448,10 @@ const TENTATIVAS = new Map();
 function travaLogin(chave) {
   const t = TENTATIVAS.get(chave) || { n: 0, ate: 0 };
   if (t.ate > Date.now()) throw erro(429, 'Muitas tentativas. Espere alguns minutos e tente de novo.');
-  return { falhou() { t.n++; if (t.n >= 6) { t.ate = Date.now() + 10 * 60000; t.n = 0; } TENTATIVAS.set(chave, t); }, ok() { TENTATIVAS.delete(chave); } };
+  // (v5.8.32) 5 erros em 30 min → trava 30 min; na 3ª e na 5ª avisa o Administrador (seguranca-pet.js)
+  return { falhou() { const agora = Date.now(); if (!t.ini || agora - t.ini > 30 * 60000) { t.ini = agora; t.n = 0; } t.n++; const n = t.n;
+      if (t.n >= 5) { t.ate = agora + 30 * 60000; t.n = 0; t.ini = 0; } TENTATIVAS.set(chave, t); if (TENTATIVAS.size > 50000) TENTATIVAS.clear();
+      try { if (typeof ctx !== 'undefined' && ctx.aoErrarSenha) ctx.aoErrarSenha(chave, n); } catch (e) { /* segue */ } }, ok() { TENTATIVAS.delete(chave); } };
 }
 
 // ---------------------------------------------------------------- arquivos (fotos, documentos, comprovantes)
@@ -618,6 +621,7 @@ const ctx = { tutuId, avisar, janelasHoje, app, db, h, erro, so, txt, ipDe, cifr
   assinar, autenticar, somenteDono, somenteAdminMapa, semLocalEquipe, travaLogin, esquecerSessao, guardarArquivo, buscarCep, localizarCliente, bairroAtendido, recarregarBairros, geocodificar, cobrancaPix,
   criarCiclo, Precos, Pix, Bairros, bcrypt, VERSAO, Distribuicao, Escala };
 app.get('/api/health', (req, res) => res.json({ ok: true, servico: 'Pet sitter API', versao: VERSAO }));
+ctx.Seg = require('./seguranca-pet')(ctx);   // (v5.8.32) 🛡️ cadastro falso, senha forte, trava de senha errada, aparelho novo
 require('./rotas-v2')(ctx);   // primeiro: os ganchos (patinhas, lojinha) ficam disponíveis para as outras rotas
 require('./rotas-publico')(ctx);
 require('./rotas-cliente')(ctx);

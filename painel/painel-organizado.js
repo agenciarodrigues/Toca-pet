@@ -70,8 +70,25 @@
     bi.oninput = () => { buscaF = bi.value.trim(); clearTimeout(tm); tm = setTimeout(() => { const pos = bi.selectionStart; desenharClientes(corpo); const n = corpo.querySelector('#fc-busca'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* ok */ } } }, 250); };
   }
 
+  // (v5.8.32) 📈 previsão do mês: já entrou + ainda vai entrar (+ atrasados se cobrar), trabalho marcado e quanto cada um gerou
+  function previsaoHtml(v) {
+    const pct = v.previsao_cobrando_atrasados ? Math.round((v.recebido / v.previsao_cobrando_atrasados) * 100) : 0;
+    const pctVai = v.previsao_cobrando_atrasados ? Math.round((v.vai_entrar / v.previsao_cobrando_atrasados) * 100) : 0;
+    const comp = v.mes_passado_ate_hoje ? Math.round(((v.recebido - v.mes_passado_ate_hoje) / v.mes_passado_ate_hoje) * 100) : null;
+    const pessoas = v.pessoas.filter((p) => p.feitas || p.marcadas);
+    return `<div class="cartao pv-box" style="margin-top:12px"><h3 style="margin:0 0 4px">📈 Previsão do mês</h3>
+      <p class="sub" style="margin:0 0 10px">${v.dias_faltam ? `Faltam ${v.dias_faltam} dia${v.dias_faltam === 1 ? '' : 's'} para o fim do mês.` : 'Hoje é o último dia do mês.'}${comp != null ? ` Até hoje você recebeu <b class="${comp >= 0 ? 'pv-sobe' : 'pv-desce'}">${comp >= 0 ? '▲' : '▼'} ${Math.abs(comp)}%</b> ${comp >= 0 ? 'a mais' : 'a menos'} que no mesmo dia do mês passado.` : ''}</p>
+      <div class="pv-grande"><b>${P.brl0(v.previsao)}</b><span>devem entrar neste mês</span>${v.atrasado ? `<small>${P.brl0(v.previsao_cobrando_atrasados)} se os atrasados pagarem</small>` : ''}</div>
+      <div class="pv-barra" role="img" aria-label="${pct}% já recebido"><i class="pv-rec" style="width:${pct}%"></i><i class="pv-vai" style="width:${pctVai}%"></i></div>
+      <div class="pv-leg"><span><i class="pv-rec"></i>Já entrou <b>${P.brl0(v.recebido)}</b></span><span><i class="pv-vai"></i>Ainda vai entrar <b>${P.brl0(v.vai_entrar)}</b>${v.n_vai_entrar ? ` <small>(${v.n_vai_entrar} cobrança${v.n_vai_entrar === 1 ? '' : 's'})</small>` : ''}</span>${v.atrasado ? `<span><i class="pv-atr"></i>Atrasado <b>${P.brl0(v.atrasado)}</b> <small>(${v.n_atrasados} cliente${v.n_atrasados === 1 ? '' : 's'})</small></span>` : ''}</div>
+      ${v.marcado.visitas ? `<p class="sub" style="margin:8px 0 0">🗓️ Ainda tem <b>${v.marcado.visitas} visita${v.marcado.visitas === 1 ? '' : 's'}</b> marcada${v.marcado.visitas === 1 ? '' : 's'} até o fim do mês (${P.brl0(v.marcado.valor)} em trabalho).</p>` : ''}
+      ${pessoas.length ? `<h4 style="margin:12px 0 6px">Quanto cada um gerou no mês</h4><div class="pv-pessoas">${pessoas.map((p) => `<div class="pv-p" style="--cor:${esc(p.cor || '#F28C38')}">${P.ava(p.nome, p.foto, 'peq')}<span><b>${esc(p.nome)}${p.freelancer ? ' <small>(freelancer)</small>' : ''}</b><small>${p.feitas} visita${p.feitas === 1 ? '' : 's'} feita${p.feitas === 1 ? '' : 's'}${p.marcadas ? ` · ${p.marcadas} marcada${p.marcadas === 1 ? '' : 's'}` : ''}</small></span><em>${P.brl0(p.gerado)}${p.a_gerar ? `<small>+ ${P.brl0(p.a_gerar)} marcado</small>` : ''}</em></div>`).join('')}</div>
+        <small class="sub">Conta pelo valor da visita de cada pedido (visita feita em dupla conta metade para cada um).</small>` : ''}
+      ${v.atrasados.length ? `<h4 style="margin:12px 0 6px">Para cobrar agora</h4><div class="fc-lista">${v.atrasados.map((c) => `<button type="button" class="fc-card sit-vermelho" data-fc="${c.id}"><span class="fc-ava">${P.ava(c.nome, c.foto)}<i class="fc-bol"></i></span><span class="fc-txt"><b>${esc(c.nome)}</b><small><b>${P.brl(c.atrasado)}</b> atrasado</small></span></button>`).join('')}</div>` : ''}
+    </div>`;
+  }
   async function painelGeral(corpo) {
-    const [d, eq] = await Promise.all([P.api('GET', '/admin/financeiro/painel'), P.api('GET', '/admin/equipe/mes').catch(() => null)]);
+    const [d, eq, pv] = await Promise.all([P.api('GET', '/admin/financeiro/painel'), P.api('GET', '/admin/equipe/mes').catch(() => null), P.api('GET', '/admin/financeiro/previsao').catch(() => null)]);
     const max = Math.max(1, ...d.meses.map((m) => Math.max(m.recebido, m.a_receber)));
     const W = 340, H = 170, base = 140, bw = 18, passo = W / d.meses.length;
     const barras = d.meses.map((m, i) => { const x = i * passo + passo / 2; const h1 = (m.recebido / max) * 110, h2 = (m.a_receber / max) * 110; const [a, mm] = m.mes.split('-');
@@ -85,6 +102,7 @@
         ${kpi('rosa', P.brl0(d.atrasado), 'Atrasado (vencido)', d.atrasado ? '<a href="#" data-ir-aba="clientes" data-filtro="devendo">ver quem deve ›</a>' : 'ninguém atrasado 🎉')}
         ${kpi('', P.brl0(d.recebido_ano), 'Faturado no ano', d.ticket_medio ? 'ticket médio ' + P.brl0(d.ticket_medio) : '')}
         ${d.conferir ? kpi('azul', P.brl0(d.conferir), 'Comprovantes para conferir', '<a href="#" data-ir-aba="clientes" data-filtro="conferir">conferir ›</a>') : ''}</div>
+      ${pv ? previsaoHtml(pv) : ''}
       <div class="cartao" style="margin-top:12px"><h3 style="margin:0 0 6px">Últimos 6 meses</h3>
         <div class="fin-leg"><span><i style="background:#3FA266"></i>Recebido</span><span><i style="background:#E8A33D"></i>A receber</span></div>
         <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Recebido e a receber por mês" style="width:100%;max-width:560px;height:auto;display:block;margin:0 auto;color:var(--tinta)"><line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="currentColor" opacity=".15"></line>${barras}</svg>
@@ -159,7 +177,7 @@
 
   // ================================================================== 🔄 servidor ainda atualizando?
   //  O painel (Cloudflare) atualiza em 1 minuto; o servidor (Render) leva 3 a 5. Enquanto isso, um aviso claro em vez de "Endereço não encontrado".
-  const BUILD = '5.8.31';
+  const BUILD = '5.8.32';
   async function conferirServidor(tent) {
     try { const base = P.api_base ? P.api_base() : ''; const r = await fetch(base.replace(/\/$/, '') + '/versao-sistema', { cache: 'no-store' }); const j = r.ok ? await r.json() : null;
       const ok = j && String(j.build || '') >= BUILD; let b = document.getElementById('aviso-servidor');
@@ -325,5 +343,32 @@
         try { K = await P.api('POST', '/admin/central-adm', { desligar: a === 'desligar' }); desenhar(); P.toast(K.ligado ? '📲 Ligado: copie o código e cole no Central TuTu' : 'Desligado'); } catch (e) { P.toast(e.message); } });
     };
     novo.central = true; novo.titulo = orig.titulo; P.telas.config = novo;
+  })();
+  // (v5.8.32) 🛡️ Administrador › Configurações: SEGURANÇA (acessos, aparelho novo, senhas erradas, cadastros falsos barrados, clientes suspeitos)
+  (function () {
+    const orig = P.telas.config; if (!orig || orig.seguranca) return;
+    const quando = (d) => { try { return new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+    const novo = async function (el, partes) {
+      await orig.call(this, el, partes); if (!el.isConnected || !(P.modoPainel && P.modoPainel() === 'admin')) return;
+      if (el.querySelector('#cseg')) return;
+      const box = document.createElement('div'); box.className = 'cartao grade mag'; box.id = 'cseg'; box.innerHTML = '<h2 style="margin:0">🛡️ Segurança</h2><p class="sub" style="margin:0">Carregando…</p>'; el.appendChild(box);
+      const desenhar = async () => {
+        let d; try { d = await P.api('GET', '/admin/seguranca'); } catch (e) { box.innerHTML = `<h2 style="margin:0">🛡️ Segurança</h2><p class="msg erro">${esc(e.message)}</p>`; return; }
+        if (!box.isConnected) return;
+        box.innerHTML = `<h2 style="margin:0">🛡️ Segurança</h2>
+          <p class="sub" style="margin:0">Cadastro com dados falsos não entra. Senha errada 5 vezes em 30 min trava a conta por 30 min (você é avisado na 3ª e na 5ª). Entrou de um aparelho novo → você recebe o aviso e o cliente também. Senha nova precisa ter 8+ letras e números, sem sequência, nome ou telefone.</p>
+          ${d.suspeitos.length ? `<details ${d.suspeitos.length <= 5 ? 'open' : ''}><summary><b>🚩 Clientes com dados suspeitos (${d.suspeitos.length})</b> <small class="sub">confira e decida</small></summary>${d.suspeitos.map((x) => `<div class="seg-l"><span><b>${esc(x.nome)}</b><small>${esc(x.motivos.join(' · '))} · desde ${quando(x.criado_em)}</small></span><span class="linha-bts"><button type="button" class="bt peq claro" data-seg="confiavel" data-id="${x.id}">✅ É de verdade</button><button type="button" class="bt peq perigo" data-seg="bloquear" data-id="${x.id}">🚫 Bloquear</button></span></div>`).join('')}</details>` : '<p class="sub" style="margin:0">🚩 Nenhum cliente com dados suspeitos. 👍</p>'}
+          <details><summary><b>📱 Últimos acessos (${d.acessos.length})</b></summary>${d.acessos.length ? d.acessos.map((a) => `<div class="seg-l"><span><b>${esc(a.nome || '#' + a.conta_id)}</b> <small>${a.tipo === 'cliente' ? 'cliente' : 'painel'}${a.novo ? ' · <b class="seg-novo">aparelho novo</b>' : ''}</small><small>${esc(a.aparelho || '')} · ${quando(a.criado_em)}${a.ip ? ` · <a href="https://ipinfo.io/${encodeURIComponent(a.ip)}" target="_blank" rel="noopener">${esc(a.ip)}</a>` : ''}</small></span>${a.tipo === 'cliente' ? `<button type="button" class="bt peq claro" data-seg="derrubar" data-id="${a.conta_id}" title="Tira essa conta de todos os aparelhos">🔒 Derrubar</button>` : ''}</div>`).join('') : '<p class="sub">Ainda sem acessos registrados.</p>'}</details>
+          <details><summary><b>🔑 Senhas erradas (${d.erradas.length})</b></summary>${d.erradas.length ? d.erradas.map((a) => `<div class="seg-l"><span><b>${esc(a.acao)}</b><small>${esc(a.detalhe || '')} · ${quando(a.criado_em)}</small></span></div>`).join('') : '<p class="sub">Nenhuma. 👍</p>'}</details>
+          <details><summary><b>⛔ Cadastros falsos barrados (${d.barrados.length})</b></summary>${d.barrados.length ? d.barrados.map((a) => `<div class="seg-l"><span><b>${esc(a.nome || '—')}</b><small>${esc(a.motivos || '')} · ${quando(a.criado_em)}</small><small>${esc(a.aparelho || '')}${a.ip ? ` · <a href="https://ipinfo.io/${encodeURIComponent(a.ip)}" target="_blank" rel="noopener">${esc(a.ip)}</a>` : ''}</small></span></div>`).join('') : '<p class="sub">Nenhum. 👍</p>'}</details>
+          <small class="sub">Os avisos de segurança chegam no sininho e no celular (se os avisos do Administrador estiverem ligados).</small>`;
+      };
+      desenhar();
+      box.addEventListener('click', async (ev) => { const b = ev.target.closest('[data-seg]'); if (!b) return; const a = b.dataset.seg;
+        const txt = { confiavel: 'Marcar como cliente de verdade? Ele sai da lista de suspeitos.', bloquear: 'Bloquear este cliente? Ele sai de todos os aparelhos e não entra mais (dá para liberar em Clientes).', derrubar: 'Tirar esta conta de todos os aparelhos? A pessoa entra de novo com a senha.' }[a];
+        if (!(await P.confirmar(txt, a === 'confiavel' ? 'Confirmar' : a === 'bloquear' ? 'Bloquear' : 'Derrubar', a !== 'confiavel'))) return;
+        try { await P.api('POST', `/admin/seguranca/cliente/${b.dataset.id}/${a}`); P.toast(a === 'confiavel' ? '✅ Marcado' : a === 'bloquear' ? '🚫 Bloqueado' : '🔒 Sessões derrubadas'); desenhar(); } catch (e) { P.toast(e.message); } });
+    };
+    novo.seguranca = true; novo.central = orig.central; novo.titulo = orig.titulo; P.telas.config = novo;
   })();
 })();

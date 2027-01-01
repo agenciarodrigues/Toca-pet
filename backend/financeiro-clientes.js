@@ -11,7 +11,7 @@ module.exports = (c) => {
   const n = (x) => Math.round(Number(x || 0) * 100) / 100;
 
   // versão do servidor: o painel avisa quando o Render ainda não terminou de atualizar
-  app.get('/api/versao-sistema', (req, res) => res.json({ build: '5.8.31' }));
+  app.get('/api/versao-sistema', (req, res) => res.json({ build: '5.8.32' }));
 
   // situação da conta de cada cliente (uma consulta só)
   const SQL_CLI = `SELECT c.id, c.nome, c.foto, c.telefone, c.bairro,
@@ -76,6 +76,43 @@ module.exports = (c) => {
     res.json({ mes, recebido_mes: n(t.rec_mes), recebido_ano: n(t.rec_ano), a_receber: n(t.a_receber), atrasado: n(t.atrasado), vence_mes: n(t.vence_mes), conferir: n(t.conferir), pagos_mes: Number(t.n_pagos_mes) || 0,
       pagantes_mes: Number(cli.pagantes_mes) || 0, ticket_medio: Number(t.n_pagos_mes) ? n(t.rec_mes / t.n_pagos_mes) : 0,
       meses: meses.map((m) => ({ mes: m.mes, recebido: n(m.recebido), a_receber: n(m.a_receber) })), devedores, formas: formas.map((f) => ({ forma: f.forma, total: n(f.total) })) });
+  }));
+
+  // (v5.8.32) 📈 PREVISÃO DO MÊS (só o Administrador): o que já entrou, o que ainda vai entrar até o fim do mês,
+  //  o que está atrasado (pode entrar se cobrar), o trabalho ainda marcado e quanto cada pessoa gerou (pelo valor da visita do pedido)
+  app.get('/api/admin/financeiro/previsao', auth, h(async (req, res) => {
+    soAdm(req); const hj = hojeSP(); const mes = hj.slice(0, 7);
+    const fim = (() => { const d = new Date(mes + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d.toISOString().slice(0, 10); })();
+    const ant = (() => { const d = new Date(mes + '-15T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); })();
+    const diaHoje = Number(hj.slice(8, 10));
+    const t = await db.get(`SELECT
+        COALESCE(SUM(valor) FILTER (WHERE status='pago' AND to_char(pago_em - interval '3 hours','YYYY-MM')=?), 0) AS recebido,
+        COALESCE(SUM(valor) FILTER (WHERE status IN ('pendente','em_analise') AND COALESCE(vencimento, criado_em::date) BETWEEN ?::date AND ?::date), 0) AS vai_entrar,
+        COUNT(*) FILTER (WHERE status IN ('pendente','em_analise') AND COALESCE(vencimento, criado_em::date) BETWEEN ?::date AND ?::date) AS n_vai_entrar,
+        COALESCE(SUM(valor) FILTER (WHERE status='pendente' AND vencimento < ?::date), 0) AS atrasado,
+        COUNT(DISTINCT cliente_id) FILTER (WHERE status='pendente' AND vencimento < ?::date) AS n_atrasados,
+        COALESCE(SUM(valor) FILTER (WHERE status='em_analise'), 0) AS conferir,
+        COALESCE(SUM(valor) FILTER (WHERE status='pago' AND to_char(pago_em - interval '3 hours','YYYY-MM')=?), 0) AS mes_passado,
+        COALESCE(SUM(valor) FILTER (WHERE status='pago' AND to_char(pago_em - interval '3 hours','YYYY-MM')=? AND EXTRACT(DAY FROM pago_em - interval '3 hours') <= ?), 0) AS mes_passado_ate_hoje
+      FROM pagamentos`, [mes, hj, fim, hj, fim, hj, hj, ant, ant, diaHoje]);
+    const marcado = await db.get(`SELECT COUNT(*)::int AS visitas, COALESCE(SUM(k.valor_visita), 0) AS valor FROM visitas v LEFT JOIN contratos k ON k.id=v.contrato_id
+      WHERE v.data BETWEEN ?::date AND ?::date AND v.status IN ('agendada','em_andamento')`, [hj, fim]);
+    const pessoas = await db.all(`SELECT e.id, e.nome, e.foto, e.cor, e.papel,
+        COUNT(v.id) FILTER (WHERE v.status='feita')::int AS feitas,
+        COALESCE(SUM(k.valor_visita / CASE WHEN v.cuidador2_id IS NOT NULL THEN 2 ELSE 1 END) FILTER (WHERE v.status='feita'), 0) AS gerado,
+        COUNT(v.id) FILTER (WHERE v.status IN ('agendada','em_andamento') AND v.data >= ?::date)::int AS marcadas,
+        COALESCE(SUM(k.valor_visita / CASE WHEN v.cuidador2_id IS NOT NULL THEN 2 ELSE 1 END) FILTER (WHERE v.status IN ('agendada','em_andamento') AND v.data >= ?::date), 0) AS a_gerar
+      FROM equipe e JOIN visitas v ON e.id IN (v.cuidador_id, v.cuidador2_id) LEFT JOIN contratos k ON k.id=v.contrato_id
+      WHERE to_char(v.data,'YYYY-MM')=? GROUP BY e.id ORDER BY gerado DESC`, [hj, hj, mes]);
+    const atrasados = (await db.all(SQL_CLI + " GROUP BY c.id HAVING SUM(p.valor) FILTER (WHERE p.status='pendente' AND p.vencimento < ?::date) > 0 ORDER BY SUM(p.valor) FILTER (WHERE p.status='pendente' AND p.vencimento < ?::date) DESC LIMIT 8", [hj, hj, hj])).map(limpo);
+    const recebido = n(t.recebido), vai = n(t.vai_entrar), atr = n(t.atrasado);
+    res.json({ mes, hoje: hj, fim, dias_faltam: Number(fim.slice(8, 10)) - diaHoje,
+      recebido, vai_entrar: vai, n_vai_entrar: Number(t.n_vai_entrar) || 0, atrasado: atr, n_atrasados: Number(t.n_atrasados) || 0, conferir: n(t.conferir),
+      previsao: n(recebido + vai), previsao_cobrando_atrasados: n(recebido + vai + atr),
+      mes_passado: n(t.mes_passado), mes_passado_ate_hoje: n(t.mes_passado_ate_hoje),
+      marcado: { visitas: marcado.visitas, valor: n(marcado.valor) },
+      pessoas: pessoas.map((p) => ({ id: p.id, nome: String(p.nome || '').split(' ')[0], foto: p.foto, cor: p.cor, freelancer: p.papel === 'freelancer', feitas: p.feitas, gerado: n(p.gerado), marcadas: p.marcadas, a_gerar: n(p.a_gerar) })),
+      atrasados });
   }));
 
   // 👥 equipe no mês: quantas escalas cada um fez (sem valores). O perfil vê só o dele.

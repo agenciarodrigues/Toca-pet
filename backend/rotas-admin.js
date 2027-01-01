@@ -95,6 +95,7 @@ module.exports = function (c) {
     const b = req.body || {}; const u = await db.get('SELECT senha_hash FROM equipe WHERE id=?', [req.usuario.id]);
     if (!(await bcrypt.compare(String(b.atual || ''), u.senha_hash))) throw erro(400, 'A senha atual não confere.');
     if (String(b.nova || '').length < 8) throw erro(400, 'A senha nova do painel precisa ter pelo menos 8 letras ou números.');
+    if (c.Seg) { const eu = await db.get('SELECT nome, email, telefone FROM equipe WHERE id=?', [req.usuario.id]); const ss = c.Seg.senhaSegura(String(b.nova), eu || {}); if (!ss.ok) throw erro(400, ss.erro); }   // (v5.8.32)
     const r = await db.get('UPDATE equipe SET senha_hash=?, senha_prov=NULL, sessao=sessao+1 WHERE id=? RETURNING sessao, nome', [await bcrypt.hash(String(b.nova), 10), req.usuario.id]);
     esquecerSessao('equipe', req.usuario.id); await auditar(req, 'Trocou a própria senha do painel', null);
     res.json({ ok: true, token: assinar({ t: 'equipe', id: req.usuario.id, s: r.sessao, nome: r.nome }) });

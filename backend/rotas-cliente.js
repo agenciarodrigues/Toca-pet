@@ -43,6 +43,10 @@ module.exports = function (c) {
     if (!email && !tel) throw erro(400, 'Escreva um WhatsApp (com DDD) ou um e-mail.');
     const senha = String(b.senha || ''); if (senha.length < 6) throw erro(400, 'A senha precisa ter pelo menos 6 letras ou números.');
     if (!b.aceite) throw erro(400, 'Para criar a conta, aceite os termos.');
+    if (c.Seg) {   // (v5.8.32) 🛡️ cadastro falso não entra + senha forte
+      const falso = await c.Seg.conferirCadastro(req, { nome, email, telefone: tel }); if (falso) throw erro(400, falso);
+      const ss = c.Seg.senhaSegura(senha, { nome, email, telefone: tel }); if (!ss.ok) throw erro(400, ss.erro);
+    }
     if (email && await db.get('SELECT id FROM clientes WHERE lower(email)=?', [email])) throw erro(409, 'Este e-mail já tem conta. Toque em Entrar.');
     if (tel && await db.get('SELECT id FROM clientes WHERE telefone=?', [tel])) throw erro(409, 'Este WhatsApp já tem conta. Toque em Entrar.');
     let indicadoPor = null; const codInd = String(b.indicacao || '').trim().toUpperCase();
@@ -51,6 +55,7 @@ module.exports = function (c) {
       [nome, email, tel, await bcrypt.hash(senha, 10), indicadoPor]);
     if (b.origem && c.Captacao) { const o = await c.Captacao.origemValida(b.origem).catch(() => null); if (o) await db.run('UPDATE clientes SET origem=? WHERE id=?', [o, r.id]); }   // (v5.2) veio de qual QR (condomínio, pet shop, flyer)
     await auditar({ usuario: { t: 'cliente', id: r.id, nome }, ip: req.ip }, 'Criou a conta no site', email || tel);
+    if (c.Seg) { c.Seg.contouCadastro(req); c.Seg.registrarAcesso('cliente', r.id, req, nome).catch(() => {}); }
     res.json({ token: assinar({ t: 'cliente', id: r.id, s: r.sessao, nome }), perfil: comWifi(await db.get(`SELECT ${PERFIL} FROM clientes WHERE id=?`, [r.id])) });
   }));
 
@@ -90,7 +95,7 @@ module.exports = function (c) {
     if ('nome' in b) { o.nome = txt(b.nome, 80); if (!o.nome || o.nome.length < 3) throw erro(400, 'Escreva o seu nome completo.'); }
     if ('email' in b) { const e = String(b.email || '').trim().toLowerCase(); if (e && !emailOk(e)) throw erro(400, 'E-mail inválido.'); if (e && await db.get('SELECT id FROM clientes WHERE lower(email)=? AND id<>?', [e, id])) throw erro(409, 'Este e-mail já está em outra conta.'); o.email = e || null; }
     if ('telefone' in b) { const t = b.telefone ? telefoneBR(b.telefone) : null; if (b.telefone && !t) throw erro(400, 'WhatsApp inválido: use DDD + número.'); if (t && await db.get('SELECT id FROM clientes WHERE telefone=? AND id<>?', [t, id])) throw erro(409, 'Este WhatsApp já está em outra conta.'); o.telefone = t; }
-    if ('cpf' in b) { const d = so(b.cpf); if (d && !validarCPF(d)) throw erro(400, 'CPF inválido. Confira os números.'); o.cpf = d || null; }
+    if ('cpf' in b) { const d = so(b.cpf); if (d && !validarCPF(d)) throw erro(400, 'CPF inválido. Confira os números.'); if (d && c.Seg && c.Seg.dadosFalsos({ cpf: d }).length) throw erro(400, 'Esse CPF não é válido. Escreva o seu CPF de verdade.'); o.cpf = d || null; }
     if ('rg' in b) o.rg = txt(b.rg, 20);
     for (const k of ['rua', 'numero', 'complemento', 'bairro', 'cidade']) if (k in b) o[k] = txt(b[k], 120);
     if ('uf' in b) o.uf = txt(b.uf, 2) && String(b.uf).toUpperCase().slice(0, 2);
@@ -118,6 +123,7 @@ module.exports = function (c) {
     const b = req.body || {}; const cli = await db.get('SELECT senha_hash, sessao FROM clientes WHERE id=?', [req.usuario.id]);
     if (!(await bcrypt.compare(String(b.atual || ''), cli.senha_hash))) throw erro(400, 'A senha atual não confere.');
     if (String(b.nova || '').length < 6) throw erro(400, 'A senha nova precisa ter pelo menos 6 letras ou números.');
+    if (c.Seg) { const eu = await db.get('SELECT nome, email, telefone, cpf FROM clientes WHERE id=?', [req.usuario.id]); const ss = c.Seg.senhaSegura(String(b.nova), eu || {}); if (!ss.ok) throw erro(400, ss.erro); }   // (v5.8.32)
     const r = await db.get('UPDATE clientes SET senha_hash=?, senha_prov=NULL, sessao=sessao+1 WHERE id=? RETURNING sessao, nome', [await bcrypt.hash(String(b.nova), 10), req.usuario.id]);
     esquecerSessao('cliente', req.usuario.id);
     res.json({ ok: true, token: assinar({ t: 'cliente', id: req.usuario.id, s: r.sessao, nome: r.nome }) });

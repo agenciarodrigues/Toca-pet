@@ -125,3 +125,15 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 - [x] Feed de avisos do Central TuTu: o mesmo aviso que chega no celular da pessoa (escala nova, mudança…) fica guardado 7 dias para o Central TuTu tocar/falar
 - [x] Administrador › Configurações: "📲 Central TuTu (Administrador)": operação de hoje, pedidos do site, 💰 financeiro (hoje, mês, a receber, atrasados, comprovantes) e 📺 painel Flow (vencem hoje/7 dias, vencidos, "paguei" para confirmar, testes, renovações do mês) + avisos do Administrador. Perfis não veem dinheiro
 - [x] Testes: v5831 29/29 · v5830 31/31 · v5830b 16/16 · v5830c 14/14 · v5829 9/9 · v5829c 11/11 · v5828 17/17 · v5824_api 16/16
+
+## v5.8.32 — 🛡️ segurança igual à do Grupo Rodrigues · 📈 previsão do mês
+- [x] Cadastro falso não entra no site: nome de teste ("Teste", "Fulano"), WhatsApp inventado (98765-4321, 91234-5678, 99999-9999), e-mail descartável, mais de 3 contas da mesma rede em 24 h; a pessoa recebe mensagem neutra e o Administrador é avisado
+- [x] CPF de exemplo da internet / em sequência é recusado no perfil do cliente
+- [x] Senha nova forte (cliente e painel): 8+ com letras e números, sem sequência (1234/abcd), repetição, nome, e-mail, telefone, CPF ou senha comum. Senhas antigas continuam valendo
+- [x] Senha errada: 5 erros em 30 min trava por 30 min (cliente, painel e PIN). Aviso para o Administrador na 3ª e na 5ª; o cliente também é avisado na 5ª
+- [x] Aparelho novo: entrou de um aparelho que a conta nunca usou → aviso no sininho/celular do Administrador e aviso para o cliente ("não foi você? troque a senha")
+- [x] Administrador › Configurações › 🛡️ Segurança: clientes suspeitos (✅ é de verdade / 🚫 bloquear), últimos acessos (aparelho, IP, 🔒 derrubar sessões), senhas erradas e cadastros barrados
+- [x] Avisos do Administrador: categoria nova "Segurança" (pode desligar em Avisos)
+- [x] 💰 Financeiro › Painel: "📈 Previsão do mês": o que já entrou, o que ainda vai entrar até o fim do mês, atrasados (quanto entra se pagarem), visitas ainda marcadas, quanto cada pessoa gerou (TuTu, CARINA, freelancer) e "para cobrar agora". Só o Administrador vê
+- [x] Site: dica nova de senha no cadastro e na troca de senha
+- [x] Testes: v5832 34/34 · v5831 29/29 · v5830 31/31 · v5830b 16/16 · v5830c 14/14
