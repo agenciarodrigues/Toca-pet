@@ -24,15 +24,20 @@
   const TIPO_DE_APP = [[/l[oó]tus/i, 'LÓTUS'], [/bolt/i, 'BOLT'], [/hd ?player/i, 'HD PLAYER tvs'], [/zuxo/i, 'ZUXO'], [/flex/i, 'FLEX PLAYER'], [/brasil/i, 'BRASIL IPTV'], [/uni/i, 'UNI - FLOW'], [/p2p/i, 'P2P AMERICANO']];
   const tipoDe = (k) => k.tipo_painel || (TIPO_DE_APP.find(([re]) => (k.apps || []).some((a) => re.test(a))) || [0, 'IPTV'])[1];
   const dataBR2 = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
+  // (v5.8.40) nomes para diferenciar: IPTV = "IPTV Flow" (apps FLOW) · UNI - FLOW = "Uni-Flow" (o app Uni Flow só funciona com acesso Uni-Flow)
+  const NOME_TIPO = { 'IPTV': 'IPTV Flow', 'UNI - FLOW': 'Uni-Flow', 'LÓTUS': 'Lótus', 'HD PLAYER tvs': 'HD Player', 'FLEX PLAYER': 'Flex Player', 'BOLT': 'Bolt', 'ZUXO': 'Zuxo', 'BRASIL IPTV': 'Brasil IPTV', 'P2P AMERICANO': 'P2P Americano' };
+  const nomeTipo = (t) => NOME_TIPO[t] || t;
+  const opcoesTipo = (lista, sel) => lista.map((t) => `<option value="${esc(t)}" ${t === sel ? 'selected' : ''}>${esc(nomeTipo(t))}${nomeTipo(t) !== t ? ' (' + esc(t) + ')' : ''}</option>`).join('');
+  const soDownloader = (t) => { const l = String(t).split('\n').filter((x) => !/ntdown|ntdev\.in/i.test(x)); return l.filter((x, i) => !(/^\W*\s*Link direto:\s*$/i.test(x.trim()) && !String(l[i + 1] || '').trim())).join('\n').replace(/\n{3,}/g, '\n\n'); };
   function textoLista(k, cfg, tipo) {
-    const t = (cfg.modelos || {})[tipo] || (cfg.modelos || {}).IPTV || '';
+    const t = soDownloader((cfg.modelos || {})[tipo] || (cfg.modelos || {}).IPTV || '');
     const v = { usuario: k.usuario || '', senha: k.senha_iptv || '', validade: dataBR2(k.vencimento), criado: dataBR2(k.criado_painel || k.criado_em), conexoes: String(k.conexoes || 1), codigo: k.codigo || '', nome: String(k.nome || '').split(' ')[0], app: tipo, whatsapp: k.whatsapp || '', marca: cfg.marca || 'Flow Connection' };
     return t.replace(/\{(usuario|senha|validade|criado|conexoes|codigo|nome|app|whatsapp|marca)\}/g, (m, x) => v[x]);
   }
   function dadosLista(k, cfg) {
     if (!k.usuario) return P.toast('Preencha o usuário do IPTV e salve.');
     let tipo = tipoDe(k);
-    const f = P.folha('📋 Dados da lista', `<label class="campo"><span>Tipo no painel IPTV</span><select id="dl-tipo">${(cfg.tipos || []).map((t) => `<option ${t === tipo ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+    const f = P.folha('📋 Dados da lista', `<label class="campo"><span>Tipo no painel IPTV</span><select id="dl-tipo">${opcoesTipo(cfg.tipos || [], tipo)}</select></label>
       ${k.senha_iptv ? '' : '<p class="msg erro">⚠️ A senha do IPTV está vazia. Escreva a senha no campo "Senha do IPTV", salve e abra de novo.</p>'}
       <textarea id="dl-txt" class="fl-lista-txt" rows="18" spellcheck="false"></textarea>
       <div class="linha-bts"><button class="bt claro" type="button" data-fechar>Fechar</button><button class="bt" type="button" id="dl-cp">Copiar</button><a class="bt verde" id="dl-zap" target="_blank" rel="noopener">WhatsApp</a></div>
@@ -113,6 +118,26 @@
         <p class="fl-prev" data-prev></p><div class="msg"></div>
         <div class="linha-bts"><button class="bt verde" data-ok disabled>✅ 3. Confirmar renovação</button><button class="bt peq claro" data-rec>Recusar</button></div></div></article>`;
   }
+  // (v5.8.39) ✅ Renovado: mensagem da renovação + 📋 resumo da conta JÁ renovada (Dados da lista do tipo dele, igual ao painel IPTV) + 📥 como instalar
+  function renovado(r, whats) {
+    const k = r.cliente || {}; let tipo = k.tipo_painel || (r.dados_lista || {}).tipo || 'IPTV'; let cfg = null;
+    const f = P.folha('Renovado ✅', `<p class="sub">Vence em <b>${dataBR(r.vencimento)}</b> · recibo nº ${String(r.recibo).padStart(6, '0')}. A mensagem e os dados já estão no app do cliente (Meus dados de acesso).</p>
+      <h3 class="fl-rv-h">💬 Mensagem da renovação</h3><div class="fl-msgtxt">${esc(r.mensagem)}</div>
+      <div class="linha-bts"><button class="bt claro" type="button" data-cpm>Copiar</button>${whats ? `<a class="bt verde" target="_blank" rel="noopener" href="${P.zap(whats, r.mensagem)}">WhatsApp</a>` : ''}</div>
+      ${r.dados_lista ? `<h3 class="fl-rv-h">📋 Dados da conta (renovada)</h3>
+      <label class="campo"><span>Tipo no painel IPTV (o app que ele usa)</span><select id="rv-tipo">${opcoesTipo(['IPTV', 'P2P AMERICANO', 'BRASIL IPTV', 'HD PLAYER tvs', 'UNI - FLOW', 'FLEX PLAYER', 'BOLT', 'LÓTUS', 'ZUXO'], tipo)}</select></label>
+      <label class="fl-check"><input type="checkbox" id="rv-inst" checked> Mandar junto o 📥 Como instalar (do tipo dele)</label>
+      <textarea id="rv-txt" class="fl-lista-txt" rows="16" spellcheck="false"></textarea>
+      <div class="linha-bts"><button class="bt" type="button" data-cpd>Copiar dados</button>${whats ? '<a class="bt verde" id="rv-zap" target="_blank" rel="noopener">Mandar dados no WhatsApp</a>' : ''}</div>`
+      : '<p class="msg erro">Esse cliente ainda não tem usuário do IPTV no cadastro: abra o cliente, preencha e salve para sair o resumo da conta.</p>'}`);
+    f.querySelector('[data-cpm]').onclick = () => copiar(r.mensagem, 'Mensagem copiada!');
+    if (!r.dados_lista) return;
+    const tx = f.querySelector('#rv-txt'), inst = f.querySelector('#rv-inst'), z = f.querySelector('#rv-zap'); let base = r.dados_lista.texto;
+    const pinta = () => { const ins = (r.instalar_tipos || {})[tipo] || r.instalar; tx.value = base + (inst.checked && ins ? '\n\n' + ins : ''); if (z) z.href = P.zap(whats, tx.value); };
+    inst.onchange = pinta; tx.oninput = () => { if (z) z.href = P.zap(whats, tx.value); };
+    f.querySelector('#rv-tipo').onchange = async (e) => { tipo = e.target.value; try { cfg = cfg || await P.api('GET', '/admin/flow/config'); base = textoLista(k, cfg, tipo); pinta(); } catch (x) { P.toast(x.message); } };
+    f.querySelector('[data-cpd]').onclick = () => copiar(tx.value, 'Dados copiados! ✅'); pinta();
+  }
   function ligarPedido(c, p, pm, el) {
     const im = c.querySelector('[data-meses]'), iv = c.querySelector('[data-valor]'), prev = c.querySelector('[data-prev]'); let mexeuValor = false;
     const base = p.venc_atual && p.venc_atual > new Date().toISOString().slice(0, 10) ? p.venc_atual : new Date().toISOString().slice(0, 10);
@@ -126,9 +151,7 @@
     const cod = c.querySelector('[data-cod]'); if (cod) cod.onclick = () => verCodigo(cod.dataset.cod);
     ok.onclick = async (ev) => { const b = ev.currentTarget; b.disabled = true;
       try { const r = await P.api('POST', `/admin/flow/pedidos/${p.id}/confirmar`, { meses: Number(im.value), valor: iv.value, obs: c.querySelector('[data-obs]').value }); P.contadores();
-        const f = P.folha('Renovado ✅', `<p class="sub">Vence em <b>${dataBR(r.vencimento)}</b> · recibo nº ${String(r.recibo).padStart(6, '0')}. A mensagem já está no app do cliente. Se quiser, mande também no WhatsApp:</p>
-          <div class="fl-msgtxt">${esc(r.mensagem)}</div><div class="linha-bts"><button class="bt claro" data-cp>Copiar</button>${p.whatsapp ? `<a class="bt verde" target="_blank" rel="noopener" href="${P.zap(p.whatsapp, r.mensagem)}">Mandar no WhatsApp</a>` : ''}</div>`);
-        f.querySelector('[data-cp]').onclick = () => copiar(r.mensagem, 'Mensagem copiada!'); telaPedidos(el);
+        renovado(r, p.whatsapp); telaPedidos(el);
       } catch (e) { msg(c.querySelector('.msg'), e.message); b.disabled = false; } };
     c.querySelector('[data-rec]').onclick = async () => { const mot = prompt('Motivo (vai para o cliente):', 'Não encontramos o pagamento. Fale com a gente no WhatsApp.'); if (mot === null) return;
       try { await P.api('POST', `/admin/flow/pedidos/${p.id}/recusar`, { motivo: mot }); P.toast('Pedido recusado.'); P.contadores(); telaPedidos(el); } catch (e) { P.toast(e.message); } };
@@ -169,7 +192,7 @@
       <label class="campo"><span>*Senha do IPTV</span><div class="fl-passo"><input name="senha_iptv" required autocapitalize="off" autocomplete="off"><button type="button" data-gera="senha_iptv" title="Gerar">🎲</button></div></label>
       <label class="campo"><span>*Nome</span><input name="nome" required></label>
       <label class="campo"><span>*WhatsApp</span><input name="whatsapp" required inputmode="tel" placeholder="(11) 98888-7777"></label>
-      <label class="campo"><span>Tipo no painel IPTV (app)</span><select name="tipo_painel">${(cfg.tipos || []).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>
+      <label class="campo"><span>Tipo no painel IPTV (app)</span><select name="tipo_painel">${opcoesTipo(cfg.tipos || [], 'IPTV')}</select></label>
       <label class="campo"><span>Conexões (telas)</span><input type="number" name="conexoes" min="1" max="10" value="1"></label>
       <label class="campo"><span>Criação</span><input type="date" name="criado_painel" value="${hj}"></label>
       <label class="campo"><span>*Expiração (vencimento)</span><input type="date" name="vencimento" value="${mais30}" required></label>
@@ -205,7 +228,7 @@
     const pinta = () => { const m = Math.max(1, Number(pm.value) || 1); if (!mexeu) pv.value = (cfg.preco_mes * m).toFixed(2).replace('.', ','); pp.innerHTML = `📅 Vencimento: ${dataBR(k.vencimento)} → <b>${dataBR(soma(base, m))}</b>`; };
     pv.oninput = () => (mexeu = true); pm.oninput = pinta; pinta();
     f.querySelector('#pok').onclick = async (ev) => { ev.currentTarget.disabled = true; try { const r = await P.api('POST', `/admin/flow/clientes/${k.id}/pagamento`, { meses: Number(pm.value), valor: pv.value, forma: f.querySelector('#pf').value, obs: f.querySelector('#po').value });
-      f.querySelector('.msg').className = 'msg ok'; f.querySelector('.msg').innerHTML = `Pronto ✅ Vence em <b>${dataBR(r.vencimento)}</b>. Lembre de renovar também no painel IPTV. ${k.whatsapp ? `<a class="bt peq verde" target="_blank" rel="noopener" href="${P.zap(k.whatsapp, r.mensagem)}">Mandar no WhatsApp</a>` : ''}`; if (depois) setTimeout(depois, 600);
+      f.querySelector('.msg').className = 'msg ok'; f.querySelector('.msg').innerHTML = `Pronto ✅ Vence em <b>${dataBR(r.vencimento)}</b>. Lembre de renovar também no painel IPTV.`; if (depois) setTimeout(depois, 300); f.fechar(); setTimeout(() => renovado(r, k.whatsapp), 450);
     } catch (e) { msg(f.querySelector('.msg'), e.message); ev.currentTarget.disabled = false; } };
   }
   const ORIG = { app: ['📲', 'Pelo app'], fora: ['💵', 'Por fora'], bonus: ['🎁', 'Mês grátis'] };
@@ -232,7 +255,7 @@
         <label class="campo"><span>Usuário do IPTV</span><input name="usuario" value="${esc(k.usuario || '')}" autocapitalize="off"></label>
         <label class="campo"><span>Senha do IPTV</span><div class="fl-passo"><input name="senha_iptv" value="${esc(k.senha_iptv || '')}" autocapitalize="off"><button type="button" id="gs" title="Gerar outra">🎲</button></div></label>
         <label class="campo"><span>Vencimento (só para corrigir um erro)</span><input type="date" name="vencimento" value="${esc(k.vencimento || '')}"></label>
-        <label class="campo"><span>Tipo no painel IPTV (muda a mensagem)</span><select name="tipo_painel">${(cfg.tipos || []).map((t) => `<option ${t === tipoDe(k) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+        <label class="campo"><span>Tipo no painel IPTV (muda a mensagem)</span><select name="tipo_painel">${opcoesTipo(cfg.tipos || [], tipoDe(k))}</select></label>
         <label class="campo"><span>Conexões (telas)</span><input type="number" name="conexoes" min="1" max="10" value="${Number(k.conexoes) || 1}"></label>
         <label class="campo"><span>Criado no painel IPTV</span><input type="date" name="criado_painel" value="${esc(k.criado_painel || '')}"></label>
         <div class="campo fl-larga"><span>Apps (até 2)</span><div class="fl-chips" id="aps">${(cfg.apps || []).map((a) => `<button type="button" data-a="${esc(a)}" class="${(k.apps || []).includes(a) ? 'on' : ''}">${esc(a)}</button>`).join('')}</div></div>
@@ -413,13 +436,23 @@
       <div class="msg fl-larga"></div><button class="bt fl-larga" type="submit">Salvar</button></form>
       <section class="fl-caixa" id="fmod"><h3>📋 Dados da lista (mensagem por tipo de app)</h3>
         <p class="sub">É a mensagem que abre depois de salvar o cliente (igual ao "Dados da lista" do painel IPTV). Use {usuario} {senha} {validade} {criado} {conexoes} {codigo} {nome} {app}.</p>
-        <label class="campo"><span>Tipo</span><select id="fm-tipo">${(c.tipos || []).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>
+        <label class="campo"><span>Tipo</span><select id="fm-tipo">${opcoesTipo(c.tipos || [], 'IPTV')}</select></label>
         <textarea id="fm-txt" class="fl-lista-txt" rows="16" spellcheck="false"></textarea>
-        <div class="msg"></div><div class="linha-bts"><button class="bt" type="button" id="fm-ok">Salvar modelos</button><button class="bt claro" type="button" id="fm-pad">Voltar ao modelo padrão deste tipo</button></div></section>`;
+        <div class="msg"></div><div class="linha-bts"><button class="bt" type="button" id="fm-ok">Salvar modelos</button><button class="bt claro" type="button" id="fm-pad">Voltar ao modelo padrão deste tipo</button></div></section>
+      <section class="fl-caixa" id="finst"><h3>📥 Como instalar (vai na renovação e aparece na Central do cliente)</h3>
+        <p class="sub">📱 Android = <b>Downloader</b> (IPTV Flow: apps FLOW · Uni-Flow: só o app Uni Flow). 📺 Smart TV comum (Samsung, LG…) = <b>Lótus</b> (acesso Lótus).</p>
+        <div class="fl-conf"><label class="campo"><span>IPTV Flow: código do Downloader</span><input id="fi-dli" inputmode="numeric" value="${esc((c.instalar || {}).downloader_iptv || '')}"></label>
+          <label class="campo"><span>IPTV Flow: app desse código</span><input id="fi-appi" maxlength="40" value="${esc((c.instalar || {}).app_iptv || '')}"></label>
+          <label class="campo"><span>Uni-Flow: código do Downloader</span><input id="fi-dl" inputmode="numeric" value="${esc((c.instalar || {}).downloader || '')}"></label>
+          <label class="campo"><span>Uni-Flow: app desse código</span><input id="fi-app" maxlength="40" value="${esc((c.instalar || {}).app || '')}"></label>
+          <label class="campo"><span>Código de parceria do Lótus</span><input id="fi-lt" inputmode="numeric" value="${esc((c.instalar || {}).lotus || '')}"></label></div>
+        <div class="msg"></div><button class="bt" type="button" id="fi-ok">Salvar como instalar</button></section>`;
     { const mods = { ...(c.modelos || {}) }; const sel = el.querySelector('#fm-tipo'), tx = el.querySelector('#fm-txt'); let atual = sel.value; tx.value = mods[atual] || '';   // (v5.8.35)
       sel.onchange = () => { mods[atual] = tx.value; atual = sel.value; tx.value = mods[atual] || ''; };
       el.querySelector('#fm-pad').onclick = () => { mods[atual] = ''; tx.value = ''; P.toast('Salve para voltar ao padrão.'); };
       el.querySelector('#fm-ok').onclick = async () => { mods[atual] = tx.value; const m = el.querySelector('#fmod .msg'); try { const r = await P.api('PUT', '/admin/flow/config', { modelos: mods }); Object.assign(mods, r.modelos); tx.value = mods[atual]; msg(m, 'Modelos salvos ✅', true); } catch (e) { msg(m, e.message); } }; }
+    el.querySelector('#fi-ok').onclick = async () => { const m = el.querySelector('#finst .msg');   // (v5.8.39)
+      try { const r = await P.api('PUT', '/admin/flow/config', { instalar: { downloader_iptv: el.querySelector('#fi-dli').value, app_iptv: el.querySelector('#fi-appi').value, downloader: el.querySelector('#fi-dl').value, app: el.querySelector('#fi-app').value, lotus: el.querySelector('#fi-lt').value } }); el.querySelector('#fi-dli').value = r.instalar.downloader_iptv; el.querySelector('#fi-appi').value = r.instalar.app_iptv; el.querySelector('#fi-dl').value = r.instalar.downloader; el.querySelector('#fi-app').value = r.instalar.app; el.querySelector('#fi-lt').value = r.instalar.lotus; msg(m, 'Salvo ✅', true); } catch (e) { msg(m, e.message); } };
     const fc = el.querySelector('#fc'); const imgs = { logo: c.logo, personagem: c.personagem };
     fc.querySelectorAll('.fl-img').forEach((l) => { const inp = l.querySelector('input'); inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { P.toast('Enviando…');
       const dataUrl = await P.lerFoto(f, 1200, { png: f.type === 'image/png' });   // PNG fica PNG: o fundo transparente do ET não some

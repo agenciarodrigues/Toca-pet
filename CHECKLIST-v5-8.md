@@ -184,3 +184,16 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 ## v5.8.38 — nome "Central Flow IPTV"
 - [x] O app do cliente (site instalado e APK) passa a se chamar "Central Flow IPTV" — no ícone, no título, dentro do app (topo, boas-vindas, entrar) e nos avisos do celular. APK cliente v1.0.3 (mesmo ID e assinatura)
 - [x] Mensagem de acesso que o painel manda: "Sua Central Flow IPTV já está pronta"
+
+## v5.8.39 — renovação com o resumo da conta + como instalar
+- [x] Ao confirmar renovação (pedido do app ou pagou por fora): tela "Renovado ✅" com a mensagem + 📋 Dados da conta JÁ renovada, do tipo dele (Uni-Flow, IPTV, Lótus…), igual ao painel IPTV; dá para trocar o tipo; Copiar / Mandar no WhatsApp
+- [x] 📥 Como instalar junto (pode tirar): Android (TV Box, Fire Stick, celular) = Downloader com o código; Smart TV (Samsung, LG…) = Lótus com o código de parceria
+- [x] Central Flow IPTV: 📥 Como instalar em "Meus dados de acesso" e no Início (abas Android / Smart TV, código grande com copiar)
+- [x] Flow › Config › 📥 Como instalar: código do Downloader (padrão 5164777 · Uni Flow) e código do Lótus (654)
+
+## v5.8.40 — ✅ Renovado dentro do app + resumo certo por tipo
+- [x] Cliente: tela "✅ Renovado!" no app (faixa no Início, notificação e tela do Pix levam para ela): válido até, meses, valor, recibo e o resumo da conta com copiar em cada item (usuário, senha, links, códigos do Downloader) + Copiar tudo / Mandar para mim
+- [x] Só Downloader: tirado o ntDown de todos os modelos (também dos que já estavam salvos); Uni-Flow com link aftv.news/5164777
+- [x] Nomes claros: IPTV = "IPTV Flow" (apps FLOW) · UNI - FLOW = "Uni-Flow" (o app Uni Flow só funciona com acesso Uni-Flow) · Lótus
+- [x] Como instalar por tipo: IPTV Flow = Downloader 5674782 (FLOW User, ou qualquer app FLOW da lista) · Uni-Flow = Downloader 5164777 (Uni Flow) · Lótus = código de parceria 654; Smart TV em acesso Android = "fale com a Flow, liberamos pelo Lótus"
+- [x] Config › Como instalar: códigos do IPTV Flow, do Uni-Flow e do Lótus

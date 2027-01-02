@@ -1650,3 +1650,5 @@ i.pv-rec{background:#3FA266}i.pv-vai{background:#E8A33D}i.pv-atr{background:#D95
 /* (v5.8.37) Flow: cadastrar cliente + 📋 na lista */
 .fl-novo-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 10px}
 .fl-dl{flex:0 0 auto;margin-left:8px;border:1px solid rgba(181,123,255,.45);background:rgba(181,123,255,.14);color:inherit;border-radius:10px;font-size:18px;padding:6px 9px;cursor:pointer}
+/* (v5.8.39) ✅ Renovado: mensagem + dados da conta renovada + como instalar */
+.fl-rv-h{ margin:16px 0 6px; font-size:15px; }
