@@ -1652,3 +1652,26 @@ i.pv-rec{background:#3FA266}i.pv-vai{background:#E8A33D}i.pv-atr{background:#D95
 .fl-dl{flex:0 0 auto;margin-left:8px;border:1px solid rgba(181,123,255,.45);background:rgba(181,123,255,.14);color:inherit;border-radius:10px;font-size:18px;padding:6px 9px;cursor:pointer}
 /* (v5.8.39) ✅ Renovado: mensagem + dados da conta renovada + como instalar */
 .fl-rv-h{ margin:16px 0 6px; font-size:15px; }
+/* (v5.8.43) ⭐ avaliações + 💬 reações do diário */
+.mu-abas{ display:flex; gap:8px; margin:0 0 14px; flex-wrap:wrap; }
+.mu-abas button{ border:1px solid var(--linha, #E6D2BC); background:var(--papel, #fff); color:inherit; font:inherit; font-weight:700; padding:9px 16px; border-radius:999px; cursor:pointer; }
+.mu-abas button[aria-selected="true"]{ background:var(--tinta, #2B1B12); color:#fff; border-color:transparent; }
+.mu-kpis{ display:grid; grid-template-columns:repeat(auto-fit, minmax(110px,1fr)); gap:10px; margin-bottom:10px; }
+.mu-kpis span{ background:var(--areia, #F1DFC9); border-radius:16px; padding:12px; } .mu-kpis b{ display:block; font-size:22px; } .mu-kpis small{ opacity:.75; font-weight:600; }
+.mu-av, .mu-cm{ display:flex; flex-direction:column; gap:10px; }
+.mu-topo{ display:flex; align-items:center; gap:10px; } .mu-quem{ flex:1; min-width:0; } .mu-quem b{ display:block; } .mu-quem small{ opacity:.7; }
+.mu-avatar{ position:relative; display:inline-block; }
+.mu-pet{ position:absolute; right:-6px; bottom:-4px; width:22px; height:22px; border-radius:50%; overflow:hidden; border:2px solid #fff; background:#F1DFC9; display:grid; place-items:center; font-size:12px; }
+.mu-pet img{ width:100%; height:100%; object-fit:cover; }
+.mu-parte{ background:rgba(0,0,0,.035); border-radius:14px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; } .mu-parte.app{ background:rgba(106,59,255,.06); }
+.mu-lin{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; } .mu-sw{ margin-left:auto; padding:0; gap:6px; }
+.mu-est{ color:#E0A21B; letter-spacing:2px; } .mu-est s{ text-decoration:none; opacity:.3; }
+.mu-txt{ margin:0; } .mu-ed summary{ cursor:pointer; font-size:13px; font-weight:700; } .mu-ed textarea{ width:100%; margin:6px 0; border-radius:10px; padding:8px; font:inherit; }
+.mu-tags{ display:flex; flex-wrap:wrap; gap:4px; } .mu-tags span{ font-size:12px; font-weight:700; padding:3px 9px; border-radius:999px; background:#D4EBCF; color:#1E4D2F; }
+.mu-h{ margin:18px 0 8px; display:flex; align-items:center; gap:8px; }
+.mu-cm.novo{ border-left:4px solid #FF8A3D; }
+.mu-bolha{ margin:0; padding:9px 12px; border-radius:14px; background:rgba(0,0,0,.05); } .mu-bolha.eq{ background:#D4EBCF; color:#1E4D2F; }
+.mu-resp{ display:flex; flex-direction:column; gap:6px; } .mu-resp textarea{ width:100%; border-radius:10px; padding:8px; font:inherit; }
+.mu-reacoes{ display:grid; grid-template-columns:repeat(auto-fill, minmax(230px,1fr)); gap:8px; }
+.mu-rc{ display:flex; align-items:center; gap:10px; padding:10px; border-radius:14px; background:rgba(0,0,0,.035); } .mu-rc b{ display:block; } .mu-rc small{ opacity:.7; font-size:12px; }
+.mu-rc-e{ font-size:28px; }

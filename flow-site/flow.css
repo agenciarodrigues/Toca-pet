@@ -288,3 +288,15 @@ ol.passos-apk{list-style:none;margin:0;padding:0}
 .rv-faixa{display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;text-decoration:none;color:inherit;background:linear-gradient(135deg,rgba(51,214,159,.22),rgba(51,214,159,.06));border:1px solid rgba(51,214,159,.45)}
 .rv-faixa span:nth-child(2){display:flex;flex-direction:column;flex:1;min-width:0} .rv-faixa small{color:var(--tx2);font-size:13px}
 @media (prefers-reduced-motion:reduce){.rv-ok{animation:none}}
+/* (v5.8.42) foto do app / tela de exemplo do código */
+.in-foto{margin:0 0 14px;text-align:center}
+.in-foto img{max-width:100%;max-height:260px;border-radius:14px;border:1px solid var(--ln);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.in-foto figcaption,.in-legenda{font-size:12px;color:var(--tx2);margin-top:6px;text-align:center}
+.in-legenda{margin:6px 0 14px}
+.in-tv{margin:0 auto;width:min(100%,300px)}
+.in-tv-tela{aspect-ratio:16/9;border-radius:12px;border:6px solid #2A2142;background:linear-gradient(160deg,#1B1430,#0E0A1C);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+.in-tv-tela small{font-size:11px;color:var(--tx2);letter-spacing:.04em}
+.in-tv-tela span{font-size:12px;color:var(--tx2)}
+.in-tv-tela b{font-size:22px;letter-spacing:.14em;padding:4px 14px;border-radius:8px;background:#fff;color:#111;font-variant-numeric:tabular-nums}
+.in-tv-tela i{font-style:normal;font-size:11px;font-weight:700;margin-top:4px;padding:3px 14px;border-radius:999px;background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff}
+.in-tv-pe{width:34%;height:6px;margin:0 auto;border-radius:0 0 6px 6px;background:#2A2142}

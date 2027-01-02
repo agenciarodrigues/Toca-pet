@@ -21,6 +21,7 @@ const PADRAO = {
   parceiros: [], parc: { cor: 'colorido', forma: 'quadrado', tamanho: 64, velocidade: 'devagar', entrada: true, fundo: true, conta: true, nomes: true },
   vitrine: ['🎬 Filmes lançamento', '📺 Séries completas', '⚽ Futebol ao vivo', '🏆 Todos os campeonatos', '🥊 Lutas e esportes', '📡 Canais abertos e fechados', '🧸 Desenhos e infantil', '🎵 Shows e música', '🌍 Documentários', '✨ 4K e Full HD', '🔞 +18 Adulto'],
   // (v5.8.39) 📥 Como instalar: Android (TV Box, Android TV, Fire Stick, celular) = Downloader com o código; Smart TV comum (Samsung, LG…) = Lótus com o código de parceria
+  fotos_tipo: {},   // (v5.8.42) 📷 foto do app de cada tipo (aparece no passo a passo do cliente)
   instalar: { downloader_iptv: '5674782', app_iptv: 'FLOW User', downloader: '5164777', app: 'Uni Flow', lotus: '654' },
   // (v5.8.35) 📋 "Dados da lista" igual ao painel IPTV: um modelo por tipo de app (IPTV, Uni-Flow, Lótus…). Edite em ⚙️ Configurações.
   tipos: ['IPTV', 'P2P AMERICANO', 'BRASIL IPTV', 'HD PLAYER tvs', 'UNI - FLOW', 'FLEX PLAYER', 'BOLT', 'LÓTUS', 'ZUXO'],
@@ -102,7 +103,7 @@ module.exports = function (c) {
   const tentativas = new Map(); const limite = (req, n, q) => { const ip = (q || '') + ':' + String(req.ip || ''); const t = Date.now(); const l = (tentativas.get(ip) || []).filter((x) => t - x < 3600e3); if (l.length >= n) throw erro(429, 'Muitas tentativas. Espere um pouco ou fale com a Flow no WhatsApp.'); l.push(t); tentativas.set(ip, l); if (tentativas.size > 5000) tentativas.clear(); };
 
   app.get('/api/flow/config', h(async (req, res) => { const F = await conf(); res.setHeader('Cache-Control', 'no-store');
-    res.json({ marca: F.marca, instalar: { ...PADRAO.instalar, ...(F.instalar || {}) }, preco_mes: precoMes(F), apps: F.apps, contato: F.contato_whatsapp ? 'https://wa.me/55' + so(F.contato_whatsapp) : null, logo: F.logo, personagem: F.personagem, descontos: F.descontos || [], indicacao_meses: Number(F.indicacao_meses) || 1, teste_horas: Number(F.teste_horas) || 4, parceiros: (F.parceiros || []).filter((x) => x && x.img), parc: { ...PADRAO.parc, ...(F.parc || {}) }, vitrine: (F.vitrine || PADRAO.vitrine).filter((x) => F.mostrar_adulto !== false || !/\+18|adult/i.test(x)) }); }));
+    res.json({ marca: F.marca, instalar: { ...PADRAO.instalar, ...(F.instalar || {}) }, fotos_tipo: F.fotos_tipo || {}, preco_mes: precoMes(F), apps: F.apps, contato: F.contato_whatsapp ? 'https://wa.me/55' + so(F.contato_whatsapp) : null, logo: F.logo, personagem: F.personagem, descontos: F.descontos || [], indicacao_meses: Number(F.indicacao_meses) || 1, teste_horas: Number(F.teste_horas) || 4, parceiros: (F.parceiros || []).filter((x) => x && x.img), parc: { ...PADRAO.parc, ...(F.parc || {}) }, vitrine: (F.vitrine || PADRAO.vitrine).filter((x) => F.mostrar_adulto !== false || !/\+18|adult/i.test(x)) }); }));
   // (v5.8.12) 🔔 o cliente liga os avisos neste aparelho (vencimento chegando, renovação confirmada, mensagens da Flow)
   app.post('/api/flow/push', authFlow, h(async (req, res) => {
     const s0 = (req.body || {}).inscricao || {}; const k = s0.keys || {};
@@ -480,6 +481,7 @@ module.exports = function (c) {
     if ('parc' in b) { const o = b.parc || {}; v.parc = { cor: o.cor === 'cinza' ? 'cinza' : 'colorido', forma: ['quadrado', 'retangulo', 'redondo'].includes(o.forma) ? o.forma : 'quadrado', tamanho: Math.max(36, Math.min(140, Math.round(Number(o.tamanho) || 64))),
       velocidade: ['devagar', 'normal', 'rapido'].includes(o.velocidade) ? o.velocidade : 'devagar', entrada: o.entrada !== false, fundo: o.fundo !== false, conta: o.conta !== false, nomes: o.nomes !== false }; }
     if ('modelos' in b) { const m = {}; for (const t of PADRAO.tipos) { const x = String((b.modelos || {})[t] || '').slice(0, 6000); m[t] = x.trim() ? x : PADRAO.modelos[t]; } v.modelos = m; }   // (v5.8.35)
+    if ('fotos_tipo' in b) { const o = { ...(v.fotos_tipo || {}) }; for (const [t, id] of Object.entries(b.fotos_tipo || {})) { if (!PADRAO.tipos.includes(t)) continue; const n = Math.round(Number(id)); if (n > 0) o[t] = n; else delete o[t]; } v.fotos_tipo = o; }   // (v5.8.42)
     if ('instalar' in b) { const o = b.instalar || {}; const cod = (x, d) => (/^\d{3,10}$/.test(String(x || '').trim()) ? String(x).trim() : d);   // (v5.8.39)
       v.instalar = { downloader_iptv: cod(o.downloader_iptv, PADRAO.instalar.downloader_iptv), app_iptv: txt(o.app_iptv, 40) || PADRAO.instalar.app_iptv, downloader: cod(o.downloader, PADRAO.instalar.downloader), app: txt(o.app, 40) || PADRAO.instalar.app, lotus: cod(o.lotus, PADRAO.instalar.lotus) }; }
     if ('indicacao_meses' in b) v.indicacao_meses = Math.max(0, Math.min(12, Math.round(Number(b.indicacao_meses) || 0)));

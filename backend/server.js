@@ -652,6 +652,7 @@ require('./financeiro-clientes')(ctx);
 { const I = require('./inteligencia')({ ...ctx, avisar: Ponto.avisar, enviarPush: Ponto.enviarPush, Ponto, Escala, raiz: ctx }); ctx.janelaConversa = I.janelaConversa; }   // (v5.8.27) ☀️ roteiro 7h, 🌙 véspera 20h, 📄 relatório final
 { const Op = require('./operacao')({ ...ctx, Escala }); ctx.aCaminhoH = Op && Op.aCaminhoH; }   // (v5.8.22) 🗺️ roteiro, 🚗 a caminho, 🗓️ semana fixa, 🔁 renovação, 📊 fechamento e 💾 cópia   // (v5.8.22) 💳 75% + restante até o fim do último horário, lembretes automáticos   // (v5.8.21) 💰 financeiro por cliente, painel geral e equipe no mês
 { const CM = require('./cuidado-manual')({ ...ctx, enviarPush: Ponto.enviarPush }); ctx.pushEquipe = CM.pushEquipe; }   // (v5.8.16) 🗓️ montar o cuidado pelo perfil do cliente   // (v5.8.2) 🔔 avisos no celular do administrador (ntfy)
+ctx.muralTutores = require('./depoimentos')({ ...ctx, avisarAdmin: (...a) => ctx.avisarAdmin && ctx.avisarAdmin(...a), auth: autenticar('equipe'), authCli: autenticar('cliente') }).mural;   // (v5.8.43) 💛 reações e comentários no diário, ⭐ avaliação final, 📰 Mural dos Tutores
 async function lembrarRestantes() {
   return;   // (v5.8.22) substituído pela cobrança no automático (cobranca-auto.js), que avisa na hora certa e não repete
   const hojeSP = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);

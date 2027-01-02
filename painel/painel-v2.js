@@ -58,7 +58,7 @@
     letreiro: ['Letreiro do site', 'As frases que passam na faixa lá em cima do site. Escreva, apague, troque a ordem: salvou, o site muda na hora.', []],
     equipe: ['Perfis e equipe', 'Perfis para usar neste mesmo painel (TuTu, Carina) e quem aparece no site. Cada pessoa tem foto, cor, frase e bio de cães e/ou gatos.', ['Cuida de "Gatos" → aparece só para quem tem gato. "Cães e gatos" → aparece para todos.']],
     senhas: ['Senhas', 'Gere ou escolha senha nova para cliente ou equipe. A senha que a pessoa escolheu ninguém consegue ver.', []],
-    avaliacoes: ['Avaliações', 'As notas que os clientes dão depois das visitas. Ligue "No site" para mostrar.', []],
+    avaliacoes: ['Avaliações e diário', 'Avaliações dos tutores (cuidado e app), reações e comentários do diário. Escolha o que vai para o Mural dos Tutores no site.', []],
     espera: ['Lista de espera', 'Gente de bairros que ainda não atendem. Ligou o bairro? Avise pelo WhatsApp.', []],
     auditoria: ['Auditoria', 'Registro de tudo que foi feito no painel e no site. Não pode ser apagado.', []],
     qrcode: ['QR code do site', 'O QR code que leva as pessoas ao site, pronto para panfleto, cartão, adesivo e Instagram. Ele aponta para o ENDEREÇO do site; trocar o nome da marca não muda o QR. Se um dia vocês tiverem domínio próprio, troque o endereço aqui e o QR muda junto.', ['Imprima com pelo menos 3 cm de lado.', 'Antes de imprimir muitos, teste com a câmera de dois celulares.', 'Para a gráfica, mande o cartão (SVG): não perde qualidade em nenhum tamanho.']],

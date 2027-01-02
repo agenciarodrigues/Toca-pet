@@ -201,3 +201,17 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 ## v5.8.41 — resumo IPTV Flow igual ao do painel
 - [x] Modelo IPTV Flow igual à mensagem que a Flow manda: usuário/senha/validade/conexões, DNS XC, M3U (output=ts), M3U e HLS encurtados, WebPlayer, separadores ━━━, só os 2 apps oficiais principais (FLOW User 5674782 e FLOW IBO PRO 5045726), sem ntDown e sem o Uni Flow (ele é só para Uni-Flow)
 - [x] Modelos antigos salvos (com os apps GAMER/HYPERSONIC ou o link do ntDown) passam sozinhos para o novo
+
+## v5.8.42 — passo a passo certo no Início + foto do app + "Senha"
+- [x] Início da Central (📲 Seu aplicativo): IPTV Flow = Downloader 5674782 · Uni-Flow = Downloader 5164777 · Lótus = Smart TV comum, código 654 · outros tipos = guia do app dele; só aparece o do tipo do cliente
+- [x] Tela de exemplo do código (TV desenhada) e 📷 foto do app por tipo (Flow › Config › Como instalar)
+- [x] Login e cadastro: "Senha" / "Crie uma senha" (tirado o "senha do app", que confundia com o app da TV)
+
+## v5.8.43 — 💛 Diário com reações e comentários + ⭐ avaliação final + 📰 Mural dos Tutores
+- [x] Diário (site do cliente): em cada página o tutor dá UMA reação animada (❤️ Amei, 😻 Que fofo, 👏 Perfeito, 😂 Haha, 😕 Não gostei) que vale como "vi", com chuva de emojis; pode mudar
+- [x] Comentários em cada página do diário; a equipe responde pelo painel e a resposta aparece no diário (com aviso para o tutor)
+- [x] ⭐ Avaliação final obrigatória: quando a última escala do cuidado termina, abre um pop-up que não fecha (nem Esc, nem clicando fora): estrelas + comentário do cuidado e estrelas + toques rápidos (Fácil de usar, Pagar foi fácil, Rápido, Sem anúncios…) + comentário do app
+- [x] Painel › Avaliações e diário: aba ⭐ Avaliações (cuidado e app separados, "Site: cuidado" / "Site: app", ajustar o texto antes de publicar) e aba 💬 Reações do diário (responder)
+- [x] Site: 📰 Mural dos Tutores no início (cartões passando, pausa ao tocar) e página própria (capa de revista, médias do cuidado e do app, filtros), com foto do tutor e mini foto do pet; aba no menu e no rodapé
+- [x] Fotos do tutor e do pet só ficam públicas enquanto houver avaliação dele publicada
+- [x] Avisos no celular do Administrador (categoria Avaliação): reação, comentário e avaliação nova

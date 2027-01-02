@@ -11,7 +11,7 @@ module.exports = (c) => {
   const n = (x) => Math.round(Number(x || 0) * 100) / 100;
 
   // versão do servidor: o painel avisa quando o Render ainda não terminou de atualizar
-  app.get('/api/versao-sistema', (req, res) => res.json({ build: '5.8.41' }));
+  app.get('/api/versao-sistema', (req, res) => res.json({ build: '5.8.43' }));
 
   // situação da conta de cada cliente (uma consulta só)
   const SQL_CLI = `SELECT c.id, c.nome, c.foto, c.telefone, c.bairro,

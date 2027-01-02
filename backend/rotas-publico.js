@@ -7,9 +7,9 @@ module.exports = function (c) {
     const [site, planos, geral, pix, pgto] = await Promise.all([cfg('site'), cfg('planos'), cfg('geral'), cfg('pix'), cfg('pagamento')]);
     const bairros = await db.all('SELECT nome, zona FROM bairros WHERE ativo ORDER BY zona, nome');
     const equipe = await db.all("SELECT id, split_part(nome, ' ', 1) AS nome, slug, especialidade, foto, bio, bio_caes, bio_gatos, frase, cor, COALESCE((pagina->>'publicada')::boolean, TRUE) AS tem_pagina FROM equipe WHERE ativo AND nome <> 'Administrador' AND COALESCE(origem, '') <> 'rodrigues' ORDER BY CASE papel WHEN 'dono' THEN 0 ELSE 1 END, id");
-    const depoimentos = await db.all(`SELECT a.nota, a.texto, split_part(c.nome, ' ', 1) AS nome,
+    const depoimentos = c.muralTutores ? (await c.muralTutores(16)).map((d) => ({ ...d, pets: d.pet })) : await db.all(`SELECT a.nota, a.texto, split_part(c.nome, ' ', 1) AS nome,
         (SELECT string_agg(p.nome, ' e ') FROM pets p WHERE p.cliente_id=c.id AND p.ativo) AS pets
-      FROM avaliacoes a JOIN clientes c ON c.id=a.cliente_id WHERE a.publicar AND a.texto IS NOT NULL ORDER BY a.id DESC LIMIT 12`);
+      FROM avaliacoes a JOIN clientes c ON c.id=a.cliente_id WHERE a.publicar AND a.texto IS NOT NULL ORDER BY a.id DESC LIMIT 12`);   // (v5.8.43) 📰 com foto do tutor, do pet e a opinião sobre o app
     res.setHeader('Cache-Control', 'no-store');
     const SN = (pgto || {}).sinal || {}; const regraPg = SN.ativo ? { entrada_pct: Math.round(Number(SN.pct) || 75), restante: SN.restante || 'fim', a_partir_dias: Number(SN.a_partir_dias) || 1 } : null;   // (v5.8.22)
     res.json({ regra_pagamento: regraPg,

@@ -197,7 +197,7 @@
   }
   const iniciais = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
   // (v5.7) nomes das abas do site: o administrador troca no painel (Mais › Organizar › Abas do site)
-  const ABAS_SITE = { area: 'Minha área', quanto: 'Quanto custa', como: 'Como funciona', parceiros: 'Parceiros', parceiros_titulo: 'Pet shops parceiros', seja: 'Seja parceiro', quem: 'Quem somos', bairros: 'Bairros' };
+  const ABAS_SITE = { area: 'Minha área', quanto: 'Quanto custa', como: 'Como funciona', parceiros: 'Parceiros', parceiros_titulo: 'Pet shops parceiros', seja: 'Seja parceiro', quem: 'Quem somos', bairros: 'Bairros', mural: 'Mural dos Tutores' };
   const nomeAba = (k) => { const m = (S.site && S.site.site && S.site.site.menu_nomes) || {}; return String(m[k] || '').trim() || ABAS_SITE[k] || k; };
   function montarMenu() {
     const logado = !!S.token;
@@ -209,8 +209,9 @@
     const vip = PARC && PARC.length ? `<a href="#/parceiros" class="nav-vip">${ICP.estrela}<span>${esc(nomeAba('parceiros'))}</span></a>` : '';   // (v5.7) brilhando
     const n = (k) => esc(nomeAba(k));   // (v5.7) nomes das abas editáveis no painel
     const seja = `<a href="#/seja-parceiro">${n('seja')}</a>`;
-    const links = logado ? `<a href="#/area">${n('area')}</a><a href="#/quanto-custa">${n('quanto')}</a><a href="#/como-funciona">${n('como')}</a>${vip}${seja}<a href="#/quem-somos">${n('quem')}</a>`
-      : `<a href="#/quanto-custa">${n('quanto')}</a><a href="#/como-funciona">${n('como')}</a>${vip}${seja}<a href="#/quem-somos">${n('quem')}</a><a class="so-cel" href="#/" data-rolar="area-atendida">${n('bairros')}</a>`;
+    const mur = `<a href="#/mural" class="nav-mural">💛 ${n('mural')}</a>`;   // (v5.8.43)
+    const links = logado ? `<a href="#/area">${n('area')}</a><a href="#/quanto-custa">${n('quanto')}</a><a href="#/como-funciona">${n('como')}</a>${mur}${vip}${seja}<a href="#/quem-somos">${n('quem')}</a>`
+      : `<a href="#/quanto-custa">${n('quanto')}</a><a href="#/como-funciona">${n('como')}</a>${mur}${vip}${seja}<a href="#/quem-somos">${n('quem')}</a><a class="so-cel" href="#/" data-rolar="area-atendida">${n('bairros')}</a>`;
     const contaCel = logado ? `<div class="nav-conta so-cel"><a href="#/area/avisos">Avisos${bol(S.cont.avisos)}</a><a href="#/area/dados">Meus dados</a>${loja ? '<a href="#/loja/pedidos">Meus pedidos</a>' : ''}${aparencia ? '<a href="#/" data-aparencia>Cores do site</a>' : ''}<button class="bt claro cheio" data-sair>Sair</button></div>`
       : `<div class="nav-conta so-cel"><a class="bt claro cheio" href="#/entrar">Entrar</a><a class="bt cheio" href="#/criar">Criar conta</a></div>`;
     $('#nav').innerHTML = links + contaCel;
@@ -225,7 +226,7 @@
       : `<a class="entrar-link so-pc" href="#/entrar">Entrar</a><a class="bt pequeno so-pc" href="#/criar">Criar conta</a>`);
     const c = S.site.site.contato || {}; const m = S.site.site.marca || {};
     $('#rodape').innerHTML = `<div class="rodape-in"><div class="rodape-marca">${m.logo ? `<img src="${imgPub(m.logo)}" alt="" style="height:34px">` : logoDe(m)}<div><b style="font:700 22px var(--serif);color:var(--cacau)">${esc(m.nome)}</b><br>${esc(c.rodape || '')} · ${esc(c.cidade || '')}</div></div>
-      <div style="display:flex;gap:16px;flex-wrap:wrap">${loja ? `<a href="#/loja">${esc(L.titulo || 'Lojinha')}</a>` : ''}<a href="#/" data-instalar-app>📲 Baixar o app</a><a href="#/quem-somos">Quem somos</a><a href="#/parceiros">${esc(nomeAba('parceiros_titulo'))}</a><a href="#/seja-parceiro">${esc(nomeAba('seja'))}</a><a href="#/" data-rolar="area-atendida">${esc(nomeAba('bairros'))}</a>${zapPrincipal() ? `<a href="${zap('Olá! Vim pelo site.')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${numerosZap().map((n) => `<a href="${zapPara(n.numero)}" target="_blank" rel="noopener">💬 ${esc(n.nome || 'WhatsApp')} ${esc(n.numero)}</a>`).join('')}${c.telefone ? `<a href="tel:${esc(String(c.telefone).replace(/[^\d+]/g, ''))}">📞 ${esc(c.telefone)}</a>` : ''}${linkRede(c.instagram, 'https://instagram.com/') ? `<a href="${esc(linkRede(c.instagram, 'https://instagram.com/'))}" target="_blank" rel="noopener">Instagram</a>` : ''}${linkRede(c.tiktok, 'https://www.tiktok.com/@') ? `<a href="${esc(linkRede(c.tiktok, 'https://www.tiktok.com/@'))}" target="_blank" rel="noopener">TikTok</a>` : ''}<a href="#/galeria">Galeria</a><a href="#/conversas">Conversas reais</a>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}<a href="#/termos">Termos e privacidade</a></div></div>`;
+      <div style="display:flex;gap:16px;flex-wrap:wrap">${loja ? `<a href="#/loja">${esc(L.titulo || 'Lojinha')}</a>` : ''}<a href="#/" data-instalar-app>📲 Baixar o app</a><a href="#/quem-somos">Quem somos</a><a href="#/mural">💛 ${esc(nomeAba('mural'))}</a><a href="#/parceiros">${esc(nomeAba('parceiros_titulo'))}</a><a href="#/seja-parceiro">${esc(nomeAba('seja'))}</a><a href="#/" data-rolar="area-atendida">${esc(nomeAba('bairros'))}</a>${zapPrincipal() ? `<a href="${zap('Olá! Vim pelo site.')}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${numerosZap().map((n) => `<a href="${zapPara(n.numero)}" target="_blank" rel="noopener">💬 ${esc(n.nome || 'WhatsApp')} ${esc(n.numero)}</a>`).join('')}${c.telefone ? `<a href="tel:${esc(String(c.telefone).replace(/[^\d+]/g, ''))}">📞 ${esc(c.telefone)}</a>` : ''}${linkRede(c.instagram, 'https://instagram.com/') ? `<a href="${esc(linkRede(c.instagram, 'https://instagram.com/'))}" target="_blank" rel="noopener">Instagram</a>` : ''}${linkRede(c.tiktok, 'https://www.tiktok.com/@') ? `<a href="${esc(linkRede(c.tiktok, 'https://www.tiktok.com/@'))}" target="_blank" rel="noopener">TikTok</a>` : ''}<a href="#/galeria">Galeria</a><a href="#/conversas">Conversas reais</a>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}<a href="#/termos">Termos e privacidade</a></div></div>`;
     let f = $('#zap-flut'); if (zapPrincipal() && !f) { f = document.createElement('a'); f.id = 'zap-flut'; f.className = 'zap-flut'; f.target = '_blank'; f.rel = 'noopener'; f.setAttribute('aria-label', 'Falar no WhatsApp');
       f.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.7-1.2 2.2 2.2 0 0 0 .2-1.2c-.1-.1-.3-.2-.5-.3z"/></svg>';
       document.body.appendChild(f); }
@@ -359,7 +360,8 @@
     ${S.site.fidelidade && S.site.fidelidade.ativa ? `<section class="sec revela"><div class="patinhas-card" style="display:grid;grid-template-columns:auto 1fr auto"><span style="font-size:42px">🐾</span><div><b style="font:700 24px var(--serif)">${esc(S.site.fidelidade.nome)} em todo cuidado</b><div>${(() => { const F = S.site.fidelidade; const pc = Number(F.por_contratacao) || 0, pr = Number(F.patinhas_por_real) || 10;
       return [pc ? `${pc} ${esc(F.nome).toLowerCase()} a cada cuidado contratado` : '', `${pr} = ${brl0(1)} de desconto na lojinha`, F.bonus_indicacao ? `indique um amigo e ganhe ${F.bonus_indicacao}` : ''].filter(Boolean).join(' · '); })()}</div></div><a class="bt" href="${S.token ? '#/area/patinhas' : '#/criar'}">${S.token ? 'Ver minhas patinhas' : 'Quero participar'}</a></div></section>` : ''}
     <!--S:home-->
-    ${sec.depoimentos !== false && depo.length ? `<section class="sec revela"><div class="titulo-sec"><h2>${esc(s.depoimentos_titulo)}</h2></div><div class="depo">${depo.map((d) => `<figure><div class="estrelas" aria-label="${d.nota} de 5">${'★'.repeat(d.nota)}${'☆'.repeat(5 - d.nota)}</div><blockquote>${esc(d.texto)}</blockquote><figcaption>${esc(d.nome)}${d.pets ? ', com ' + esc(d.pets) : ''}</figcaption></figure>`).join('')}</div></section>` : ''}
+    ${sec.depoimentos !== false && depo.length ? `<section class="sec revela mt-sec"><div class="mt-cab"><div><span class="mt-selo">💛 ${esc(nomeAba('mural'))}</span><h2>${esc(s.depoimentos_titulo)}</h2></div><a class="bt claro" href="#/mural">Ver o mural completo</a></div>
+      ${depo.length >= 3 ? `<div class="mt-trilho"><div class="mt-faixa">${depo.concat(depo).map((d, i) => cartaoTutor(d, i >= depo.length)).join('')}</div></div>` : `<div class="mt-grade">${depo.map((d) => cartaoTutor(d)).join('')}</div>`}</section>` : ''}
     <!--S:home-->
     <section class="sec revela" id="area-atendida"><div class="area-sec"><div><h2>Onde atendemos</h2><p>Começamos por estes bairros de São Paulo e vamos crescer aos poucos. Não achou o seu? Deixe o contato que avisamos quando chegar aí.</p>
       ${Object.entries(zonas).map(([z, l]) => `<div class="zona"><b>${esc(z.toUpperCase())}</b><div class="chips">${l.map((n) => `<span>${esc(n)}</span>`).join('')}</div></div>`).join('') || '<p>Em breve.</p>'}</div>
@@ -1192,8 +1194,9 @@
     const nomes = S.pets.map((p) => p.nome); const titulo = nomes.length ? `Diário de ${nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0]}` : 'Diário do pet';
     let votando = null; let pagSel = null, pagAuto = true;   // (v5.8.30) 📔 caderno: uma página por dia
     const desenhar = async (silencioso) => {
-      const [j, vis] = await Promise.all([api('GET', '/cliente/diario'), api('GET', `/cliente/visitas?de=${somaDias(hojeISO(), -60)}&ate=${hojeISO()}`)]); if (!el.isConnected) return;
-      const assin = JSON.stringify([j.registros.map((r) => [r.id, r.midias.length, r.texto]), vis.map((v) => [v.id, v.status, (v.rotina || []).filter((x) => x.ok).length, v.minha_nota])]);
+      const [j, vis, IT] = await Promise.all([api('GET', '/cliente/diario'), api('GET', `/cliente/visitas?de=${somaDias(hojeISO(), -60)}&ate=${hojeISO()}`), api('GET', '/cliente/diario/interacoes').catch(() => ({ reacoes: {}, comentarios: {}, opcoes: [] }))]); if (!el.isConnected) return;
+      S.diarioIT = IT;   // (v5.8.43) 💛 reações e 💬 comentários de cada página
+      const assin = JSON.stringify([j.registros.map((r) => [r.id, r.midias.length, r.texto]), vis.map((v) => [v.id, v.status, (v.rotina || []).filter((x) => x.ok).length, v.minha_nota]), IT.reacoes, Object.values(IT.comentarios || {}).flat().map((x) => [x.id, !!x.resposta])]);
       if (silencioso && (assin === el._assin || votando)) return; const novo = silencioso && el._assin && assin !== el._assin; el._assin = assin;
       const porVisita = {}; const soltos = [];
       for (const r of j.registros) { if (r.visita_id) (porVisita[r.visita_id] = porVisita[r.visita_id] || []).push(r); else soltos.push(r); }
@@ -1204,6 +1207,16 @@
       const idx = pagSel ? diasP.indexOf(pagSel) : -1; const N = diasP.length;
       const L = []; const midiaBt = (m, quando) => { if (m.tipo === 'arquivo') return arqChip(m.arquivo_id, m.nome, m.mime);   // (v5.8.36) PDF/arquivo: abre ou baixa
         L.push({ ...m, quando }); return `<button type="button" class="reg-m ${m.tipo}" data-midia="${m.id}" aria-label="${m.tipo === 'video' ? 'Ver vídeo' : 'Ver foto'}"><img src="${img(m.tipo === 'video' ? m.capa_id || m.arquivo_id : m.arquivo_id)}" alt="" loading="lazy">${m.tipo === 'video' ? '<span class="reg-play">▶</span>' : ''}</button>`; };
+      // (v5.8.43) 💛 uma reação animada por página (vale como "vi") + 💬 comentários com a resposta da equipe
+      const reageHtml = (alvo, extras) => { if (!alvo) return ''; const IT = S.diarioIT || {}; const ops = IT.opcoes || []; if (!ops.length) return '';
+        const todos = [alvo].concat((extras || []).filter((x) => x !== alvo)); const minha = todos.map((a) => (IT.reacoes || {})[a]).find(Boolean); const o = ops.find((x) => x.k === minha);
+        const cms = todos.flatMap((a) => (IT.comentarios || {})[a] || []).sort((a, b) => a.id - b.id);
+        return `<div class="dp-reage" data-alvo="${alvo}">
+          ${o ? `<div class="rg-feito"><span class="rg-big rg-${o.k}" aria-hidden="true">${o.e}</span><span><b>Você reagiu: ${esc(o.n)}</b><small>A equipe já sabe que você viu esta página 💛</small></span><button type="button" class="rg-mudar" data-rg-mudar>mudar</button></div>` : '<small class="rg-pergunta">Como você se sentiu com esta página?</small>'}
+          <div class="rg-ops ${o ? 'escondido' : ''}" role="group" aria-label="Reagir">${ops.map((x) => `<button type="button" class="rg-op ${x.k === minha ? 'on' : ''}" data-rg="${x.k}" aria-label="${esc(x.n)}"><span class="rg-e" aria-hidden="true">${x.e}</span><small>${esc(x.n)}</small></button>`).join('')}</div>
+          ${cms.length ? `<div class="dp-coments">${cms.map((cm) => `<div class="cm"><p class="cm-eu">${esc(cm.texto)}</p>${cm.resposta ? `<p class="cm-resp"><b>${esc(cm.respondido_por || 'Equipe')}:</b> ${esc(cm.resposta)}</p>` : '<small class="cm-esp">A equipe vai responder aqui</small>'}</div>`).join('')}</div>` : ''}
+          <button type="button" class="rg-comentar" data-cm-abrir>💬 ${cms.length ? 'Comentar de novo' : 'Deixar um comentário'}</button>
+          <div class="cm-form escondido"><textarea maxlength="800" rows="2" placeholder="Escreva para a equipe…"></textarea><button type="button" class="bt laranja pequeno" data-cm-enviar>Enviar</button></div></div>`; };
       const pagina = ({ v, regs, data }) => {
         const quando = dia(data) + (v ? ' · ' + (HOR[v.horario] || v.horario || '') : regs[0].hora ? ' · ' + regs[0].hora : '');
         const midias = regs.flatMap((r) => r.midias); const fotosAntigas = v && Array.isArray(v.fotos) ? v.fotos : [];
@@ -1221,6 +1234,7 @@
           ${exp ? `<small class="dp-exp">Fotos e vídeos disponíveis até ${dataBR(String(exp.expira_em).slice(0, 10)).slice(0, 5)} · toque para ver e baixar</small>` : ''}
           ${v && v.status === 'feita' ? (v.minha_nota ? `<p class="estrelas dp-nota">${'★'.repeat(v.minha_nota)}<small> sua avaliação</small></p>` : `<div class="dp-votar" data-visita="${v.id}"><small>Como foi essa visita?</small><div class="estrelas-esc">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-nota="${n}" aria-label="${n} estrela${n > 1 ? 's' : ''}">★</button>`).join('')}</div>
             <div class="dp-coment escondido"><textarea maxlength="500" placeholder="Quer deixar um comentário? (opcional)"></textarea><button type="button" class="bt laranja pequeno" data-enviar-nota>Enviar avaliação</button></div></div>`) : ''}
+          ${reageHtml(v ? 'v' + v.id : regs[0] ? 'd' + regs[0].id : '', regs.map((r) => 'd' + r.id))}
         </article>`;
       };
       const diaLongo = (d) => { const x = new Date(d + 'T12:00:00'); return `${DS[x.getDay()]}, ${x.getDate()} de ${MESES[x.getMonth()]}`; };
@@ -1243,10 +1257,53 @@
       const b = ev.target.closest('[data-midia]'); if (b) return verMidia(Number(b.dataset.midia));
       const cd = ev.target.closest('[data-cd-dia]'); if (cd) { pagSel = cd.dataset.cdDia; pagAuto = false; el._assin = null; return desenhar(false); }
       const cp = ev.target.closest('[data-cd-pag]'); if (cp) { const ds = [...el.querySelectorAll('[data-cd-dia]')].map((x) => x.dataset.cdDia); const k = ds.indexOf(pagSel) + Number(cp.dataset.cdPag); if (ds[k]) { pagSel = ds[k]; pagAuto = false; el._assin = null; await desenhar(false); const fo = el.querySelector('.cd-folha'); if (fo) fo.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
+      const rg = ev.target.closest('[data-rg]'); if (rg) { const box = rg.closest('.dp-reage'); const k = rg.dataset.rg; explodirReacao(rg, (rg.querySelector('.rg-e') || {}).textContent || '💛');
+        try { await api('POST', '/cliente/diario/reagir', { alvo: box.dataset.alvo, reacao: k }); S.diarioIT.reacoes[box.dataset.alvo] = k; votando = null; setTimeout(() => { el._assin = null; desenhar(false); }, 900); } catch (er) { toast(er.message); } return; }
+      if (ev.target.closest('[data-rg-mudar]')) { const box = ev.target.closest('.dp-reage'); box.querySelector('.rg-ops').classList.remove('escondido'); return; }
+      if (ev.target.closest('[data-cm-abrir]')) { const box = ev.target.closest('.dp-reage'); votando = 'cm'; const f = box.querySelector('.cm-form'); f.classList.remove('escondido'); f.querySelector('textarea').focus(); return; }
+      const ce = ev.target.closest('[data-cm-enviar]'); if (ce) { const box = ce.closest('.dp-reage'); const t = box.querySelector('.cm-form textarea').value.trim(); if (t.length < 2) return toast('Escreva o comentário.'); ce.disabled = true;
+        try { await api('POST', '/cliente/diario/comentar', { alvo: box.dataset.alvo, texto: t }); toast('Comentário enviado! A equipe responde aqui 💬'); votando = null; el._assin = null; desenhar(false); } catch (er) { ce.disabled = false; toast(er.message); } return; }
       const n = ev.target.closest('button[data-nota]'); if (n) { const box = n.closest('.dp-votar'); box.dataset.escolha = n.dataset.nota; votando = box.dataset.visita; $$('[data-nota]', box).forEach((x) => x.classList.toggle('on', Number(x.dataset.nota) <= Number(n.dataset.nota))); box.querySelector('.dp-coment').classList.remove('escondido'); return; }
       const e = ev.target.closest('[data-enviar-nota]'); if (e) { const box = e.closest('.dp-votar'); e.disabled = true;
         try { await api('POST', '/cliente/avaliacoes', { visita_id: box.dataset.visita, nota: Number(box.dataset.escolha), texto: box.querySelector('textarea').value }); toast('Obrigado pela avaliação! 💛'); votando = null; el._assin = null; desenhar(false); } catch (er) { e.disabled = false; toast(er.message); } }
     };
+  }
+  // (v5.8.43) animação da reação: o emoji pula e solta uma chuva de mini-emojis
+  function explodirReacao(bt, e) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = bt.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    bt.classList.remove('rg-pula'); void bt.offsetWidth; bt.classList.add('rg-pula');
+    for (let i = 0; i < 12; i++) { const p = document.createElement('span'); p.className = 'rg-part'; p.textContent = e; const ang = (Math.PI * 2 * i) / 12 + Math.random() * 0.5; const d = 60 + Math.random() * 70;
+      p.style.left = cx + 'px'; p.style.top = cy + 'px'; p.style.setProperty('--dx', Math.cos(ang) * d + 'px'); p.style.setProperty('--dy', Math.sin(ang) * d - 40 + 'px'); p.style.fontSize = 14 + Math.random() * 16 + 'px';
+      document.body.appendChild(p); setTimeout(() => p.remove(), 1100); }
+  }
+  // (v5.8.43) ⭐ AVALIAÇÃO FINAL obrigatória: depois da última escala do cuidado aparece e não fecha até o tutor responder (cuidado + app)
+  let avfUlt = 0;
+  async function exigirAvaliacaoFinal(forcar) {
+    if (!S.token || document.querySelector('.avf-fundo') || (!forcar && Date.now() - avfUlt < 60000)) return; avfUlt = Date.now();
+    let r; try { r = await api('GET', '/cliente/avaliacao-final'); } catch (e) { return; } const p = r && r.pendente; if (!p || document.querySelector('.avf-fundo')) return;
+    const pets = p.pets || []; const nomes = pets.map((x) => x.nome); const nomesTxt = nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0] || 'seu pet';
+    const estrelas = (q) => `<div class="avf-estrelas" data-q="${q}" role="radiogroup">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-n="${n}" role="radio" aria-checked="false" aria-label="${n} estrela${n > 1 ? 's' : ''}">★</button>`).join('')}</div>`;
+    const f = document.createElement('div'); f.className = 'avf-fundo'; f.setAttribute('role', 'dialog'); f.setAttribute('aria-modal', 'true'); f.setAttribute('aria-label', 'Avalie o cuidado');
+    f.innerHTML = `<div class="avf"><div class="avf-pets">${pets.slice(0, 3).map((x) => (x.foto ? `<img src="${img(x.foto)}" alt="">` : `<span>${x.especie === 'gato' ? '🐱' : '🐶'}</span>`)).join('')}</div>
+      <h2>O cuidado de ${esc(nomesTxt)} terminou 💛</h2><p class="avf-sub">Leva 20 segundos. Sua opinião ajuda outras famílias a confiar na gente.</p>
+      <section><h3>🐾 Como foi o cuidado?</h3>${estrelas('nota')}<textarea maxlength="600" rows="2" data-t="texto" placeholder="Quer contar mais? (opcional)"></textarea></section>
+      <section><h3>📱 E o nosso app e site?</h3>${estrelas('nota_app')}<div class="avf-tags">${(p.tags || []).map((t) => `<button type="button" data-tag="${esc(t)}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>
+        <textarea maxlength="600" rows="2" data-t="texto_app" placeholder="Algo para melhorar no app? (opcional)"></textarea></section>
+      <p class="avf-msg" role="alert"></p><button type="button" class="bt laranja cheio" data-avf-enviar disabled>Enviar avaliação</button></div>`;
+    document.body.appendChild(f); document.body.classList.add('avf-aberto');
+    const esc_ = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); } }; document.addEventListener('keydown', esc_, true);
+    const V = { nota: 0, nota_app: 0, tags: new Set() }; const bt = f.querySelector('[data-avf-enviar]');
+    const pode = () => { bt.disabled = !(V.nota && V.nota_app); };
+    f.addEventListener('click', async (ev) => {
+      const e = ev.target.closest('.avf-estrelas button'); if (e) { const q = e.parentNode.dataset.q; V[q] = Number(e.dataset.n); e.parentNode.querySelectorAll('button').forEach((b) => { const on = Number(b.dataset.n) <= V[q]; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(Number(b.dataset.n) === V[q])); }); pode(); return; }
+      const t = ev.target.closest('[data-tag]'); if (t) { const k = t.dataset.tag; if (V.tags.has(k)) V.tags.delete(k); else V.tags.add(k); t.setAttribute('aria-pressed', String(V.tags.has(k))); return; }
+      if (ev.target.closest('[data-avf-enviar]')) { bt.disabled = true;
+        try { await api('POST', '/cliente/avaliacao-final', { contrato_id: p.contrato_id, nota: V.nota, nota_app: V.nota_app, app_tags: [...V.tags], texto: f.querySelector('[data-t="texto"]').value, texto_app: f.querySelector('[data-t="texto_app"]').value });
+          f.querySelector('.avf').innerHTML = `<div class="avf-obrigado"><span aria-hidden="true">💛</span><h2>Obrigado!</h2><p>Sua avaliação chegou para a equipe.</p></div>`;
+          setTimeout(() => { f.remove(); document.body.classList.remove('avf-aberto'); document.removeEventListener('keydown', esc_, true); avfUlt = Date.now(); exigirAvaliacaoFinal(true); }, 1600);
+        } catch (er) { f.querySelector('.avf-msg').textContent = er.message; bt.disabled = false; } }
+    });
   }
   function verMidia(id) {
     const L = S.diarioMidias || []; let i = Math.max(0, L.findIndex((m) => m.id === id));
@@ -1687,6 +1744,34 @@
     const pt = $('#partilhar'); if (pt) pt.onclick = () => navigator.share({ title: S.site.site.marca.nome, text: 'Crie sua conta pelo meu link e ganhe patinhas:', url: link }).catch(() => {});
     el.onclick = (ev) => { const b = ev.target.closest('[data-copiar]'); if (b) copiar(b.dataset.copiar); };
   }
+  // (v5.8.43) 📰 MURAL DOS TUTORES: avaliações reais (cuidado e app) que o Administrador escolheu publicar
+  const estrelasMt = (n) => `<span class="mt-est" aria-label="${n} de 5 estrelas">${'★'.repeat(n)}<s>${'★'.repeat(5 - n)}</s></span>`;
+  function cartaoTutor(d, copia) {
+    const av = d.foto ? `<img src="${imgPub(d.foto)}" alt="" loading="lazy">` : `<i>${esc(String(d.nome || '?')[0])}</i>`;
+    const pet = d.pet_foto ? `<img src="${imgPub(d.pet_foto)}" alt="" loading="lazy">` : `<i>${d.pet_especie === 'gato' ? '🐱' : '🐶'}</i>`;
+    return `<figure class="mt-card" ${copia ? 'aria-hidden="true"' : ''}>
+      ${d.texto ? `<div class="mt-serv">${d.nota ? estrelasMt(d.nota) : ''}<blockquote>${esc(d.texto)}</blockquote></div>` : ''}
+      ${d.nota_app ? `<div class="mt-app"><small>📱 Sobre o app</small>${estrelasMt(d.nota_app)}${d.texto_app ? `<p>${esc(d.texto_app)}</p>` : ''}${(d.app_tags || []).length ? `<div class="mt-tags">${d.app_tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}</div>` : ''}
+      <figcaption><span class="mt-av">${av}<span class="mt-pet">${pet}</span></span><span><b>${esc(d.nome || 'Tutor')}</b><small>${d.pet ? 'tutor de ' + esc(d.pet) : 'tutor Pata & Lar'}</small></span></figcaption></figure>`;
+  }
+  async function telaMural(app) {
+    const r = await api('GET', '/publico/mural'); const L = r.itens || []; let filtro = 'tudo';
+    const num = (v) => (v ? String(v).replace('.', ',') : '—');
+    const desenhar = () => { const l = L.filter((d) => filtro === 'tudo' || (filtro === 'cuidado' ? d.texto : d.nota_app));
+      app.querySelector('.mt-grade').innerHTML = l.length ? l.map((d) => cartaoTutor(d)).join('') : `<div class="cartao vazio">${Ilustra.gato}<p>As primeiras avaliações aparecem aqui em breve.</p></div>`;
+      app.querySelectorAll('[data-mt-f]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mtF === filtro))); };
+    const fotos = L.filter((d) => d.foto || d.pet_foto).slice(0, 5);
+    app.innerHTML = `<div class="entra mural">
+      <header class="mt-capa"><div class="mt-capa-txt"><span class="mt-selo">Edição especial · ${esc((S.site.site.marca || {}).nome || 'Pata & Lar')}</span><h1>O que os tutores dizem</h1>
+        <p>Avaliações reais de quem já confiou o pet à gente, escritas depois do cuidado: sobre o carinho com os bichinhos e sobre o nosso app.</p>
+        <div class="mt-nums">${r.media ? `<span><b>★ ${num(r.media)}</b><small>o cuidado</small></span>` : ''}${r.media_app ? `<span><b>★ ${num(r.media_app)}</b><small>o app</small></span>` : ''}${r.total ? `<span><b>${r.total}</b><small>avaliações</small></span>` : ''}</div></div>
+        ${fotos.length ? `<div class="mt-capa-fotos" aria-hidden="true">${fotos.map((d, i) => `<span class="mt-cf f${i}">${d.foto ? `<img src="${imgPub(d.foto)}" alt="">` : `<img src="${imgPub(d.pet_foto)}" alt="">`}</span>`).join('')}</div>` : ''}</header>
+      <div class="mt-filtros" role="group" aria-label="Filtrar"><button type="button" data-mt-f="tudo">Tudo</button><button type="button" data-mt-f="cuidado">🐾 Sobre o cuidado</button><button type="button" data-mt-f="app">📱 Sobre o app</button></div>
+      <div class="mt-grade"></div>
+      <p class="mt-rodape">É nosso cliente? ${S.token ? 'Você avalia pelo diário do seu pet e no fim de cada cuidado.' : '<a href="#/entrar">Entre</a> e avalie pelo diário do seu pet.'}</p></div>`;
+    app.onclick = (ev) => { const b = ev.target.closest('[data-mt-f]'); if (b) { filtro = b.dataset.mtF; desenhar(); } };
+    desenhar();
+  }
   function telaQuemSomos() {
     const q = S.site.site.quem_somos || {}; const eq = S.site.equipe || [];
     return `<div class="area entra quem">
@@ -2104,7 +2189,7 @@
     const h = location.hash || '#/'; const [caminho, qs] = h.slice(1).split('?'); const partes = caminho.split('/').filter(Boolean);
     if (S.site.geral.manutencao) { app.innerHTML = `<div class="manutencao">${Ilustra.gato}<h1>Voltamos já</h1><p>${esc(S.site.geral.mensagem_manutencao)}</p></div>`; return; }
     if (!partes.length || partes[1] === 'contratar' || partes[0] === 'planos' || partes[0] === 'quanto-custa') renovarSite();
-    if (!partes.length) { app.innerHTML = `<div class="entra">${telaInicio()}</div>`; ligarInicio(); window.scrollTo(0, 0); return; }
+    if (!partes.length) { app.innerHTML = `<div class="entra">${telaInicio()}</div>`; ligarInicio(); window.scrollTo(0, 0); if (S.token) exigirAvaliacaoFinal(); return; }
     if (partes[0] === 'termos') { app.innerHTML = carregando(); try { app.innerHTML = await telaTermosV48(); } catch (e) { app.innerHTML = telaTermos(); } window.scrollTo(0, 0); return; }
     if (partes[0] === 'recibo') { await telaRecibo(app, partes[1]); window.scrollTo(0, 0); return; }
     if (S.tituloPadrao && partes[0] !== 'equipe') document.title = S.tituloPadrao;
@@ -2114,6 +2199,7 @@
     if (partes[0] === 'seja-parceiro') { app.innerHTML = carregando(); window.scrollTo(0, 0); try { await telaSejaParceiro(app); } catch (e) { erroNa(app, e); } return; }
     if (partes[0] === 'parceiros') { app.innerHTML = carregando(); window.scrollTo(0, 0); try { if (partes[1]) await telaParceiro(app, partes[1]); else await telaParceiros(app); } catch (e) { erroNa(app, e); } window.scrollTo(0, 0); return; }
     if (partes[0] === 'quem-somos') { app.innerHTML = telaQuemSomos(); window.scrollTo(0, 0); return; }
+    if (partes[0] === 'mural') { app.innerHTML = carregando(); window.scrollTo(0, 0); try { await telaMural(app); } catch (e) { erroNa(app, e); } return; }   // (v5.8.43) 📰 Mural dos Tutores
     if (partes[0] === 'quanto-custa' || partes[0] === 'precos') { app.innerHTML = `<div class="entra">${telaQuantoCusta()}</div>`; ligarInicio(); window.scrollTo(0, 0); return; }
     if (partes[0] === 'como-funciona') { app.innerHTML = `<div class="entra">${telaComoFunciona()}</div>`; ligarInicio(); window.scrollTo(0, 0); return; }
     if (partes[0] === 'conversas') { app.innerHTML = carregando(); try { await telaConversas(app); } catch (e) { erroNa(app, e); } window.scrollTo(0, 0); return; }
@@ -2128,7 +2214,7 @@
         await carregarEu(); app.innerHTML = moldura(aba, carregando()); const el = $('#area-corpo');
         const mapa = { '': areaInicio, patinhas: areaPatinhas, pets: areaPets, contratar: areaContratar, diario: areaDiario, visitas: areaVisitas, relatorios: areaDiario, pagamentos: areaPagamentos, conversa: areaConversa, dados: async (e) => { await areaDados(e, /novo=1/.test(qs || '')); const on = !!(await inscricaoAtual()); e.insertAdjacentHTML('beforeend', `<div class="cartao"><h2>🔔 Avisos neste aparelho</h2><p style="color:var(--texto2)">${on ? 'Ligados: você recebe aqui quando batemos o ponto de entrada e de saída, fotos novas e pagamentos.' : 'Desligados. Ligue para saber na hora quando chegamos e saímos.'}</p><button class="bt ${on ? 'claro' : 'laranja'}" data-avisos="${on ? 'desligar' : 'ligar'}">${on ? 'Desligar neste aparelho' : '🔔 Ativar avisos'}</button></div>`); }, avisos: areaAvisos };
         if (sub === 'pet') await areaPet(el, partes[2]); else if (sub === 'pagar') await areaPagar(el, partes[2]); else if (sub === 'renovar') await areaRenovar(el, partes[2]); else if (sub === 'relatorio') await areaRelatorio(el, partes[2]); else await (mapa[sub] || areaInicio)(el);
-        agendarTermos(); exigirAvisosPet();   // (v5.8.13) 🔔 avisos obrigatórios para o cliente logado
+        agendarTermos(); exigirAvisosPet(); exigirAvaliacaoFinal();   // (v5.8.13) 🔔 avisos obrigatórios para o cliente logado · (v5.8.43) ⭐ avaliação final obrigatória
       } catch (e) { const el = $('#area-corpo'); if (el) erroNa(el, e); }
       return;
     }

@@ -115,14 +115,14 @@
     app().innerHTML = `<div class="pilha">${topo('Criar conta', true)}<p class="sub">Leva 30 segundos. Use o seu WhatsApp de verdade: é por ele que a Flow fala com você.</p>
       <form id="f" class="pilha" autocomplete="on"><label class="campo"><span>Seu nome</span><input name="nome" required autocomplete="name" maxlength="80"></label>
       <label class="campo"><span>WhatsApp com DDD</span><input name="whatsapp" required inputmode="tel" autocomplete="tel" placeholder="11 98888-7777"></label>
-      <label class="campo"><span>Crie uma senha para o app</span><input name="senha" type="password" required minlength="6" autocomplete="new-password"></label>
+      <label class="campo"><span>Crie uma senha</span><input name="senha" type="password" required minlength="6" autocomplete="new-password"></label>
       <label class="campo"><span>Código de quem indicou (se tiver)</span><input name="indicacao" value="${esc(ind)}" maxlength="20" style="text-transform:uppercase"></label>
       <p class="msg"></p><button class="bt" type="submit">Criar conta</button></form><p class="sub" style="text-align:center">Já tem conta? <a href="#/entrar">Entrar</a></p>${faixaParceiros('entrada')}</div>`;
     form($('#f'), async (d) => { const r = await api('/flow/cadastro', { body: Object.fromEntries(d) }); entrarCom(r.token); ls.set('flow_ind', null); S.eu = null; location.hash = '#/ligar'; });
   };
   RT.entrar = async () => {
     app().innerHTML = `<div class="pilha">${topo('Entrar', true)}<div class="logo-grande peq">${logo()}</div><p class="nome-central">Central <b>Flow IPTV</b></p>${faixa()}<form id="f" class="pilha"><label class="campo"><span>WhatsApp ou usuário do IPTV</span><input name="login" required autocomplete="username"></label>
-      <label class="campo"><span>Senha do app</span><input name="senha" type="password" required autocomplete="current-password"></label><p class="msg"></p><button class="bt" type="submit">Entrar</button></form>
+      <label class="campo"><span>Senha</span><input name="senha" type="password" required autocomplete="current-password"></label><p class="msg"></p><button class="bt" type="submit">Entrar</button></form>
       <button class="link" onclick="location.hash='#/esqueci'">Esqueci a senha ou o usuário</button>${faixaParceiros('entrada')}</div>`;
     form($('#f'), async (d) => { const r = await api('/flow/entrar', { body: Object.fromEntries(d) }); entrarCom(r.token); S.eu = null; location.hash = '#/inicio'; });
   };
@@ -206,11 +206,11 @@
   const instalarHtml = (aba) => { const i = { downloader_iptv: '5674782', app_iptv: 'FLOW User', downloader: '5164777', app: 'Uni Flow', lotus: '654', ...(S.cfg.instalar || {}) };
     const tipo = S.eu && S.eu.usuario ? S.eu.tipo_painel || 'IPTV' : null;
     const cod = (c, r) => `<span class="in-cod"><b>${esc(c)}</b><button type="button" data-cp="${esc(c)}" aria-label="Copiar ${esc(r)}">copiar</button></span>`;
-    const dados = `<li><b>Entre com o seu usuário e senha</b><span>${S.eu && S.eu.dados_lista ? 'Estão nesta tela, com o botão copiar.' : 'Estão na mensagem da Flow.'}</span></li>`;
+    const dados = `<li><b>Entre com o seu usuário e senha</b><span>${S.eu && S.eu.dados_lista ? (/#\/(acesso|renovado)/.test(location.hash) ? 'Estão nesta tela, com o botão copiar.' : '<a href="#/acesso">Toque aqui para ver e copiar</a> (Meus dados de acesso).') : 'Estão na mensagem da Flow.'}</span></li>`;
     const dl = (c, app, extra) => `<ol class="in-passos"><li><b>Baixe o app "Downloader"</b><span>Na loja de apps (Play Store). É o ícone laranja com a seta.</span></li>
         <li><b>Digite o código</b><span>Abra o Downloader, toque no campo e digite:</span>${cod(c, 'código do Downloader')}</li>
         <li><b>Instale o ${esc(app)}</b><span>Toque em Instalar. Se o aparelho pedir, permita "instalar apps desta fonte".</span></li>${dados}</ol>${extra || ''}`;
-    const lotus = `<ol class="in-passos"><li><b>Procure "Lótus Player"</b><span>Na loja de apps da sua TV (ou do aparelho), busque e instale.</span></li>
+    const lotus = `<ol class="in-passos"><li><b>Procure "Lótus Player"</b><span>Na loja de apps da sua Smart TV (Samsung, LG e outras). Não precisa ser Android.</span></li>
         <li><b>Código de parceria</b><span>Abra o Lótus e digite:</span>${cod(i.lotus, 'código de parceria')}</li>${dados}</ol>`;
     const zap = S.cfg.contato ? `<a href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">chame a Flow no WhatsApp</a>` : 'fale com a Flow em 💬 Mensagens';
     const soTv = `<div class="in-nota"><b>📺 Tem Smart TV Samsung, LG ou outra?</b><span>O seu acesso (${esc(nomeTipo(tipo))}) é para Android. Para Smart TV, ${zap}: a gente libera o seu acesso pelo app Lótus.</span></div>`;
@@ -218,6 +218,10 @@
       'IPTV': () => dl(i.downloader_iptv, i.app_iptv, '<p class="in-dica">💡 Você pode usar qualquer app FLOW: cada um tem o seu código do Downloader (estão nos seus dados).</p>'),
       'UNI - FLOW': () => dl(i.downloader, i.app, `<p class="in-dica">⚠️ O ${esc(i.app)} funciona só com acesso Uni-Flow — o seu é Uni-Flow.</p>`),
       'LÓTUS': () => lotus };
+    // (v5.8.42) 📷 foto do app (você coloca em Flow › Config › Como instalar) ou uma tela de exemplo do passo do código
+    const tela = (t) => { const f = (S.cfg.fotos_tipo || {})[t]; if (f) return `<figure class="in-foto"><img src="${esc(img(f))}" alt="Tela do aplicativo ${esc(nomeTipo(t))}" loading="lazy"><figcaption>Assim é o aplicativo ${esc(nomeTipo(t))}</figcaption></figure>`;
+      const c = t === 'LÓTUS' ? ['Código de parceria', i.lotus] : t === 'UNI - FLOW' ? ['Digite o código', i.downloader] : t === 'IPTV' ? ['Digite o código', i.downloader_iptv] : null; if (!c) return '';
+      return `<div class="in-tv" aria-hidden="true"><div class="in-tv-tela"><small>${t === 'LÓTUS' ? 'Lótus Player' : 'Downloader'}</small><span>${c[0]}</span><b>${esc(c[1])}</b><i>${t === 'LÓTUS' ? 'Entrar' : 'Ir'}</i></div><div class="in-tv-pe"></div></div><p class="in-legenda">Exemplo da tela onde você digita o código</p>`; };
     let abas, corpo;
     if (!tipo) { abas = [['IPTV', '📱 IPTV Flow', 'Android'], ['UNI - FLOW', '💎 Uni-Flow', 'Android'], ['LÓTUS', '📺 Lótus', 'Smart TV']]; const a = abas.find((x) => x[0] === aba) ? aba : 'IPTV'; corpo = P_[a](); aba = a; }
     else if (tipo === 'LÓTUS') { abas = null; corpo = lotus; }
@@ -225,7 +229,7 @@
     else { abas = null; corpo = `<ol class="in-passos"><li><b>Instale o app ${esc(nomeTipo(tipo))}</b><span>No seu aparelho. Na dúvida, ${zap}.</span></li>${dados}</ol>`; }
     return `<section class="instalar" id="instalar"><h3>📥 Como instalar${tipo ? ` <small>· ${esc(nomeTipo(tipo))}</small>` : ''}</h3>
       ${abas ? `<div class="in-abas" role="tablist">${abas.map(([k, t, sub]) => `<button role="tab" data-in="${k}" aria-selected="${k === aba}">${t}<small>${sub}</small></button>`).join('')}</div>` : ''}
-      ${corpo}<p class="in-ajuda">Travou em algum passo? ${S.cfg.contato ? `<a href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">Chame a Flow no WhatsApp</a>` : 'Fale com a Flow em 💬 Mensagens'}.</p></section>`; };
+      ${aba === 'tv' && tipo && tipo !== 'LÓTUS' ? '' : tela(tipo ? tipo : aba)}${corpo}<p class="in-ajuda">Travou em algum passo? ${S.cfg.contato ? `<a href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">Chame a Flow no WhatsApp</a>` : 'Fale com a Flow em 💬 Mensagens'}.</p></section>`; };
   // (v5.8.40) linhas dos dados com botão copiar (usuário, senha, links, códigos do Downloader…)
   const linhaHtml = (l) => { const t = l.trim(); if (!t) return '<div class="ac-esp"></div>'; if (/^[_—–━-]{6,}$/.test(t)) return '<hr class="ac-hr">';
     const url = /(https?:\/\/\S+|\b[a-z0-9-]+\.(?:news|in|top|live|xyz)\/\S*|\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b)/i.exec(t); const campo = /^(?:\W*\s*)?(Usuário|Senha|Código de parceria|Downloader|DNS|Link direto)\s*:\s*(\S.*)$/i.exec(t);
@@ -386,7 +390,7 @@
       <div class="campo"><span>Onde você assiste (até 2)</span><div class="apps" id="aps">${(S.cfg.apps || []).map((a) => `<button type="button" class="app" aria-pressed="${(eu.apps || []).includes(a)}" data-a="${esc(a)}"><b>✓</b>${esc(a)}</button>`).join('')}</div></div>
       <a class="bt sec" href="#/ligar">📺 ${eu.usuario ? 'Trocar usuário do IPTV' : 'Ligar usuário do IPTV'}</a><a class="bt sec" href="#/esqueci">🔑 Esqueci usuário/senha</a><a class="bt sec" href="#/teste">🎁 Teste grátis</a>
       ${S.cfg.contato ? `<a class="bt sec" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Falar com a Flow</a>` : ''}
-      <details class="cartao"><summary><b>Trocar a senha do app</b></summary><form id="fs" class="pilha" style="margin-top:12px"><label class="campo"><span>Senha atual</span><input type="password" name="atual" required></label><label class="campo"><span>Nova senha</span><input type="password" name="nova" minlength="6" required></label><p class="msg"></p><button class="bt" type="submit">Salvar nova senha</button></form></details>
+      <details class="cartao"><summary><b>Trocar a senha</b></summary><form id="fs" class="pilha" style="margin-top:12px"><label class="campo"><span>Senha atual</span><input type="password" name="atual" required></label><label class="campo"><span>Nova senha</span><input type="password" name="nova" minlength="6" required></label><p class="msg"></p><button class="bt" type="submit">Salvar nova senha</button></form></details>
       ${nativo ? '' : `<button class="bt sec" type="button" data-instalar-app>📲 Instalar o app no celular</button><p class="sub">Android: 1 toque. iPhone: passo a passo com desenho.</p>`}<button class="bt sec" id="sair">Sair da conta</button></div>`;
     const aps = $('#aps'); aps.onclick = async (e) => { const b = e.target.closest('.app'); if (!b) return; const on = b.getAttribute('aria-pressed') === 'true'; if (!on && aps.querySelectorAll('[aria-pressed=true]').length >= 2) return toast('Escolha no máximo 2.'); b.setAttribute('aria-pressed', !on);
       try { const r = await api('/flow/apps', { method: 'PUT', body: { apps: [...aps.querySelectorAll('[aria-pressed=true]')].map((x) => x.dataset.a) } }); eu.apps = r.apps; toast('Salvo.'); } catch (x) { toast(x.message); } };
@@ -425,14 +429,21 @@
   async function guiasDoCliente() {
     const box = document.createElement('div'); box.className = 'guias-box'; const ref = app().querySelector('.brilho'); if (!ref) return; ref.before(box);
     let G = []; try { G = (await api('/flow/guias')).guias || []; ls.set('flow_guias', JSON.stringify(G)); } catch (e) { try { G = JSON.parse(ls.get('flow_guias') || '[]'); } catch (x) { G = []; } }
-    const meus = (S.eu.apps || []).map((a) => G.find((g) => g.nome === a)).filter(Boolean);
+    const tipo = S.eu.tipo_painel || 'IPTV';
+    // (v5.8.42) IPTV Flow, Uni-Flow e Lótus: o passo a passo certo daquele acesso (Downloader com o código / Lótus na Smart TV), só para quem é dele
+    if (['IPTV', 'UNI - FLOW', 'LÓTUS'].includes(tipo)) {
+      box.innerHTML = `<h3 class="g-h">📲 Seu aplicativo</h3>${instalarHtml()}
+        <button class="item g-troca" type="button" id="g-troca"><span><b>🔄 Quero assistir em outro aplicativo</b><small>Peça a troca: a Flow chama você no WhatsApp para configurar</small></span><span>›</span></button>`;
+      ligarInstalar(); $('#g-troca').onclick = () => trocaApp(G); return;
+    }
+    const meus = [...new Set([nomeTipo(tipo), tipo, ...(S.eu.apps || [])])].map((a) => G.find((g) => String(g.nome).toLowerCase() === String(a).toLowerCase())).filter(Boolean).filter((g, i, l) => l.indexOf(g) === i);
     const card = (g, aberto) => `<details class="guia" style="--c:${esc(g.cor)}" ${aberto ? 'open' : ''}><summary><span class="g-logo">${g.logo ? `<img src="${esc(img(g.logo))}" alt="">` : `<span>${esc(iniApp(g.nome))}</span>`}</span><span class="g-t"><b>${esc(g.nome)}</b><small>Como assistir na sua TV · ${g.passos.length} passos</small></span><i class="g-seta">›</i></summary>
       <ol class="g-passos">${g.passos.map((p, i) => `<li><span>${i + 1}</span><p>${mdTxt(p)}</p></li>`).join('')}</ol>
       ${g.link || g.video ? `<div class="linha">${g.link ? `<a class="bt" href="${esc(g.link)}" target="_blank" rel="noopener">${esc(g.link_rotulo || 'Baixar o aplicativo')}</a>` : ''}${g.video ? `<a class="bt sec" href="${esc(g.video)}" target="_blank" rel="noopener">▶️ Ver o vídeo</a>` : ''}</div>` : ''}
       ${g.dica ? `<p class="g-dica">💡 ${esc(g.dica)}</p>` : ''}</details>`;
-    box.innerHTML = `<h3 class="g-h">📲 Seu aplicativo</h3>${meus.length ? meus.map((g, i) => card(g, i === 0)).join('') : `<div class="aviso"><span>📺</span><span>Escolha em <a href="#/conta">Conta</a> o aplicativo que você usa na TV: o passo a passo aparece aqui.</span></div>`}
+    box.innerHTML = `<h3 class="g-h">📲 Seu aplicativo</h3>${meus.length ? meus.map((g, i) => card(g, i === 0)).join('') : instalarHtml()}
       <button class="item g-troca" type="button" id="g-troca"><span><b>🔄 Quero assistir em outro aplicativo</b><small>Peça a troca: a Flow chama você no WhatsApp para configurar</small></span><span>›</span></button>`;
-    $('#g-troca').onclick = () => trocaApp(G);
+    $('#g-troca').onclick = () => trocaApp(G); ligarInstalar();
   }
   function trocaApp(G) {
     const atual = S.eu.apps || []; const ops = (S.cfg.apps || []).filter((a) => !atual.includes(a));
