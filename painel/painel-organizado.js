@@ -177,7 +177,7 @@
 
   // ================================================================== 🔄 servidor ainda atualizando?
   //  O painel (Cloudflare) atualiza em 1 minuto; o servidor (Render) leva 3 a 5. Enquanto isso, um aviso claro em vez de "Endereço não encontrado".
-  const BUILD = '5.8.40';
+  const BUILD = '5.8.41';
   async function conferirServidor(tent) {
     try { const base = P.api_base ? P.api_base() : ''; const r = await fetch(base.replace(/\/$/, '') + '/versao-sistema', { cache: 'no-store' }); const j = r.ok ? await r.json() : null;
       const ok = j && String(j.build || '') >= BUILD; let b = document.getElementById('aviso-servidor');

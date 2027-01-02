@@ -227,7 +227,7 @@
       ${abas ? `<div class="in-abas" role="tablist">${abas.map(([k, t, sub]) => `<button role="tab" data-in="${k}" aria-selected="${k === aba}">${t}<small>${sub}</small></button>`).join('')}</div>` : ''}
       ${corpo}<p class="in-ajuda">Travou em algum passo? ${S.cfg.contato ? `<a href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">Chame a Flow no WhatsApp</a>` : 'Fale com a Flow em 💬 Mensagens'}.</p></section>`; };
   // (v5.8.40) linhas dos dados com botão copiar (usuário, senha, links, códigos do Downloader…)
-  const linhaHtml = (l) => { const t = l.trim(); if (!t) return '<div class="ac-esp"></div>'; if (/^[_—–-]{6,}$/.test(t)) return '<hr class="ac-hr">';
+  const linhaHtml = (l) => { const t = l.trim(); if (!t) return '<div class="ac-esp"></div>'; if (/^[_—–━-]{6,}$/.test(t)) return '<hr class="ac-hr">';
     const url = /(https?:\/\/\S+|\b[a-z0-9-]+\.(?:news|in|top|live|xyz)\/\S*|\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b)/i.exec(t); const campo = /^(?:\W*\s*)?(Usuário|Senha|Código de parceria|Downloader|DNS|Link direto)\s*:\s*(\S.*)$/i.exec(t);
     const val = url ? url[1] : campo ? campo[2].trim() : null;
     const rot = !val && /:\s*$/.test(t); const tit = !val && !rot && !/:/.test(t) && !/[.!?]$/.test(t);

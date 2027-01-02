@@ -1,7 +1,7 @@
 /* Avisos no celular e no computador (Web Push). (v5.8.22) Abre sem internet com os últimos dados; com internet, sempre busca o mais novo. */
 // ==== (v5.8.22) 📴 abre sem internet: guarda as telas (arquivos do app) e os últimos dados das listas principais ====
 const SEM_NET = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sem internet</title><body style="font-family:system-ui;background:#FFF7EC;color:#2B1B12;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px"><div><div style="font-size:54px">🐾</div><h1 style="font-size:22px">Sem internet agora</h1><p>Confira o Wi-Fi ou os dados móveis e toque em tentar de novo.</p><button onclick="location.reload()" style="font:inherit;font-weight:700;border:0;border-radius:14px;padding:12px 20px;background:#FF8A3D;color:#fff">Tentar de novo</button></div></body>';
-const OFF_V = 'off-site-5.8.40';
+const OFF_V = 'off-site-5.8.41';
 const OFF_API = [/\/api\/cliente\/(eu|visitas|contratos|pets|pets\/cartoes|cobranca-agora|contratos\/\d+\/agenda|notificacoes)$/, /\/api\/publico\/site$/];
 const chaveUsuario = (req) => { const a = req.headers.get('Authorization') || ''; let h = 0; for (let i = 0; i < a.length; i++) h = (h * 31 + a.charCodeAt(i)) | 0; return 'u' + (h >>> 0).toString(36); };
 self.addEventListener('install', (e) => { self.skipWaiting(); });

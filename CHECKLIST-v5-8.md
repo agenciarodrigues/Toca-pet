@@ -197,3 +197,7 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 - [x] Nomes claros: IPTV = "IPTV Flow" (apps FLOW) · UNI - FLOW = "Uni-Flow" (o app Uni Flow só funciona com acesso Uni-Flow) · Lótus
 - [x] Como instalar por tipo: IPTV Flow = Downloader 5674782 (FLOW User, ou qualquer app FLOW da lista) · Uni-Flow = Downloader 5164777 (Uni Flow) · Lótus = código de parceria 654; Smart TV em acesso Android = "fale com a Flow, liberamos pelo Lótus"
 - [x] Config › Como instalar: códigos do IPTV Flow, do Uni-Flow e do Lótus
+
+## v5.8.41 — resumo IPTV Flow igual ao do painel
+- [x] Modelo IPTV Flow igual à mensagem que a Flow manda: usuário/senha/validade/conexões, DNS XC, M3U (output=ts), M3U e HLS encurtados, WebPlayer, separadores ━━━, só os 2 apps oficiais principais (FLOW User 5674782 e FLOW IBO PRO 5045726), sem ntDown e sem o Uni Flow (ele é só para Uni-Flow)
+- [x] Modelos antigos salvos (com os apps GAMER/HYPERSONIC ou o link do ntDown) passam sozinhos para o novo
