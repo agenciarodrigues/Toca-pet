@@ -300,3 +300,32 @@ ol.passos-apk{list-style:none;margin:0;padding:0}
 .in-tv-tela b{font-size:22px;letter-spacing:.14em;padding:4px 14px;border-radius:8px;background:#fff;color:#111;font-variant-numeric:tabular-nums}
 .in-tv-tela i{font-style:normal;font-size:11px;font-weight:700;margin-top:4px;padding:3px 14px;border-radius:999px;background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff}
 .in-tv-pe{width:34%;height:6px;margin:0 auto;border-radius:0 0 6px 6px;background:#2A2142}
+/* (v5.8.44) 📲 Seu aplicativo organizado: logo + nome, dados para entrar, passo a passo */
+.app-logo{width:28px;height:28px;border-radius:8px;object-fit:cover;flex:none;display:inline-grid;place-items:center;vertical-align:middle}
+.app-logo.sig{background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 55%,#000));color:#fff;font-weight:800;font-size:11px;letter-spacing:.02em}
+.app-logo.g{width:52px;height:52px;border-radius:14px;font-size:17px;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.app-logo.mini{width:18px;height:18px;border-radius:5px;font-size:8px;margin-right:6px}
+.membro .m-app{display:inline-flex;align-items:center}
+.ma{display:flex;flex-direction:column;gap:14px;border-radius:var(--r);padding:16px;background:linear-gradient(160deg,rgba(181,123,255,.14),rgba(106,59,255,.04));border:1px solid rgba(181,123,255,.3)}
+.ma .instalar{background:none;border:0;padding:0}
+.ma-topo{display:flex;align-items:center;gap:14px}
+.ma-nome{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ma-nome b{font-size:20px} .ma-nome small{color:var(--tx2);font-size:13px;line-height:1.35}
+.ma-ok{font-size:12px;font-weight:700;color:#5BF0B8;background:rgba(51,214,159,.12);border:1px solid rgba(51,214,159,.35);padding:4px 10px;border-radius:999px;white-space:nowrap}
+.ma-dados{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:var(--bg);border:1px solid var(--ln)}
+.ma-dados h4{margin:0 0 2px;font-size:15px}
+.ma-l{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:var(--sf)}
+.ma-l small{width:116px;flex:none;color:var(--tx2);font-size:13px}
+.ma-l b{flex:1;min-width:0;font-size:18px;letter-spacing:.06em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ma-l button{border:0;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2));cursor:pointer}
+.ma-mais{font-size:14px;font-weight:700;padding:4px 2px}
+.ma-ajuda{border-radius:14px;background:var(--sf);border:1px solid var(--ln);padding:0 14px}
+.ma-ajuda summary{cursor:pointer;font-weight:700;padding:12px 0}
+.ma-ajuda ol{margin:0 0 12px;padding-left:20px;display:grid;gap:6px;font-size:14px;color:var(--tx2)} .ma-ajuda ol b{color:var(--tx)}
+.ma-ajuda .bt{margin-bottom:14px}
+.ac-abrir{font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;border:1px solid var(--ln);text-decoration:none;white-space:nowrap}
+.ea-grade{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.ea-op{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px;border-radius:16px;border:1px solid var(--ln);background:var(--sf);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ea-op b{font-size:15px} .ea-op small{font-size:12px;color:var(--tx2);line-height:1.3}
+.ea-op.on{border-color:var(--c1);box-shadow:0 0 0 2px rgba(181,123,255,.5)}
+@media (max-width:380px){.ma-l small{width:92px}}

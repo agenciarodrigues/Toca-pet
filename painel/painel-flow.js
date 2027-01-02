@@ -22,16 +22,16 @@
   const copiar = async (t, a) => { try { await navigator.clipboard.writeText(t); P.toast(a || 'Copiado!'); } catch (e) { P.toast('Segure para copiar.'); } };
   // (v5.8.35) 📋 DADOS DA LISTA — igual ao do painel IPTV: a mensagem muda conforme o tipo (IPTV, Uni-Flow, Lótus…)
   const TIPO_DE_APP = [[/l[oó]tus/i, 'LÓTUS'], [/bolt/i, 'BOLT'], [/hd ?player/i, 'HD PLAYER tvs'], [/zuxo/i, 'ZUXO'], [/flex/i, 'FLEX PLAYER'], [/brasil/i, 'BRASIL IPTV'], [/uni/i, 'UNI - FLOW'], [/p2p/i, 'P2P AMERICANO']];
-  const tipoDe = (k) => k.tipo_painel || (TIPO_DE_APP.find(([re]) => (k.apps || []).some((a) => re.test(a))) || [0, 'IPTV'])[1];
+  const tipoDe = (k) => k.tipo_painel || (k.app_escolhido || null) || (TIPO_DE_APP.find(([re]) => (k.apps || []).some((a) => re.test(a))) || [0, 'IPTV'])[1];
   const dataBR2 = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
   // (v5.8.40) nomes para diferenciar: IPTV = "IPTV Flow" (apps FLOW) · UNI - FLOW = "Uni-Flow" (o app Uni Flow só funciona com acesso Uni-Flow)
-  const NOME_TIPO = { 'IPTV': 'IPTV Flow', 'UNI - FLOW': 'Uni-Flow', 'LÓTUS': 'Lótus', 'HD PLAYER tvs': 'HD Player', 'FLEX PLAYER': 'Flex Player', 'BOLT': 'Bolt', 'ZUXO': 'Zuxo', 'BRASIL IPTV': 'Brasil IPTV', 'P2P AMERICANO': 'P2P Americano' };
+  const NOME_TIPO = { 'IPTV': 'IPTV Flow', 'UNI - FLOW': 'Uni Flow', 'LÓTUS': 'Lótus Player', 'ZUXO': 'Zuxo Player', 'HD PLAYER tvs': 'HD Player', 'FLEX PLAYER': 'Flex Player', 'BOLT': 'Bolt Player', 'BRASIL IPTV': 'Brasil IPTV', 'P2P AMERICANO': 'P2P Americano' };   // (v5.8.44) nomes organizados = nome do app que o cliente instala
   const nomeTipo = (t) => NOME_TIPO[t] || t;
   const opcoesTipo = (lista, sel) => lista.map((t) => `<option value="${esc(t)}" ${t === sel ? 'selected' : ''}>${esc(nomeTipo(t))}${nomeTipo(t) !== t ? ' (' + esc(t) + ')' : ''}</option>`).join('');
   const soDownloader = (t) => { const l = String(t).split('\n').filter((x) => !/ntdown|ntdev\.in/i.test(x)); return l.filter((x, i) => !(/^\W*\s*Link direto:\s*$/i.test(x.trim()) && !String(l[i + 1] || '').trim())).join('\n').replace(/\n{3,}/g, '\n\n'); };
   function textoLista(k, cfg, tipo) {
-    const t = soDownloader((cfg.modelos || {})[tipo] || (cfg.modelos || {}).IPTV || '');
-    const v = { usuario: k.usuario || '', senha: k.senha_iptv || '', validade: dataBR2(k.vencimento), criado: dataBR2(k.criado_painel || k.criado_em), conexoes: String(k.conexoes || 1), codigo: k.codigo || '', nome: String(k.nome || '').split(' ')[0], app: tipo, whatsapp: k.whatsapp || '', marca: cfg.marca || 'Flow Connection' };
+    const t = soDownloader((cfg.modelos || {})[tipo] || (tipo === 'IPTV' ? (cfg.modelos || {}).IPTV : (cfg.modelos || {})['P2P AMERICANO']) || '');
+    const v = { usuario: k.usuario || '', senha: k.senha_iptv || '', validade: dataBR2(k.vencimento), criado: dataBR2(k.criado_painel || k.criado_em), conexoes: String(k.conexoes || 1), codigo: k.codigo || '', nome: String(k.nome || '').split(' ')[0], app: nomeTipo(tipo), whatsapp: k.whatsapp || '', marca: cfg.marca || 'Flow Connection' };
     return t.replace(/\{(usuario|senha|validade|criado|conexoes|codigo|nome|app|whatsapp|marca)\}/g, (m, x) => v[x]);
   }
   function dadosLista(k, cfg) {
@@ -255,7 +255,7 @@
         <label class="campo"><span>Usuário do IPTV</span><input name="usuario" value="${esc(k.usuario || '')}" autocapitalize="off"></label>
         <label class="campo"><span>Senha do IPTV</span><div class="fl-passo"><input name="senha_iptv" value="${esc(k.senha_iptv || '')}" autocapitalize="off"><button type="button" id="gs" title="Gerar outra">🎲</button></div></label>
         <label class="campo"><span>Vencimento (só para corrigir um erro)</span><input type="date" name="vencimento" value="${esc(k.vencimento || '')}"></label>
-        <label class="campo"><span>Tipo no painel IPTV (muda a mensagem)</span><select name="tipo_painel">${opcoesTipo(cfg.tipos || [], tipoDe(k))}</select></label>
+        <label class="campo"><span>Tipo no painel IPTV (muda a mensagem)</span><select name="tipo_painel">${opcoesTipo(cfg.tipos || [], tipoDe(k))}</select></label>${k.app_escolhido && k.app_escolhido !== k.tipo_painel ? `<p class="fl-dica-app">📲 O cliente disse na Central que usa o <b>${esc(nomeTipo(k.app_escolhido))}</b>.${k.tipo_painel ? ' Se trocou o acesso no painel IPTV, mude o tipo aqui e salve.' : ''}</p>` : ''}
         <label class="campo"><span>Conexões (telas)</span><input type="number" name="conexoes" min="1" max="10" value="${Number(k.conexoes) || 1}"></label>
         <label class="campo"><span>Criado no painel IPTV</span><input type="date" name="criado_painel" value="${esc(k.criado_painel || '')}"></label>
         <div class="campo fl-larga"><span>Apps (até 2)</span><div class="fl-chips" id="aps">${(cfg.apps || []).map((a) => `<button type="button" data-a="${esc(a)}" class="${(k.apps || []).includes(a) ? 'on' : ''}">${esc(a)}</button>`).join('')}</div></div>
@@ -447,12 +447,18 @@
           <label class="campo"><span>Uni-Flow: app desse código</span><input id="fi-app" maxlength="40" value="${esc((c.instalar || {}).app || '')}"></label>
           <label class="campo"><span>Código de parceria do Lótus</span><input id="fi-lt" inputmode="numeric" value="${esc((c.instalar || {}).lotus || '')}"></label></div>
         <div class="msg"></div><button class="bt" type="button" id="fi-ok">Salvar como instalar</button>
+        <h4 style="margin:18px 0 6px">🏷️ Logo do app de cada tipo</h4><p class="sub">O ícone do aplicativo (quadrado). Aparece ao lado do nome do app no cartão e no passo a passo do cliente. Sem logo, aparece uma sigla colorida.</p>
+        <div class="fl-imgs fl-fotos-tipo">${(c.tipos || []).map((t) => { const id = (c.logos_tipo || {})[t]; return `<div class="campo"><span>${esc(nomeTipo(t))}</span><label class="fl-img" data-lt="${esc(t)}">${id ? `<img src="${P.img(id)}" alt="">` : '<em>Toque para escolher</em>'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden></label>${id ? `<button type="button" class="fl-lk" data-lt-tira="${esc(t)}">Tirar</button>` : ''}</div>`; }).join('')}</div>
         <h4 style="margin:18px 0 6px">📷 Foto do app de cada tipo</h4><p class="sub">Um print da tela do aplicativo. Aparece no passo a passo do cliente (Início, Renovado e Meus dados de acesso), só para quem usa aquele tipo.</p>
         <div class="fl-imgs fl-fotos-tipo">${(c.tipos || []).map((t) => { const id = (c.fotos_tipo || {})[t]; return `<div class="campo"><span>${esc(nomeTipo(t))}</span><label class="fl-img" data-ft="${esc(t)}">${id ? `<img src="${P.img(id)}" alt="">` : '<em>Toque para escolher</em>'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden></label>${id ? `<button type="button" class="fl-lk" data-ft-tira="${esc(t)}">Tirar</button>` : ''}</div>`; }).join('')}</div></section>`;
     { const mods = { ...(c.modelos || {}) }; const sel = el.querySelector('#fm-tipo'), tx = el.querySelector('#fm-txt'); let atual = sel.value; tx.value = mods[atual] || '';   // (v5.8.35)
       sel.onchange = () => { mods[atual] = tx.value; atual = sel.value; tx.value = mods[atual] || ''; };
       el.querySelector('#fm-pad').onclick = () => { mods[atual] = ''; tx.value = ''; P.toast('Salve para voltar ao padrão.'); };
       el.querySelector('#fm-ok').onclick = async () => { mods[atual] = tx.value; const m = el.querySelector('#fmod .msg'); try { const r = await P.api('PUT', '/admin/flow/config', { modelos: mods }); Object.assign(mods, r.modelos); tx.value = mods[atual]; msg(m, 'Modelos salvos ✅', true); } catch (e) { msg(m, e.message); } }; }
+    el.querySelectorAll('[data-lt]').forEach((l) => { const inp = l.querySelector('input'); inp.onchange = async () => { const f = inp.files[0]; if (!f) return;   // (v5.8.44) 🏷️ logo do app
+      try { P.toast('Enviando…'); const dataUrl = await P.lerFoto(f, 512, { png: f.type === 'image/png' }); const r = await P.api('POST', '/admin/arquivos', { dataUrl, dono_tipo: 'site', tipo: 'foto' });
+        await P.api('PUT', '/admin/flow/config', { logos_tipo: { [l.dataset.lt]: r.id } }); P.toast('Logo salva ✅'); telaConfig(el); } catch (e) { P.toast(e.message); } }; });
+    el.querySelectorAll('[data-lt-tira]').forEach((b) => (b.onclick = async () => { await P.api('PUT', '/admin/flow/config', { logos_tipo: { [b.dataset.ltTira]: null } }); telaConfig(el); }));
     el.querySelectorAll('[data-ft]').forEach((l) => { const inp = l.querySelector('input'); inp.onchange = async () => { const f = inp.files[0]; if (!f) return;   // (v5.8.42)
       try { P.toast('Enviando…'); const dataUrl = await P.lerFoto(f, 1200, { png: f.type === 'image/png' }); const r = await P.api('POST', '/admin/arquivos', { dataUrl, dono_tipo: 'site', tipo: 'foto' });
         await P.api('PUT', '/admin/flow/config', { fotos_tipo: { [l.dataset.ft]: r.id } }); P.toast('Foto salva ✅'); telaConfig(el); } catch (e) { P.toast(e.message); } }; });

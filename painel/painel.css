@@ -1675,3 +1675,4 @@ i.pv-rec{background:#3FA266}i.pv-vai{background:#E8A33D}i.pv-atr{background:#D95
 .mu-reacoes{ display:grid; grid-template-columns:repeat(auto-fill, minmax(230px,1fr)); gap:8px; }
 .mu-rc{ display:flex; align-items:center; gap:10px; padding:10px; border-radius:14px; background:rgba(0,0,0,.035); } .mu-rc b{ display:block; } .mu-rc small{ opacity:.7; font-size:12px; }
 .mu-rc-e{ font-size:28px; }
+.fl-dica-app{ margin:6px 0 0; padding:8px 10px; border-radius:10px; background:rgba(106,59,255,.08); font-size:13px; }

@@ -215,3 +215,12 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 - [x] Site: 📰 Mural dos Tutores no início (cartões passando, pausa ao tocar) e página própria (capa de revista, médias do cuidado e do app, filtros), com foto do tutor e mini foto do pet; aba no menu e no rodapé
 - [x] Fotos do tutor e do pet só ficam públicas enquanto houver avaliação dele publicada
 - [x] Avisos no celular do Administrador (categoria Avaliação): reação, comentário e avaliação nova
+
+## v5.8.44 — 📲 Seu aplicativo inteligente e organizado
+- [x] O cliente escolhe na Central "Qual aplicativo você usa?" (grade com logos). Se a Flow ainda não marcou o tipo do acesso, passa a valer na hora; se marcou outro, a Flow é avisada para trocar (e a ficha mostra "o cliente disse que usa…")
+- [x] Seu aplicativo (Início): logo + nome do app, 🔐 Dados para entrar (usuário e senha com copiar; código de parceria 654 só no Lótus Player e no Zuxo Player), passo a passo só daquele app e 🆘 "Travou? Resolva em 1 minuto"
+- [x] Cartão de assinante com a logo e o nome do app (ex.: Uni Flow)
+- [x] Zuxo Player com resumo e passo a passo próprios (código 654); apps parceiros sem modelo usam o genérico com o nome do app (nunca a lista do IPTV Flow)
+- [x] Nomes organizados: IPTV Flow, Uni Flow, Lótus Player, Zuxo Player, HD Player, Flex Player, Bolt Player, Brasil IPTV, P2P Americano
+- [x] 🏷️ Logo do app de cada tipo (Flow › Config › Como instalar); sem logo aparece uma sigla colorida
+- [x] Links dos dados com botão "abrir" (aftv.news abre certo, com https)
