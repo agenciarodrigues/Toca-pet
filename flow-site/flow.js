@@ -82,7 +82,8 @@
   const RT = {};
   async function rotear() {
     const [rota, arg] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    const livres = ['', 'entrar', 'criar', 'esqueci', 'teste', 'baixar', 'instalar'];
+    const livres = ['', 'entrar', 'criar', 'esqueci', 'teste', 'baixar', 'instalar', 'apps'];   // (v5.8.45) 🧭 apps e aparelhos abre sem entrar
+    app().onclick = null;
     if (!S.token && !livres.includes(rota || '')) { location.hash = '#/'; return; }
     if (S.token && !S.eu) { try { S.eu = await api('/flow/eu'); avisosLocais(); } catch (e) { if (!S.token) return; return erroTela(e.message); } }
     if (S.token && S.eu && (rota === '' || rota === 'entrar' || rota === 'criar')) { if (!S.eu.usuario && !S.eu.sem_conta) return (location.hash = '#/ligar'); }
@@ -185,7 +186,7 @@
       ${eu.usuario ? `<div class="grade2"><div class="dado"><small>Usuário</small><b>${esc(eu.usuario)}</b><button data-c="${esc(eu.usuario)}">copiar</button></div><div class="dado"><small>Senha</small><b id="sv">••••••</b><button id="vs">ver</button></div></div>
       <div class="dado"><small>Onde você assiste</small><b>${esc((eu.apps || []).join(' e ') || '—')}</b> <button onclick="location.hash='#/conta'">mudar</button></div>
       <a class="item acesso-bt" href="#/acesso"><span><b>📺 Meus dados de acesso</b><small>DNS, links, códigos dos apps e tudo para configurar a TV</small></span><span>›</span></a>` : ''}
-      <a class="item" href="#/instalar"><span><b>📥 Como instalar o app</b><small>Android: Downloader · Smart TV: Lótus — passo a passo</small></span><span>›</span></a>
+      <a class="item" href="#/apps"><span><b>🧭 Apps e aparelhos</b><small>Logos, aparelhos e o passo a passo de cada app parceiro</small></span><span>›</span></a>
       <a class="item" href="#/recibos"><span><b>🧾 Meus recibos</b><small>${(eu.pedidos || []).filter((p) => p.status === 'confirmado').length} renovação(ões)</small></span><span>›</span></a>${faixaParceiros('conta')}</div>`;
     app().querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => copiar(b.dataset.c, 'Usuário copiado!')));
     const vs = $('#vs'); if (vs) vs.onclick = () => { const s = $('#sv'); const on = s.textContent.startsWith('•'); s.textContent = on ? eu.senha_iptv || '—' : '••••••'; vs.textContent = on ? 'esconder' : 'ver'; };
@@ -194,7 +195,7 @@
   // (v5.8.37) 💳 cartão de assinante (premium) + 📺 "Meus dados de acesso" (o mesmo "Dados da lista" que a Flow manda no WhatsApp)
   function cartaoMembro(eu, cl) {
     return `<a class="membro ${cl}" href="#/acesso" aria-label="Meus dados de acesso"><span class="m-brilho" aria-hidden="true"></span>
-      <span class="m-top"><img src="${esc(logoSrc())}" alt="" class="m-logo"><em class="m-app">${logoApp(eu.tipo_painel, 'mini')}${esc(nomeTipo(eu.tipo_painel))}</em></span>
+      <span class="m-top"><img src="${esc(logoSrc())}" alt="" class="m-logo"><em class="m-app">${logoApp(eu.tipo_painel, 'mini')}${esc((appPrincipal(eu.tipo_painel || 'IPTV') || {}).nome || nomeTipo(eu.tipo_painel))}</em></span>
       <span class="m-chip" aria-hidden="true"></span>
       <span class="m-user">${esc(eu.usuario)}</span>
       <span class="m-base"><span><small>Assinante</small><b>${esc(String(eu.nome || '').split(' ').slice(0, 2).join(' '))}</b></span><span><small>Telas</small><b>${Number(eu.conexoes) || 1}</b></span><span><small>Válido até</small><b>${eu.vencimento ? dataBR(eu.vencimento) : '—'}</b></span></span></a>`;
@@ -205,37 +206,89 @@
   const nomeTipo = (t) => NOME_TIPO[t] || t || 'IPTV Flow';
   // (v5.8.44) 🏷️ logo do app ao lado do nome (a Flow sobe em Config › Como instalar); sem logo: sigla colorida
   const COR_APP = { 'IPTV': ['FL', '#8E44FF'], 'UNI - FLOW': ['UF', '#00A8E8'], 'LÓTUS': ['LÓ', '#E84393'], 'ZUXO': ['ZX', '#F39C12'], 'HD PLAYER tvs': ['HD', '#27AE60'], 'FLEX PLAYER': ['FX', '#E74C3C'], 'BOLT': ['BT', '#D4AC0D'], 'BRASIL IPTV': ['BR', '#16A085'], 'P2P AMERICANO': ['P2', '#2E86DE'] };
-  const logoApp = (t, cl) => { const id = (S.cfg.logos_tipo || {})[t]; const [sg, cor] = COR_APP[t] || [String(nomeTipo(t)).slice(0, 2).toUpperCase(), '#8E44FF'];
+  const logoApp = (t, cl) => { const a = (typeof appPrincipal === 'function' && (appPrincipal(t) || appsDoTipo(t)[0])) || null; if (a) return logoDe(a, cl);   // (v5.8.45) logo do catálogo
+    const id = (S.cfg.logos_tipo || {})[t]; const [sg, cor] = COR_APP[t] || [String(nomeTipo(t)).slice(0, 2).toUpperCase(), '#8E44FF'];
     return id ? `<img class="app-logo ${cl || ''}" src="${esc(img(id))}" alt="">` : `<span class="app-logo sig ${cl || ''}" style="--c:${cor}" aria-hidden="true">${esc(sg)}</span>`; };
   const SUB_APP = { 'IPTV': 'Apps oficiais FLOW · TV Android, TV Box, Fire Stick e celular', 'UNI - FLOW': 'Funciona só com acesso Uni Flow · Android', 'LÓTUS': 'Smart TV Samsung, LG e outras · código 654', 'ZUXO': 'Smart TV Samsung, LG e outras · código 654' };
-  const instalarHtml = (aba) => { const i = { downloader_iptv: '5674782', app_iptv: 'FLOW User', downloader: '5164777', app: 'Uni Flow', lotus: '654', ...(S.cfg.instalar || {}) };
-    const tipo = S.eu && S.eu.usuario ? S.eu.tipo_painel || 'IPTV' : null;
-    const cod = (c, r) => `<span class="in-cod"><b>${esc(c)}</b><button type="button" data-cp="${esc(c)}" aria-label="Copiar ${esc(r)}">copiar</button></span>`;
-    const dados = `<li><b>Entre com o seu usuário e senha</b><span>${S.eu && S.eu.usuario ? (/#\/(acesso|renovado)/.test(location.hash) ? 'Estão nesta tela, com o botão copiar.' : 'Estão logo acima, em 🔐 Dados para entrar no app.') : 'Estão na mensagem da Flow.'}</span></li>`;
-    const dl = (c, app, extra) => `<ol class="in-passos"><li><b>Baixe o app "Downloader"</b><span>Na loja de apps (Play Store). É o ícone laranja com a seta.</span></li>
-        <li><b>Digite o código</b><span>Abra o Downloader, toque no campo e digite:</span>${cod(c, 'código do Downloader')}</li>
-        <li><b>Instale o ${esc(app)}</b><span>Toque em Instalar. Se o aparelho pedir, permita "instalar apps desta fonte".</span></li>${dados}</ol>${extra || ''}`;
-    const smart = (t) => `<ol class="in-passos"><li><b>Procure "${esc(nomeTipo(t))}"</b><span>Na loja de apps da sua Smart TV (Samsung, LG e outras). Não precisa ser Android.</span></li>
-        <li><b>Código de parceria</b><span>Abra o ${esc(nomeTipo(t))} e digite:</span>${cod(i.lotus, 'código de parceria')}</li>${dados}</ol><p class="in-dica">🔢 O código ${esc(i.lotus)} é só do Lótus Player e do Zuxo Player.</p>`;
-    const lotus = smart(tipo === 'ZUXO' ? 'ZUXO' : 'LÓTUS');
-    const zap = S.cfg.contato ? `<a href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">chame a Flow no WhatsApp</a>` : 'fale com a Flow em 💬 Mensagens';
-    const soTv = `<div class="in-nota"><b>📺 Tem Smart TV Samsung, LG ou outra?</b><span>O seu acesso (${esc(nomeTipo(tipo))}) é para Android. Para Smart TV, ${zap}: a gente libera o seu acesso pelo Lótus Player ou Zuxo Player.</span></div>`;
-    const P_ = {
-      'IPTV': () => dl(i.downloader_iptv, i.app_iptv, '<p class="in-dica">💡 Você pode usar qualquer app FLOW: cada um tem o seu código do Downloader (estão nos seus dados).</p>'),
-      'UNI - FLOW': () => dl(i.downloader, i.app, `<p class="in-dica">⚠️ O ${esc(i.app)} funciona só com acesso Uni Flow — o seu é Uni Flow.</p>`),
-      'LÓTUS': () => smart('LÓTUS'), 'ZUXO': () => smart('ZUXO') };
-    // (v5.8.42) 📷 foto do app (você coloca em Flow › Config › Como instalar) ou uma tela de exemplo do passo do código
-    const tela = (t) => { const f = (S.cfg.fotos_tipo || {})[t]; if (f) return `<figure class="in-foto"><img src="${esc(img(f))}" alt="Tela do aplicativo ${esc(nomeTipo(t))}" loading="lazy"><figcaption>Assim é o aplicativo ${esc(nomeTipo(t))}</figcaption></figure>`;
-      const c = t === 'LÓTUS' || t === 'ZUXO' ? ['Código de parceria', i.lotus] : t === 'UNI - FLOW' ? ['Digite o código', i.downloader] : t === 'IPTV' ? ['Digite o código', i.downloader_iptv] : null; if (!c) return '';
-      return `<div class="in-tv" aria-hidden="true"><div class="in-tv-tela"><small>${t === 'LÓTUS' || t === 'ZUXO' ? esc(nomeTipo(t)) : 'Downloader'}</small><span>${c[0]}</span><b>${esc(c[1])}</b><i>${t === 'LÓTUS' || t === 'ZUXO' ? 'Entrar' : 'Ir'}</i></div><div class="in-tv-pe"></div></div><p class="in-legenda">Exemplo da tela onde você digita o código</p>`; };
-    let abas, corpo;
-    if (!tipo) { abas = [['IPTV', '📱 IPTV Flow', 'Android'], ['UNI - FLOW', '💎 Uni Flow', 'Android'], ['LÓTUS', '📺 Lótus / Zuxo', 'Smart TV']]; const a = abas.find((x) => x[0] === aba) ? aba : 'IPTV'; corpo = P_[a](); aba = a; }
-    else if (tipo === 'LÓTUS' || tipo === 'ZUXO') { abas = null; corpo = lotus; }
-    else if (P_[tipo]) { abas = [['an', '📱 Android', 'TV Box · Fire Stick · celular'], ['tv', '📺 Smart TV', 'Samsung · LG · outras']]; aba = aba === 'tv' ? 'tv' : 'an'; corpo = aba === 'tv' ? soTv : P_[tipo](); }
-    else { abas = null; corpo = `<ol class="in-passos"><li><b>Instale o app ${esc(nomeTipo(tipo))}</b><span>No seu aparelho. Na dúvida, ${zap}.</span></li>${dados}</ol>`; }
-    return `<section class="instalar" id="instalar"><h3>📥 Como instalar${tipo ? ` <small>· ${esc(nomeTipo(tipo))}</small>` : ''}</h3>
-      ${abas ? `<div class="in-abas" role="tablist">${abas.map(([k, t, sub]) => `<button role="tab" data-in="${k}" aria-selected="${k === aba}">${t}<small>${sub}</small></button>`).join('')}</div>` : ''}
-      ${aba === 'tv' && tipo && tipo !== 'LÓTUS' && tipo !== 'ZUXO' ? '' : tela(tipo ? tipo : aba)}${corpo}<p class="in-ajuda">Travou em algum passo? ${S.cfg.contato ? `<a href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">Chame a Flow no WhatsApp</a>` : 'Fale com a Flow em 💬 Mensagens'}.</p></section>`; };
+  // ================================================================ (v5.8.45) 🧭 CATÁLOGO DE APPS: cada app com logo, aparelhos, qual acesso funciona e o jeito certo de ativar
+  const DISP = { samsung: '📺 Samsung', lg: '📺 LG', roku: '📺 Roku', androidtv: '📺 TV Android / TV Box', firestick: '🔥 Fire Stick', android: '📱 Celular Android', iphone: '🍎 iPhone' };
+  const APPS = [
+    { id: 'flow-user', nome: 'FLOW User', tipo: 'IPTV', oficial: true, disp: ['androidtv', 'firestick', 'android'], como: 'downloader', cod: (I) => I.downloader_iptv },
+    { id: 'flow-ibo', nome: 'FLOW IBO PRO', tipo: 'IPTV', oficial: true, disp: ['androidtv', 'firestick', 'android'], como: 'downloader', cod: (I) => I.ibo },
+    { id: 'uni-flow', nome: 'Uni Flow', tipo: 'UNI - FLOW', oficial: true, disp: ['androidtv', 'firestick', 'android'], como: 'downloader', cod: (I) => I.downloader, aviso: 'O Uni Flow funciona só com acesso Uni Flow.' },
+    { id: 'xciptv', nome: 'XCIPTV', empresa: 'Ottrun', tipo: 'IPTV', logo: 'apps/xciptv.webp', disp: ['androidtv'], como: 'xc', loja: 'Play Store da TV Android', aviso: 'Só para TV Android e TV Box.' },
+    { id: 'smarters', nome: 'IPTV Smarters Pro Lite', tipo: 'IPTV', logo: 'apps/smarters.webp', disp: ['iphone', 'androidtv'], como: 'xc', loja: 'App Store (iPhone) ou Play Store (TV Android)', aviso: 'No iPhone, use só o IPTV Smarters Pro Lite.' },
+    { id: 'lotus', nome: 'Lótus Player', tipo: 'LÓTUS', alt: ['ZUXO'], logo: 'apps/lotus.webp', disp: ['samsung', 'lg', 'roku', 'firestick'], como: 'parceria' },
+    { id: 'zuxo', nome: 'Zuxo Player', tipo: 'ZUXO', alt: ['LÓTUS'], logo: 'apps/zuxo.webp', disp: ['samsung', 'lg', 'roku'], como: 'parceria' },
+    { id: 'hdplayer', nome: 'HD Player', tipo: 'HD PLAYER tvs', logo: 'apps/hdplayer.webp', disp: ['samsung', 'lg', 'roku'], como: 'central' },
+    { id: 'flex', nome: 'Flex Player', tipo: 'FLEX PLAYER', logo: 'apps/flex.webp', disp: ['samsung', 'lg', 'roku'], como: 'central' },
+    { id: 'brasil', nome: 'Brasil IPTV', tipo: 'BRASIL IPTV', logo: 'apps/brasil.webp', disp: ['samsung', 'lg', 'roku'], como: 'central' },
+    { id: 'lumia', nome: 'Lumia Play', tipo: null, logo: 'apps/lumia.webp', disp: ['roku', 'samsung', 'lg', 'androidtv'], como: 'central', aviso: 'Ativado pelo código do aparelho.' },
+    { id: 'bolt', nome: 'Bolt Play', tipo: 'BOLT', disp: [], como: 'provedor' },
+  ];
+  const cfgI = () => ({ downloader_iptv: '5674782', app_iptv: 'FLOW User', downloader: '5164777', app: 'Uni Flow', lotus: '654', ibo: '5045726', dns: 'http://floww.dcpro.top', ativacao: 'https://ativaflow.devpluss.top', bolt_provedor: 'conexao', bolt_link: '', ...(S.cfg.instalar || {}) });
+  const meuTipo = () => (S.eu && S.eu.usuario ? S.eu.tipo_painel || 'IPTV' : null);
+  const serve = (a, t) => !!t && (a.tipo === t || (a.alt || []).includes(t));
+  const appsDoTipo = (t) => APPS.filter((a) => serve(a, t));
+  const appPrincipal = (t) => { const l = appsDoTipo(t); const pref = ls.get('flow_meu_app'); return l.find((a) => a.id === pref) || l[0] || null; };
+  const logoDe = (a, cl) => { const id = (S.cfg.logos_app || {})[a.id] || (a === appPrincipal(a.tipo) || appsDoTipo(a.tipo)[0] === a ? (S.cfg.logos_tipo || {})[a.tipo] : null);
+    if (id) return `<img class="app-logo ${cl || ''}" src="${esc(img(id))}" alt="">`; if (a.logo) return `<img class="app-logo ${cl || ''}" src="${esc(a.logo)}" alt="">`;
+    if (a.oficial) return `<img class="app-logo of ${cl || ''}" src="${esc(logoSrc())}" alt="">`;
+    const [sg, cor] = COR_APP[a.tipo] || [a.nome.slice(0, 2).toUpperCase(), '#8E44FF']; return `<span class="app-logo sig ${cl || ''}" style="--c:${cor}" aria-hidden="true">${esc(sg)}</span>`; };
+  const cp = (v, r) => `<span class="in-cod"><b>${esc(v)}</b><button type="button" data-cp="${esc(v)}" aria-label="Copiar ${esc(r)}">copiar</button></span>`;
+  const cpLin = (r, v) => `<span class="ap-cp"><small>${esc(r)}</small><b>${esc(v)}</b><button type="button" data-cp="${esc(v)}" aria-label="Copiar ${esc(r)}">copiar</button></span>`;
+  const zapFlow = (t) => (S.cfg.contato ? `<a href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">${t || 'chame a Flow no WhatsApp'}</a>` : 'fale com a Flow em 💬 Mensagens');
+  // passo a passo do jeito certo de cada app
+  function passos(a) { const I = cfgI(); const eu = S.eu && S.eu.usuario ? S.eu : null; const L = [];
+    const naInicio = /^#?\/?(inicio)?$/.test(location.hash);
+    const dados = eu && naInicio ? '<li><b>Entre com o seu usuário e senha</b><span>Estão logo acima, em 🔐 Dados para entrar no app.</span></li>' : eu ? `<li><b>Entre com o seu usuário e senha</b><span>${cpLin('Usuário', eu.usuario)}${eu.senha_iptv ? cpLin('Senha', eu.senha_iptv) : ''}</span></li>` : '<li><b>Entre com o seu usuário e senha</b><span>Estão na mensagem da Flow.</span></li>';
+    if (a.como === 'downloader') L.push(`<li><b>Baixe o app "Downloader"</b><span>Na loja de apps (Play Store). É o ícone laranja com a seta.</span></li>`, `<li><b>Digite o código</b><span>Abra o Downloader, toque no campo e digite:</span>${cp(a.cod(I), 'código do Downloader')}</li>`, `<li><b>Instale o ${esc(a.nome)}</b><span>Toque em Instalar. Se o aparelho pedir, permita "instalar apps desta fonte".</span></li>`, dados);
+    else if (a.como === 'xc') L.push(`<li><b>Instale o ${esc(a.nome)}</b><span>Pela ${esc(a.loja)}.</span></li>`, `<li><b>Escolha entrar com "Xtream Codes"</b><span>Em nome da lista, pode colocar Flow.</span></li>`, `<li><b>Em URL / Servidor, coloque</b>${cp(I.dns, 'URL do servidor')}</li>`, dados);
+    else if (a.como === 'parceria') L.push(`<li><b>Procure "${esc(a.nome)}"</b><span>Na loja de apps da sua Smart TV (Samsung, LG e outras). Não precisa ser Android.</span></li>`, `<li><b>Código de parceria</b><span>Abra o ${esc(a.nome)} e digite:</span>${cp(I.lotus, 'código de parceria')}</li>`, dados);
+    else if (a.como === 'central') L.push(`<li><b>Instale o ${esc(a.nome)}</b><span>Pela loja de apps da sua TV (${a.disp.map((d) => DISP[d].replace(/^\S+\s/, '')).join(', ')}).</span></li>`,
+      `<li><b>Abra o app e entre na área "Listas"</b><span>Deixe essa tela aberta: você não precisa preencher nada lá, a lista é enviada sozinha.</span></li>`,
+      `<li><b>Anote o ${a.id === 'lumia' ? 'código do aparelho' : 'MAC e a Device Key'}</b><span>Eles aparecem na tela do app.</span></li>`,
+      `<li><b>Ative pela página da Flow</b><span>Toque no botão abaixo, escolha o ${esc(a.nome)}, digite ${a.id === 'lumia' ? 'o código' : 'o MAC e a Device Key'} e confirme. A lista aparece no app.</span><a class="bt ap-ativar" href="${esc(I.ativacao)}" target="_blank" rel="noopener">🔑 Ativar agora</a></li>`);
+    else if (a.como === 'provedor') L.push(`<li><b>Instale o Bolt Play</b><span>Pela loja de apps do seu aparelho.</span></li>`, `<li><b>Em Provedor, escolha</b>${cp(I.bolt_provedor, 'provedor')}</li>`, dados, ...(I.bolt_link ? [`<li><b>Ou adicione a sua lista pelo link</b><a class="bt sec ap-ativar" href="${esc(I.bolt_link)}" target="_blank" rel="noopener">🔗 Abrir o link do Bolt</a></li>`] : []));
+    return `<ol class="in-passos">${L.join('')}</ol>`; }
+  // 📷 foto do app (Config) ou a TV desenhada mostrando onde digita o código
+  const tela = (a) => { const I = cfgI(); const f = (S.cfg.fotos_tipo || {})[a.tipo]; if (f) return `<figure class="in-foto"><img src="${esc(img(f))}" alt="Tela do aplicativo ${esc(a.nome)}" loading="lazy"><figcaption>Assim é o aplicativo ${esc(a.nome)}</figcaption></figure>`;
+    const c = a.como === 'parceria' ? [a.nome, 'Código de parceria', I.lotus, 'Entrar'] : a.como === 'downloader' ? ['Downloader', 'Digite o código', a.cod(I), 'Ir'] : a.como === 'xc' ? [a.nome, 'URL do servidor', I.dns.replace(/^https?:\/\//, ''), 'Entrar'] : null; if (!c) return '';
+    return `<div class="in-tv" aria-hidden="true"><div class="in-tv-tela"><small>${esc(c[0])}</small><span>${c[1]}</span><b class="${c[2].length > 9 ? 'lg' : ''}">${esc(c[2])}</b><i>${c[3]}</i></div><div class="in-tv-pe"></div></div><p class="in-legenda">Exemplo da tela onde você digita ${a.como === 'xc' ? 'o servidor' : 'o código'}</p>`; };
+  const chips = (a) => (a.disp.length ? `<span class="ap-disp">${a.disp.map((d) => `<i>${DISP[d]}</i>`).join('')}</span>` : '<span class="ap-disp"><i>Pergunte à Flow em qual aparelho</i></span>');
+  const selo = (a, t) => (serve(a, t) ? '<span class="ap-selo ok">✓ seu acesso</span>' : a.oficial ? '<span class="ap-selo of">Oficial Flow</span>' : '<span class="ap-selo">Parceiro</span>');
+  // cartão de um app (abre e mostra o passo a passo)
+  function cartaoApp(a, o) { o = o || {}; const t = meuTipo();
+    const acao = t && !serve(a, t) ? `<p class="ap-outro">Esse app precisa de outro tipo de acesso. ${a.tipo ? `<button type="button" class="link" data-quero="${esc(a.tipo)}">Quero usar o ${esc(a.nome)}</button>` : zapFlow('Peça para a Flow')}</p>`
+      : t && serve(a, t) && appPrincipal(t) !== a ? `<button type="button" class="link ap-usar" data-usar="${a.id}">Usar este como o meu app</button>` : '';
+    return `<details class="ap" data-ap="${a.id}" ${o.aberto ? 'open' : ''}><summary>${logoDe(a, 'g')}<span class="ap-t"><b>${esc(a.nome)}</b>${a.empresa ? `<small>da ${esc(a.empresa)}</small>` : ''}${chips(a)}</span>${selo(a, t)}</summary>
+      <div class="ap-corpo">${tela(a)}${passos(a)}${a.aviso ? `<p class="in-dica">💡 ${esc(a.aviso)}</p>` : ''}${a.como === 'parceria' ? `<p class="in-dica">🔢 O código ${esc(cfgI().lotus)} é só do Lótus Player e do Zuxo Player. Quem tem um, pode usar o outro.</p>` : ''}${acao}</div></details>`; }
+  // 📥 Como instalar (Renovado, Meus dados, Início): o app dele aberto + os outros que funcionam no mesmo acesso
+  const instalarHtml = () => { const t = meuTipo(); const p = t ? appPrincipal(t) : null;
+    if (!t) return `<section class="instalar" id="instalar"><h3>📥 Como instalar</h3><p class="sub">Veja qual app usar no seu aparelho.</p><a class="bt" href="#/apps">🧭 Ver os apps e aparelhos</a></section>`;
+    if (!p) return `<section class="instalar" id="instalar"><h3>📥 Como instalar <small>· ${esc(nomeTipo(t))}</small></h3><ol class="in-passos"><li><b>Instale o app ${esc(nomeTipo(t))}</b><span>No seu aparelho. Na dúvida, ${zapFlow()}.</span></li></ol></section>`;
+    const outros = appsDoTipo(t).filter((a) => a !== p); const soAndroid = p.disp.length && !p.disp.some((d) => ['samsung', 'lg', 'roku'].includes(d));
+    return `<section class="instalar" id="instalar"><h3>📥 Como instalar <small>· ${esc(p.nome)}</small></h3>${tela(p)}${passos(p)}${p.aviso ? `<p class="in-dica">💡 ${esc(p.aviso)}</p>` : ''}${p.como === 'parceria' ? `<p class="in-dica">🔢 O código ${esc(cfgI().lotus)} é só do Lótus Player e do Zuxo Player. Quem tem um, pode usar o outro.</p>` : ''}
+      ${outros.length ? `<h4 class="ap-h">Também funciona no seu acesso</h4>${outros.map((a) => cartaoApp(a)).join('')}` : ''}
+      ${soAndroid ? `<a class="in-nota" href="#/apps?d=samsung"><b>📺 Tem Smart TV Samsung, LG ou Roku?</b><span>Veja os apps para TV e como pedir o acesso certo ›</span></a>` : ''}
+      <p class="in-ajuda">Travou em algum passo? ${zapFlow('Chame a Flow no WhatsApp')}.</p></section>`; };
+  // 🧭 página Apps e aparelhos: escolha o aparelho e veja quais apps usar (funciona com ou sem entrar)
+  RT.apps = async () => { const t = meuTipo(); let d = (location.hash.split('?d=')[1] || ls.get('flow_aparelho') || '').replace(/[^a-z]/g, '');
+    const desenhar = () => { const l = APPS.filter((a) => !d || a.disp.includes(d)); const meus = l.filter((a) => serve(a, t)), outros = l.filter((a) => !serve(a, t));
+      app().innerHTML = `<div class="pilha">${topo('Apps e aparelhos', true)}
+        <section class="ap-hero"><h2>Em qual aparelho você vai assistir?</h2><div class="ap-dev" role="group">${Object.entries(DISP).map(([k, n]) => `<button type="button" data-dev="${k}" aria-pressed="${k === d}">${n}</button>`).join('')}<button type="button" data-dev="" aria-pressed="${!d}">Todos</button></div></section>
+        ${t ? `<h3 class="ap-h">✓ Funcionam no seu acesso <small>· ${esc(nomeTipo(t))}</small></h3>${meus.length ? meus.map((a, i) => cartaoApp(a, { aberto: i === 0 && !!d })).join('') : `<div class="aviso am"><span>📺</span><span>Nenhum app do seu acesso roda nesse aparelho. Veja abaixo os que rodam e peça para a Flow liberar o acesso certo.</span></div>`}` : ''}
+        ${outros.length ? `<h3 class="ap-h">${t ? 'Outros apps (precisam de outro acesso)' : 'Apps da Flow e parceiros'}</h3>${outros.map((a) => cartaoApp(a)).join('')}` : ''}
+        <a class="ap-central" href="${esc(cfgI().ativacao)}" target="_blank" rel="noopener"><span>🔑</span><span><b>Ativar HD Player, Flex Player, Brasil IPTV ou Lumia Play sozinho</b><small>Página de ativação da Flow: escolha o app, digite o MAC e a Device Key da sua TV</small></span><span>›</span></a>
+        <p class="in-ajuda">Ficou em dúvida de qual usar? ${zapFlow('Chame a Flow no WhatsApp')}.</p></div>`;
+      ligarCopiar(app()); ligarApps(app(), desenhar); };
+    app().onclick = (e) => { const b = e.target.closest('[data-dev]'); if (!b) return; d = b.dataset.dev; ls.set('flow_aparelho', d || null); desenhar(); };
+    desenhar(); };
+  // botões dos cartões: usar este app (entre os do mesmo acesso) / quero usar outro (pede para a Flow)
+  function ligarApps(raiz, depois) {
+    raiz.querySelectorAll('[data-usar]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); ls.set('flow_meu_app', b.dataset.usar); toast('Pronto! Esse agora é o seu app ✅'); depois ? depois() : rotear(); }));
+    raiz.querySelectorAll('[data-quero]').forEach((b) => (b.onclick = async (e) => { e.preventDefault();
+      try { const r = await api('/flow/meu-app', { body: { tipo: b.dataset.quero } }); if (r.vale) { toast('Pronto! Agora mostramos o passo a passo dele ✅'); S.eu = null; rotear(); } else toast('A Flow foi avisada: ela troca o seu acesso e chama você 💬'); } catch (x) { toast(x.message); } })); }
   // (v5.8.40) linhas dos dados com botão copiar (usuário, senha, links, códigos do Downloader…)
   const linhaHtml = (l) => { const t = l.trim(); if (!t) return '<div class="ac-esp"></div>'; if (/^[_—–━-]{6,}$/.test(t)) return '<hr class="ac-hr">';
     const url = /(https?:\/\/\S+|\b[a-z0-9-]+\.(?:news|in|top|live|xyz)\/\S*|\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b)/i.exec(t); const campo = /^(?:\W*\s*)?(Usuário|Senha|Código de parceria|Downloader|DNS|Link direto)\s*:\s*(\S.*)$/i.exec(t);
@@ -245,9 +298,8 @@
     return `<div class="ac-l${tit ? ' tit' : ''}${rot ? ' rot' : ''}${val ? ' com' : ''}"><span>${esc(t)}</span>${abrir ? `<a class="ac-abrir" href="${esc(abrir)}" target="_blank" rel="noopener">abrir</a>` : ''}${val ? `<button type="button" data-cp="${esc(val)}" aria-label="Copiar">copiar</button>` : ''}</div>`; };
   const caixaDados = (dl) => `<div class="ac-caixa">${dl.texto.split('\n').map(linhaHtml).join('')}</div>`;
   const ligarCopiar = (raiz) => raiz.querySelectorAll('[data-cp]').forEach((b) => (b.onclick = () => { copiar(b.dataset.cp, 'Copiado! ✅'); b.textContent = '✓'; setTimeout(() => { b.textContent = 'copiar'; }, 1500); }));
-  const ligarInstalar = () => { const box = $('#instalar'); if (!box) return; ligarCopiar(box);
-    box.querySelectorAll('[data-in]').forEach((b) => (b.onclick = () => { box.outerHTML = instalarHtml(b.dataset.in); ligarInstalar(); })); };
-  RT.instalar = async () => { app().innerHTML = `<div class="pilha">${topo('Como instalar', true)}${instalarHtml()}</div>`; ligarInstalar(); };
+  const ligarInstalar = () => { const box = $('#instalar'); if (!box) return; ligarCopiar(box); ligarApps(box); };
+  RT.instalar = async () => { if (meuTipo()) { app().innerHTML = `<div class="pilha">${topo('Como instalar', true)}${instalarHtml()}<a class="bt sec" href="#/apps">🧭 Ver todos os apps e aparelhos</a></div>`; ligarInstalar(); } else RT.apps(); };
   // (v5.8.40) ✅ RENOVADO dentro do app: o resumo da conta renovada (igual ao "Dados da lista" do painel IPTV) para o cliente copiar o que quiser
   const ultimoRenovado = (eu) => (eu.pedidos || []).filter((p) => p.status === 'confirmado').sort((a, b) => new Date(b.resolvido_em) - new Date(a.resolvido_em))[0];
   RT.renovado = async (id) => {
@@ -444,7 +496,8 @@
         ${tipo === 'LÓTUS' || tipo === 'ZUXO' ? lin('Código de parceria', i_.lotus) : ''}${lin('Usuário', eu.usuario)}${eu.senha_iptv ? lin('Senha', eu.senha_iptv) : '<div class="ma-l"><small>Senha</small><b>na mensagem da Flow</b></div>'}
         ${eu.dados_lista ? '<a class="ma-mais" href="#/acesso">📺 Ver todos os dados (links, DNS, M3U) ›</a>' : ''}</div>` : '';
     const guia = !['IPTV', 'UNI - FLOW', 'LÓTUS', 'ZUXO'].includes(tipo) ? G.find((g) => [nomeTipo(tipo), tipo].some((n) => String(g.nome).toLowerCase() === String(n).toLowerCase())) : null;
-    const topo = `<div class="ma-topo">${logoApp(tipo, 'g')}<div class="ma-nome"><b>${esc(nomeTipo(tipo))}</b><small>${esc(SUB_APP[tipo] || 'App parceiro da Flow')}</small></div>${eu.tipo_definido ? '<span class="ma-ok">✓ seu acesso</span>' : ''}</div>`;
+    const pa = appPrincipal(tipo);   // (v5.8.45) o app dele no catálogo (ex.: Uni Flow, FLOW User, Lótus Player)
+    const topo = `<div class="ma-topo">${logoApp(tipo, 'g')}<div class="ma-nome"><b>${esc(pa ? pa.nome : nomeTipo(tipo))}</b><small>Seu acesso: ${esc(nomeTipo(tipo))}${pa && pa.disp.length ? ' · ' + pa.disp.map((d) => DISP[d].replace(/^\S+\s/, '')).join(', ') : ''}</small></div>${eu.tipo_definido ? '<span class="ma-ok">✓ confirmado</span>' : ''}</div>`;
     // (v5.8.44) 🆘 travou? dicas rápidas antes de chamar a Flow
     const ajuda = `<details class="ma-ajuda"><summary>🆘 Travou ou não carrega? Resolva em 1 minuto</summary><ol>
         <li><b>Feche e abra o app</b> de novo (tire ele dos apps abertos).</li>
@@ -455,6 +508,7 @@
         ${S.cfg.contato ? `<a class="bt sec" href="${esc(S.cfg.contato)}" target="_blank" rel="noopener">💬 Ainda não foi? Chamar a Flow</a>` : ''}</details>`;
     box.innerHTML = `<h3 class="g-h">📲 Seu aplicativo</h3><section class="ma">${topo}${dadosApp}${guia ? '' : instalarHtml()}${ajuda}</section>
       <div id="ma-guia"></div>
+      <a class="item" href="#/apps"><span><b>🧭 Apps e aparelhos</b><small>Veja qual app usar na sua TV, TV Box, Fire Stick ou celular</small></span><span>›</span></a>
       <button class="item g-troca" type="button" id="g-troca"><span><b>📲 Uso outro aplicativo</b><small>Escolha o app que você usa: mostramos o passo a passo dele</small></span><span>›</span></button>`;
     ligarInstalar(); ligarCopiar(box.querySelector('.ma')); $('#g-troca').onclick = () => escolherApp();
     if (!guia) return;

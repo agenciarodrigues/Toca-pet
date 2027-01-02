@@ -329,3 +329,33 @@ ol.passos-apk{list-style:none;margin:0;padding:0}
 .ea-op b{font-size:15px} .ea-op small{font-size:12px;color:var(--tx2);line-height:1.3}
 .ea-op.on{border-color:var(--c1);box-shadow:0 0 0 2px rgba(181,123,255,.5)}
 @media (max-width:380px){.ma-l small{width:92px}}
+/* (v5.8.45) 🧭 catálogo de apps: logo, aparelhos, seu acesso e o passo a passo de cada um */
+.app-logo.of{background:#150d2a;object-fit:contain;padding:4px}
+.ap{border-radius:16px;background:var(--sf);border:1px solid var(--ln);margin-top:10px;overflow:hidden}
+.ap>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px;cursor:pointer}
+.ap>summary::-webkit-details-marker{display:none}
+.ap[open]>summary{border-bottom:1px solid var(--ln)}
+.ap-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ap-t b{font-size:16px} .ap-t small{font-size:12px;color:var(--tx2)}
+.ap-disp{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.ap-disp i{font-style:normal;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--tx2)}
+.ap-selo{font-size:11px;font-weight:800;padding:4px 9px;border-radius:999px;white-space:nowrap;background:rgba(255,255,255,.06);color:var(--tx2)}
+.ap-selo.ok{background:rgba(51,214,159,.14);color:#5BF0B8;border:1px solid rgba(51,214,159,.35)}
+.ap-selo.of{background:rgba(181,123,255,.16);color:#E3CCFF}
+.ap-corpo{padding:14px;display:flex;flex-direction:column;gap:10px}
+.ap-cp{display:flex;align-items:center;gap:8px;margin-top:6px;padding:7px 8px 7px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--ln)}
+.ap-cp small{width:62px;flex:none;color:var(--tx2);font-size:12px} .ap-cp b{flex:1;min-width:0;letter-spacing:.05em;overflow-wrap:anywhere}
+.ap-cp button,.ap-ativar{border:0;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2));cursor:pointer;text-decoration:none}
+.ap-ativar{display:inline-block;margin-top:8px;padding:10px 16px;font-size:14px;align-self:flex-start}
+.ap-outro{margin:0;font-size:13px;color:var(--tx2)}
+.ap-usar{align-self:flex-start;font-weight:700}
+.ap-h{margin:16px 0 0;font-size:15px} .ap-h small{font-weight:500;color:var(--tx2)}
+.ap-hero{border-radius:var(--r);padding:16px;background:linear-gradient(160deg,rgba(181,123,255,.18),rgba(106,59,255,.05));border:1px solid rgba(181,123,255,.3)}
+.ap-hero h2{margin:0 0 12px;font-size:20px}
+.ap-dev{display:flex;flex-wrap:wrap;gap:6px}
+.ap-dev button{border:1px solid var(--ln);background:var(--sf);color:inherit;font:inherit;font-size:13px;font-weight:700;padding:8px 12px;border-radius:999px;cursor:pointer}
+.ap-dev button[aria-pressed="true"]{background:linear-gradient(135deg,var(--c1),var(--c2));border-color:transparent;color:#fff}
+.ap-central{display:flex;align-items:center;gap:12px;margin-top:16px;padding:14px;border-radius:16px;text-decoration:none;color:inherit;background:linear-gradient(135deg,rgba(255,181,71,.18),rgba(255,181,71,.04));border:1px solid rgba(255,181,71,.4)}
+.ap-central>span:first-child{font-size:26px} .ap-central>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px} .ap-central small{color:var(--tx2);font-size:13px}
+a.in-nota{text-decoration:none;color:inherit;margin-top:12px}
+.in-tv-tela b.lg{font-size:13px;letter-spacing:.02em}

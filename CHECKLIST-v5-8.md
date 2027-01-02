@@ -224,3 +224,11 @@ Veja também CHECKLIST-v5-7.md (a pet continua igual).
 - [x] Nomes organizados: IPTV Flow, Uni Flow, Lótus Player, Zuxo Player, HD Player, Flex Player, Bolt Player, Brasil IPTV, P2P Americano
 - [x] 🏷️ Logo do app de cada tipo (Flow › Config › Como instalar); sem logo aparece uma sigla colorida
 - [x] Links dos dados com botão "abrir" (aftv.news abre certo, com https)
+
+## v5.8.45 — 🧭 Apps e aparelhos (catálogo com logos) + ativação pela Central
+- [x] Catálogo de 12 apps com logo, aparelhos, qual acesso funciona e o jeito certo de ativar: FLOW User, FLOW IBO PRO, Uni Flow (Downloader) · XCIPTV da Ottrun (só TV Android) e IPTV Smarters Pro Lite (iPhone e TV Android) com DNS + usuário + senha · Lótus Player e Zuxo Player (código 654, um serve no outro) · HD Player, Flex Player, Brasil IPTV e Lumia Play (ativação pela página da Flow: Listas, MAC e Device Key) · Bolt Play (provedor conexao ou link)
+- [x] Logos reais (as que o TuTu mandou) já no site: Lótus, Zuxo, HD Player, Flex, Brasil IPTV, Lumia, XCIPTV, Smarters; FLOW com a logo da Flow; trocáveis em Flow › Config
+- [x] Seu aplicativo (Início): o app dele + "Também funciona no seu acesso" (ex.: IPTV Flow → IBO PRO, XCIPTV, Smarters Lite); "Usar este como o meu app"
+- [x] Página 🧭 Apps e aparelhos (abre até sem entrar): escolhe o aparelho (Samsung, LG, Roku, TV Android, Fire Stick, Android, iPhone) e vê os apps; "Quero usar este" avisa a Flow; botão 🔑 ativar sozinho (ativaflow)
+- [x] Renovação e "Como instalar" de HD/Flex/Brasil (página de ativação) e Bolt (provedor conexao)
+- [x] Config › Como instalar: código do IBO PRO, DNS, página de ativação, provedor e link do Bolt (editáveis)
